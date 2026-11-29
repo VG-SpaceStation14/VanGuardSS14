@@ -66,4 +66,64 @@ public sealed class VGCCVars
     /// </summary>
     public static readonly CVarDef<string> DiscordBotSecret =
         CVarDef.Create("vg.discord.bot_secret", "CHANGE_THIS_TO_A_RANDOM_SECRET_STRING", CVar.SERVERONLY | CVar.CONFIDENTIAL);
+
+    /*
+     * Late arrivals shuttle
+     */
+
+    /// <summary>
+    ///     Enables the VanGuard late-arrivals shuttle and disables the upstream rolling arrivals shuttle.
+    ///     A restart is required when changing this.
+    /// </summary>
+    public static readonly CVarDef<bool> ArrivalsEnabled =
+        CVarDef.Create("vg.arrivals.enabled", true, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Grid map used for every station's late-arrivals shuttle.
+    /// </summary>
+    public static readonly CVarDef<string> ArrivalsShuttlePath =
+        CVarDef.Create("vg.arrivals.shuttle_path", "/Maps/_VanGuard/Shuttles/NT - Arrivals.yml", CVar.SERVERONLY);
+
+    /// <summary>
+    ///     FTL startup time before the arrivals shuttle leaves the bluespace staging area or the station.
+    /// </summary>
+    public static readonly CVarDef<float> ArrivalsStartupTime =
+        CVarDef.Create("vg.arrivals.startup_time", 3f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     FTL travel time from the staging area to the station.
+    /// </summary>
+    public static readonly CVarDef<float> ArrivalsTravelTime =
+        CVarDef.Create("vg.arrivals.travel_time", 12f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     How long a docked and empty arrivals shuttle waits before departing.
+    /// </summary>
+    public static readonly CVarDef<float> ArrivalsDepartureDelay =
+        CVarDef.Create("vg.arrivals.departure_delay", 15f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Maximum time the arrivals shuttle may stay docked. After this, passengers are safely evacuated.
+    /// </summary>
+    public static readonly CVarDef<float> ArrivalsMaxDockTime =
+        CVarDef.Create("vg.arrivals.max_dock_time", 45f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Maximum time the arrivals shuttle may spend trying to reach and dock with its station.
+    ///     If it cannot dock, passengers are evacuated and the shuttle is returned to bluespace.
+    /// </summary>
+    public static readonly CVarDef<float> ArrivalsMaxFlightTime =
+        CVarDef.Create("vg.arrivals.max_flight_time", 90f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Delay between failed attempts to dock with an occupied arrivals dock.
+    /// </summary>
+    public static readonly CVarDef<float> ArrivalsDockRetryInterval =
+        CVarDef.Create("vg.arrivals.dock_retry_interval", 5f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     FTL travel time when the arrivals shuttle returns to the bluespace staging area.
+    /// </summary>
+    public static readonly CVarDef<float> ArrivalsReturnTime =
+        CVarDef.Create("vg.arrivals.return_time", 5f, CVar.SERVERONLY);
 }
