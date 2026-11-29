@@ -1,0 +1,1091 @@
+using System.Linq;
+using System.Numerics;
+using Content.Server.Antag;
+using Content.Server.Chat.Managers;
+using Content.Server.Chat.Systems;
+using Content.Server.Shuttles.Components;
+using Content.Server.Shuttles.Events;
+using Content.Server.Shuttles.Systems;
+using Content.Server.Station.Systems;
+using Content.Server._VanGuard.Arrivals.Components;
+using Content.Shared.Antag;
+using Content.Shared._VanGuard.CCVars;
+using Content.Shared.CCVar;
+using Content.Shared.Chat;
+using Content.Shared.Damage.Components;
+using Content.Shared.GameTicking;
+using Content.Shared.GameTicking.Events;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Movement.Components;
+using Content.Shared.Parallax;
+using Content.Shared.Shuttles.Components;
+using Content.Shared.Spawners.Components;
+using Content.Shared.Spawners.EntitySystems;
+using Content.Shared.Station.Components;
+using Content.Shared.Station.Systems;
+using Content.Shared.Tiles;
+using Robust.Server.Audio;
+using Robust.Shared.Audio;
+using Robust.Shared.Configuration;
+using Robust.Shared.EntitySerialization.Systems;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Player;
+using Robust.Shared.Random;
+using Robust.Shared.Timing;
+using Robust.Shared.Utility;
+using ArrivalsShuttleComponent = Content.Server._VanGuard.Arrivals.Components.ArrivalsShuttleComponent;
+
+namespace Content.Server._VanGuard.Arrivals.Systems;
+
+/// <summary>
+/// Late-arrivals shuttle.
+/// Every station owns at most one shuttle that is accepting passengers. Late-joining players spawn
+/// directly on that shuttle, the shuttle flies to the station, docks, and returns to bluespace once empty.
+/// Shuttles that have already started departing are no longer referenced by the station and a new shuttle
+/// may be created for the next late join.
+/// </summary>
+public sealed partial class ArrivalsSystem : EntitySystem
+{
+    [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private MapLoaderSystem _loader = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private ShuttleSystem _shuttle = default!;
+    [Dependency] private DockingSystem _docking = default!;
+    [Dependency] private StationSystem _station = default!;
+    [Dependency] private StationSpawningSystem _stationSpawning = default!;
+    [Dependency] private ChatSystem _chat = default!;
+    [Dependency] private IChatManager _chatManager = default!;
+    [Dependency] private AudioSystem _audio = default!;
+    [Dependency] private AntagSelectionSystem _antag = default!;
+    [Dependency] private GameTicker _ticker = default!;
+    [Dependency] private IRobustRandom _random = default!;
+
+    private static readonly SoundPathSpecifier AnnouncementSound =
+        new("/Audio/Announcements/announce.ogg")
+        {
+            Params = AudioParams.Default.WithVolume(-5f),
+        };
+
+    private const float StagingBuffer = 10f;
+
+    private EntityUid? _stagingMap;
+    private MapId _stagingMapId;
+    private float _stagingOffset;
+    private bool _roundEnding;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<PlayerSpawningEvent>(
+            OnPlayerSpawning,
+            before: new[] { typeof(SpawnPointSystem) });
+
+        SubscribeLocalEvent<ArrivalsShuttleComponent, FTLCompletedEvent>(OnShuttleFtlCompleted);
+        SubscribeLocalEvent<ArrivalsShuttleComponent, ComponentShutdown>(OnShuttleShutdown);
+        SubscribeLocalEvent<DockEvent>(OnDock);
+        SubscribeLocalEvent<RoundStartingEvent>(OnRoundStarting);
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestartCleanup);
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        var curTime = _timing.CurTime;
+
+        FinalizePassengersThatLeft();
+
+        var query = EntityQueryEnumerator<ArrivalsShuttleComponent>();
+        while (query.MoveNext(out var uid, out var comp))
+        {
+            if (TerminatingOrDeleted(uid))
+                continue;
+
+            if (!Exists(comp.Station) || !HasComp<StationDataComponent>(comp.Station))
+            {
+                // The station disappeared (round end, admin action, map change). Do not leave players
+                // stranded on a shuttle that can never deliver them.
+                if (TryEvacuateEveryone(uid, comp))
+                    CleanupShuttle(uid, comp, force: true);
+                continue;
+            }
+
+            switch (comp.State)
+            {
+                case ArrivalsShuttleState.InFlight:
+                    ProcessInFlight(uid, comp, curTime);
+                    break;
+                case ArrivalsShuttleState.Docked:
+                    ProcessDocked(uid, comp, curTime);
+                    break;
+                case ArrivalsShuttleState.Departing:
+                    ProcessDeparting(uid, comp, curTime);
+                    break;
+            }
+        }
+    }
+
+    #region Spawning
+
+    private void OnPlayerSpawning(PlayerSpawningEvent ev)
+    {
+        if (!_cfg.GetCVar(VGCCVars.ArrivalsEnabled) ||
+            ev.SpawnResult != null ||
+            _ticker.RunLevel != GameRunLevel.InRound ||
+            ev.Station is not { } station ||
+            !HasComp<StationArrivalsComponent>(station))
+        {
+            return;
+        }
+
+        try
+        {
+            if (!TrySpawnPassenger(ev, station))
+                Log.Warning($"arrivals: could not spawn late join on a shuttle for {ToPrettyString(station)}; falling back to the station spawner.");
+        }
+        catch (Exception e)
+        {
+            Log.Error($"arrivals: exception while spawning a late join for {ToPrettyString(station)}: {e}");
+            ev.SpawnResult = null;
+        }
+    }
+
+    private bool TrySpawnPassenger(PlayerSpawningEvent ev, EntityUid station)
+    {
+        var shuttle = GetOrCreateShuttle(station);
+        if (shuttle is not { } shuttleUid)
+            return false;
+
+        if (!TryComp<ArrivalsShuttleComponent>(shuttleUid, out var comp) ||
+            !comp.AcceptsPassengers)
+        {
+            return false;
+        }
+
+        var spawnCoordinates = FindShuttleSpawnCoordinates(shuttleUid);
+        if (spawnCoordinates is not { } coordinates)
+            return false;
+
+        var mob = _stationSpawning.SpawnPlayerMob(
+            coordinates,
+            ev.Job,
+            ev.HumanoidCharacterProfile,
+            station);
+
+        if (mob == EntityUid.Invalid || TerminatingOrDeleted(mob))
+            return false;
+
+        ev.SpawnResult = mob;
+
+        EnsureComp<PendingClockInComponent>(mob);
+        EnsureComp<AutoOrientComponent>(mob);
+
+        var passenger = EnsureComp<ArrivalsPassengerComponent>(mob);
+        passenger.Shuttle = shuttleUid;
+        passenger.BoardedAt = _timing.CurTime;
+
+        if (!HasComp<FTLSmashImmuneComponent>(mob))
+        {
+            EnsureComp<FTLSmashImmuneComponent>(mob);
+            passenger.GaveFtlImmunity = true;
+        }
+
+        if (_cfg.GetCVar(CCVars.GodmodeArrivals) && !HasComp<GodmodeComponent>(mob))
+        {
+            EnsureComp<GodmodeComponent>(mob);
+            passenger.GaveGodmode = true;
+        }
+
+        if (comp.State == ArrivalsShuttleState.Docked && comp.DepartureTime != TimeSpan.Zero)
+        {
+            // A new passenger keeps the shuttle at the station.
+            CancelDepartureTimer(shuttleUid, comp);
+        }
+
+        if (!comp.WelcomeAnnounced)
+        {
+            comp.WelcomeAnnounced = true;
+            AnnounceWelcome(mob, shuttleUid, comp, ev);
+        }
+
+        return true;
+    }
+
+    internal EntityUid? GetOrCreateShuttle(EntityUid station)
+    {
+        if (!_cfg.GetCVar(VGCCVars.ArrivalsEnabled))
+            return null;
+
+        if (TryGetAcceptingShuttle(station, out var existing, out _))
+            return existing;
+
+        var targetGrid = _station.GetLargestGrid(station);
+        if (targetGrid is not { } grid)
+        {
+            Log.Error($"arrivals: station {ToPrettyString(station)} has no grid to fly to.");
+            return null;
+        }
+
+        return CreateShuttle(station, grid);
+    }
+
+    internal bool TryGetAcceptingShuttle(
+        EntityUid station,
+        out EntityUid shuttle,
+        out ArrivalsShuttleComponent? comp)
+    {
+        shuttle = EntityUid.Invalid;
+        comp = null;
+
+        if (!Exists(station) || !HasComp<StationDataComponent>(station))
+            return false;
+
+        if (!TryComp<ArrivalsStationComponent>(station, out var stationComp))
+            return false;
+
+        if (stationComp.ActiveShuttle is not { } active)
+            return false;
+
+        if (!TryComp<ArrivalsShuttleComponent>(active, out var shuttleComp) ||
+            shuttleComp.Station != station ||
+            !shuttleComp.AcceptsPassengers ||
+            TerminatingOrDeleted(active))
+        {
+            stationComp.ActiveShuttle = null;
+            return false;
+        }
+
+        shuttle = active;
+        comp = shuttleComp;
+        return true;
+    }
+
+    internal EntityUid? CreateShuttle(EntityUid station, EntityUid targetGrid)
+    {
+        if (!EnsureStagingMap(out var mapId))
+            return null;
+
+        var path = new ResPath(_cfg.GetCVar(VGCCVars.ArrivalsShuttlePath));
+        if (!_loader.TryLoadGrid(mapId, path, out var grid, offset: new Vector2(_stagingOffset, 0f)))
+        {
+            Log.Error($"arrivals: failed to load arrivals shuttle grid '{path}'.");
+            return null;
+        }
+
+        var shuttle = grid.Value.Owner;
+        _stagingOffset += grid.Value.Comp.LocalAABB.Width + StagingBuffer;
+
+        try
+        {
+            var comp = SetupShuttleGrid(shuttle, station);
+            var stationComp = EnsureComp<ArrivalsStationComponent>(station);
+            stationComp.ActiveShuttle = shuttle;
+
+            if (!StartFlight(shuttle, comp, targetGrid))
+            {
+                stationComp.ActiveShuttle = null;
+                QueueDel(shuttle);
+                return null;
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Error($"arrivals: failed to prepare shuttle {ToPrettyString(shuttle)}: {e}");
+            if (TryComp<ArrivalsStationComponent>(station, out var stationComp))
+                stationComp.ActiveShuttle = null;
+            QueueDel(shuttle);
+            return null;
+        }
+
+        Log.Info($"arrivals: created shuttle {ToPrettyString(shuttle)} for {ToPrettyString(station)}.");
+        return shuttle;
+    }
+
+    internal ArrivalsShuttleComponent SetupShuttleGrid(EntityUid grid, EntityUid station)
+    {
+        EnsureComp<ProtectedGridComponent>(grid);
+        EnsureComp<PreventPilotComponent>(grid);
+        EnsureComp<FTLSmashImmuneComponent>(grid);
+
+        var comp = EnsureComp<ArrivalsShuttleComponent>(grid);
+        comp.Station = station;
+        comp.State = ArrivalsShuttleState.InFlight;
+        comp.SpawnTime = _timing.CurTime;
+        comp.StagingCoordinates = Transform(grid).Coordinates;
+        comp.Announcer = FindAnnouncer(grid);
+
+        if (comp.Announcer == null)
+            Log.Warning($"arrivals: shuttle {ToPrettyString(grid)} has no announcement intercom; using chat fallback.");
+
+        return comp;
+    }
+
+    private bool StartFlight(
+        EntityUid shuttle,
+        ArrivalsShuttleComponent comp,
+        EntityUid targetGrid)
+    {
+        if (!TryComp<ShuttleComponent>(shuttle, out var shuttleComp))
+        {
+            Log.Error($"arrivals: shuttle {ToPrettyString(shuttle)} has no ShuttleComponent.");
+            return false;
+        }
+
+        _shuttle.FTLToDock(
+            shuttle,
+            shuttleComp,
+            targetGrid,
+            startupTime: _cfg.GetCVar(VGCCVars.ArrivalsStartupTime),
+            hyperspaceTime: _cfg.GetCVar(VGCCVars.ArrivalsTravelTime),
+            priorityTag: "DockArrivals");
+
+        if (!HasComp<FTLComponent>(shuttle))
+        {
+            Log.Error($"arrivals: shuttle {ToPrettyString(shuttle)} failed to enter FTL.");
+            return false;
+        }
+
+        comp.State = ArrivalsShuttleState.InFlight;
+        comp.NextDockAttempt = _timing.CurTime + DockRetry;
+        return true;
+    }
+
+    private EntityCoordinates? FindShuttleSpawnCoordinates(EntityUid shuttle)
+    {
+        var points = new List<EntityCoordinates>();
+
+        var query = EntityQueryEnumerator<SpawnPointComponent, TransformComponent>();
+        while (query.MoveNext(out _, out var spawnPoint, out var xform))
+        {
+            if (spawnPoint.SpawnType == SpawnPointType.LateJoin && xform.GridUid == shuttle)
+                points.Add(xform.Coordinates);
+        }
+
+        if (points.Count > 0)
+            return _random.Pick(points);
+
+        if (TryComp<MapGridComponent>(shuttle, out var grid))
+            return new EntityCoordinates(shuttle, grid.LocalAABB.Center);
+
+        return null;
+    }
+
+    #endregion
+
+    #region Shuttle lifecycle
+
+    internal void ProcessInFlight(EntityUid uid, ArrivalsShuttleComponent comp, TimeSpan curTime)
+    {
+        if (comp.State != ArrivalsShuttleState.InFlight)
+            return;
+
+        if (IsDockedToStation(uid, comp.Station))
+        {
+            SetDocked(uid, comp, curTime);
+            return;
+        }
+
+        var maxFlightTime = TimeSpan.FromSeconds(_cfg.GetCVar(VGCCVars.ArrivalsMaxFlightTime));
+        if (comp.SpawnTime + maxFlightTime <= curTime)
+        {
+            if (curTime >= comp.NextDepartureAttempt)
+                AbortFlight(uid, comp);
+
+            return;
+        }
+
+        if (HasComp<FTLComponent>(uid) || curTime < comp.NextDockAttempt)
+            return;
+
+        TryDock(uid, comp, curTime);
+    }
+
+    internal bool TryDock(EntityUid uid, ArrivalsShuttleComponent comp, TimeSpan curTime)
+    {
+        if (comp.State != ArrivalsShuttleState.InFlight)
+            return false;
+
+        if (_station.GetLargestGrid(comp.Station) is not { } targetGrid)
+            return false;
+
+        var config = _docking.GetDockingConfig(uid, targetGrid, "DockArrivals");
+        if (config == null || config.Docks.Count == 0 || !config.Docks.Any(pair => IsArrivalsDock(pair.DockBUid)))
+        {
+            comp.NextDockAttempt = curTime + DockRetry;
+            if (!comp.DockBlockedWarned)
+            {
+                comp.DockBlockedWarned = true;
+                Announce(uid, comp, "vg-arrivals-announce-dock-blocked");
+            }
+
+            return false;
+        }
+
+        // Arrival puts the shuttle into FTL cooldown. Remove it so a retry can start immediately.
+        RemComp<FTLComponent>(uid);
+
+        if (!TryComp<ShuttleComponent>(uid, out var shuttleComp))
+            return false;
+
+        _shuttle.FTLToDock(
+            uid,
+            shuttleComp,
+            targetGrid,
+            startupTime: 1f,
+            hyperspaceTime: 3f,
+            priorityTag: "DockArrivals");
+
+        comp.NextDockAttempt = curTime + DockRetry;
+        comp.DockBlockedWarned = false;
+        return HasComp<FTLComponent>(uid);
+    }
+
+    internal void SetDocked(EntityUid uid, ArrivalsShuttleComponent comp, TimeSpan curTime)
+    {
+        if (comp.State != ArrivalsShuttleState.InFlight)
+            return;
+
+        comp.State = ArrivalsShuttleState.Docked;
+        comp.DockTime = curTime;
+        comp.NextDockAttempt = TimeSpan.Zero;
+        comp.DockBlockedWarned = false;
+
+        if (!comp.ArrivalAnnounced)
+        {
+            comp.ArrivalAnnounced = true;
+            Announce(uid, comp, "vg-arrivals-announce-arrived", ("station", Name(comp.Station)));
+        }
+
+        if (CountPassengers(uid) == 0)
+            StartDepartureTimer(uid, comp, curTime);
+    }
+
+    internal void ProcessDocked(EntityUid uid, ArrivalsShuttleComponent comp, TimeSpan curTime)
+    {
+        if (comp.State != ArrivalsShuttleState.Docked)
+            return;
+
+        if (comp.DockTime == TimeSpan.Zero)
+            comp.DockTime = curTime;
+
+        var passengers = CountPassengers(uid);
+        var maxDockTime = TimeSpan.FromSeconds(_cfg.GetCVar(VGCCVars.ArrivalsMaxDockTime));
+
+        if (passengers > 0)
+        {
+            if (comp.DepartureTime != TimeSpan.Zero)
+                CancelDepartureTimer(uid, comp);
+
+            // Do not let an AFK passenger keep the shuttle docked forever.
+            if (comp.DockTime + maxDockTime > curTime)
+                return;
+
+            if (curTime < comp.NextDepartureAttempt)
+                return;
+
+            if (!TryEvacuateEveryone(uid, comp))
+            {
+                comp.NextDepartureAttempt = curTime + DockRetry;
+                return;
+            }
+
+            Announce(uid, comp, "vg-arrivals-announce-forced-evac");
+            StartDeparture(uid, comp);
+            return;
+        }
+
+        if (comp.DepartureTime == TimeSpan.Zero)
+        {
+            StartDepartureTimer(uid, comp, curTime);
+            return;
+        }
+
+        if (curTime < comp.DepartureTime)
+            return;
+
+        if (!TryEvacuateEveryone(uid, comp))
+        {
+            comp.NextDepartureAttempt = curTime + DockRetry;
+            return;
+        }
+
+        StartDeparture(uid, comp);
+    }
+
+    internal void StartDepartureTimer(EntityUid uid, ArrivalsShuttleComponent comp, TimeSpan curTime)
+    {
+        if (comp.State != ArrivalsShuttleState.Docked || comp.DepartureTime != TimeSpan.Zero)
+            return;
+
+        var delay = TimeSpan.FromSeconds(_cfg.GetCVar(VGCCVars.ArrivalsDepartureDelay));
+        comp.DepartureTime = curTime + delay;
+        comp.DepartureWarned = false;
+        comp.NextDepartureAttempt = TimeSpan.Zero;
+
+        if (!comp.DepartureWarned)
+        {
+            comp.DepartureWarned = true;
+            Announce(uid, comp, "vg-arrivals-announce-departure-warning",
+                ("seconds", (int)delay.TotalSeconds));
+        }
+    }
+
+    internal void CancelDepartureTimer(EntityUid uid, ArrivalsShuttleComponent comp)
+    {
+        if (comp.DepartureTime == TimeSpan.Zero)
+            return;
+
+        comp.DepartureTime = TimeSpan.Zero;
+        comp.NextDepartureAttempt = TimeSpan.Zero;
+
+        if (comp.DepartureWarned)
+        {
+            comp.DepartureWarned = false;
+            Announce(uid, comp, "vg-arrivals-announce-departure-cancelled");
+        }
+    }
+
+    internal bool AbortFlight(EntityUid uid, ArrivalsShuttleComponent comp)
+    {
+        if (comp.State != ArrivalsShuttleState.InFlight)
+            return false;
+
+        if (!TryEvacuateEveryone(uid, comp))
+        {
+            comp.NextDepartureAttempt = _timing.CurTime + DockRetry;
+            return false;
+        }
+
+        comp.State = ArrivalsShuttleState.Departing;
+        comp.DepartureTime = TimeSpan.Zero;
+        comp.DepartureWarned = false;
+        comp.NextDepartureAttempt = _timing.CurTime + TimeSpan.FromSeconds(
+            _cfg.GetCVar(VGCCVars.ArrivalsStartupTime) +
+            _cfg.GetCVar(VGCCVars.ArrivalsReturnTime) + 10f);
+
+        ClearActiveShuttle(uid, comp.Station);
+        Announce(uid, comp, "vg-arrivals-announce-abort");
+        return TryStartReturnFtl(uid, comp);
+    }
+
+    internal bool StartDeparture(EntityUid uid, ArrivalsShuttleComponent comp)
+    {
+        if (comp.State != ArrivalsShuttleState.Docked)
+            return false;
+
+        if (!TryEvacuateEveryone(uid, comp))
+            return false;
+
+        comp.State = ArrivalsShuttleState.Departing;
+        comp.DepartureTime = TimeSpan.Zero;
+        comp.DepartureWarned = false;
+        comp.NextDepartureAttempt = _timing.CurTime + TimeSpan.FromSeconds(
+            _cfg.GetCVar(VGCCVars.ArrivalsStartupTime) +
+            _cfg.GetCVar(VGCCVars.ArrivalsReturnTime) + 10f);
+
+        ClearActiveShuttle(uid, comp.Station);
+        Announce(uid, comp, "vg-arrivals-announce-departing");
+
+        return TryStartReturnFtl(uid, comp);
+    }
+
+    private bool TryStartReturnFtl(EntityUid uid, ArrivalsShuttleComponent comp)
+    {
+        // The arrival FTL leaves an FTLComponent in cooldown; remove it before starting the return trip.
+        RemComp<FTLComponent>(uid);
+
+        if (!TryComp<ShuttleComponent>(uid, out var shuttleComp))
+            return false;
+
+        var target = comp.StagingCoordinates is { } staging && staging.IsValid(EntityManager)
+            ? staging
+            : new EntityCoordinates(uid, Vector2.Zero);
+
+        _shuttle.FTLToCoordinates(
+            uid,
+            shuttleComp,
+            target,
+            Angle.Zero,
+            startupTime: _cfg.GetCVar(VGCCVars.ArrivalsStartupTime),
+            hyperspaceTime: _cfg.GetCVar(VGCCVars.ArrivalsReturnTime));
+
+        return HasComp<FTLComponent>(uid);
+    }
+
+    internal void ProcessDeparting(EntityUid uid, ArrivalsShuttleComponent comp, TimeSpan curTime)
+    {
+        if (comp.State != ArrivalsShuttleState.Departing)
+            return;
+
+        if (HasComp<FTLComponent>(uid))
+            return;
+
+        if (curTime < comp.NextDepartureAttempt)
+            return;
+
+        // The FTL completed event normally performs this cleanup. This is the fallback for a missed
+        // event or an FTL that failed to start.
+        if (TryComp<ShuttleComponent>(uid, out _) && comp.ReturnAttempts < 3)
+        {
+            comp.ReturnAttempts++;
+            comp.NextDepartureAttempt = curTime + DockRetry;
+            if (TryStartReturnFtl(uid, comp))
+                return;
+        }
+
+        CleanupShuttle(uid, comp, force: !Exists(comp.Station));
+    }
+
+    private void OnShuttleFtlCompleted(
+        EntityUid uid,
+        ArrivalsShuttleComponent comp,
+        ref FTLCompletedEvent args)
+    {
+        HandleFtlCompleted(uid, comp);
+    }
+
+    internal void HandleFtlCompleted(EntityUid uid, ArrivalsShuttleComponent comp)
+    {
+        if (TerminatingOrDeleted(uid))
+            return;
+
+        switch (comp.State)
+        {
+            case ArrivalsShuttleState.InFlight:
+                if (IsDockedToStation(uid, comp.Station))
+                {
+                    SetDocked(uid, comp, _timing.CurTime);
+                }
+                else
+                {
+                    // Do not start another FTL from inside the FTL completion callback. The next
+                    // Update tick retries once the FTL cooldown component is gone.
+                    comp.NextDockAttempt = _timing.CurTime;
+                }
+                break;
+            case ArrivalsShuttleState.Departing:
+                CleanupShuttle(uid, comp);
+                break;
+        }
+    }
+
+    private void OnDock(DockEvent ev)
+    {
+        TrySetDockedFromEvent(ev.GridAUid);
+        TrySetDockedFromEvent(ev.GridBUid);
+    }
+
+    private void TrySetDockedFromEvent(EntityUid grid)
+    {
+        if (!TryComp<ArrivalsShuttleComponent>(grid, out var comp) ||
+            comp.State != ArrivalsShuttleState.InFlight)
+        {
+            return;
+        }
+
+        if (IsDockedToStation(grid, comp.Station))
+            SetDocked(grid, comp, _timing.CurTime);
+    }
+
+    #endregion
+
+    #region Cleanup and evacuation
+
+    internal void CleanupShuttle(EntityUid uid, ArrivalsShuttleComponent comp, bool force = false)
+    {
+        if (TerminatingOrDeleted(uid))
+            return;
+
+        if (!force && !TryEvacuateEveryone(uid, comp))
+        {
+            Log.Error($"arrivals: could not evacuate players from {ToPrettyString(uid)}; delaying deletion.");
+            comp.NextDepartureAttempt = _timing.CurTime + DockRetry;
+            return;
+        }
+
+        ClearActiveShuttle(uid, comp.Station);
+        comp.Announcer = null;
+        QueueDel(uid);
+    }
+
+    private void OnShuttleShutdown(
+        EntityUid uid,
+        ArrivalsShuttleComponent comp,
+        ComponentShutdown args)
+    {
+        ClearActiveShuttle(uid, comp.Station);
+
+        if (!_roundEnding && !TerminatingOrDeleted(comp.Station))
+        {
+            try
+            {
+                TryEvacuateEveryone(uid, comp);
+            }
+            catch (Exception e)
+            {
+                Log.Error($"arrivals: failed to evacuate shuttle {ToPrettyString(uid)} during shutdown: {e}");
+            }
+        }
+
+        comp.Announcer = null;
+    }
+
+    private void ClearActiveShuttle(EntityUid shuttle, EntityUid station)
+    {
+        if (!TryComp<ArrivalsStationComponent>(station, out var stationComp))
+            return;
+
+        if (stationComp.ActiveShuttle == shuttle)
+            stationComp.ActiveShuttle = null;
+    }
+
+    private bool TryEvacuateEveryone(EntityUid shuttle, ArrivalsShuttleComponent comp)
+    {
+        var toEvacuate = new HashSet<EntityUid>();
+
+        var passengerQuery = EntityQueryEnumerator<ArrivalsPassengerComponent>();
+        while (passengerQuery.MoveNext(out var mob, out var passenger))
+        {
+            if (passenger.Shuttle == shuttle)
+                toEvacuate.Add(mob);
+        }
+
+        var actorQuery = EntityQueryEnumerator<ActorComponent, TransformComponent>();
+        while (actorQuery.MoveNext(out var mob, out _, out var xform))
+        {
+            if (xform.GridUid == shuttle)
+                toEvacuate.Add(mob);
+        }
+
+        var mobQuery = EntityQueryEnumerator<MobStateComponent, TransformComponent>();
+        while (mobQuery.MoveNext(out var mob, out _, out var xform))
+        {
+            if (xform.GridUid == shuttle)
+                toEvacuate.Add(mob);
+        }
+
+        if (toEvacuate.Count == 0)
+            return true;
+
+        if (!TryGetEvacuationCoordinates(comp.Station, out var coordinates))
+        {
+            Log.Error($"arrivals: no safe evacuation point for shuttle {ToPrettyString(shuttle)}.");
+            return false;
+        }
+
+        var success = true;
+        foreach (var mob in toEvacuate)
+        {
+            if (TerminatingOrDeleted(mob))
+                continue;
+
+            try
+            {
+                _transform.SetCoordinates(mob, coordinates);
+                FinalizePassenger(mob, arrived: true, forced: true);
+            }
+            catch (Exception e)
+            {
+                success = false;
+                Log.Error($"arrivals: failed to evacuate {ToPrettyString(mob)} from {ToPrettyString(shuttle)}: {e}");
+            }
+        }
+
+        return success;
+    }
+
+    private bool TryGetEvacuationCoordinates(EntityUid station, out EntityCoordinates coordinates)
+    {
+        if (TryGetStationSpawn(station, out coordinates))
+            return true;
+
+        // The origin station is gone. Try any other station so players are not deleted with the shuttle.
+        var stationQuery = EntityQueryEnumerator<StationDataComponent>();
+        while (stationQuery.MoveNext(out var otherStation, out _))
+        {
+            if (otherStation == station)
+                continue;
+
+            if (TryGetStationSpawn(otherStation, out coordinates))
+                return true;
+        }
+
+        coordinates = default;
+        return false;
+    }
+
+    private bool TryGetStationSpawn(EntityUid station, out EntityCoordinates coordinates)
+    {
+        var points = new List<EntityCoordinates>();
+
+        var spawnQuery = EntityQueryEnumerator<SpawnPointComponent, TransformComponent>();
+        while (spawnQuery.MoveNext(out var spawnUid, out var spawnPoint, out var xform))
+        {
+            if (spawnPoint.SpawnType != SpawnPointType.LateJoin)
+                continue;
+
+            if (_station.GetOwningStation(spawnUid, xform) == station)
+                points.Add(xform.Coordinates);
+        }
+
+        if (points.Count > 0)
+        {
+            coordinates = _random.Pick(points);
+            return true;
+        }
+
+        if (_station.GetLargestGrid(station) is { } grid &&
+            TryComp<MapGridComponent>(grid, out var gridComp))
+        {
+            coordinates = new EntityCoordinates(grid, gridComp.LocalAABB.Center);
+            return true;
+        }
+
+        coordinates = default;
+        return false;
+    }
+
+    private void FinalizePassengersThatLeft()
+    {
+        var exited = new List<(EntityUid Mob, EntityUid Shuttle)>();
+        var query = EntityQueryEnumerator<ArrivalsPassengerComponent, TransformComponent>();
+
+        while (query.MoveNext(out var mob, out var passenger, out var xform))
+        {
+            if (TerminatingOrDeleted(mob) || xform.GridUid != passenger.Shuttle)
+                exited.Add((mob, passenger.Shuttle));
+        }
+
+        foreach (var (mob, shuttle) in exited)
+        {
+            if (TerminatingOrDeleted(mob))
+                continue;
+
+            var arrived = false;
+            if (TryComp<ArrivalsShuttleComponent>(shuttle, out var comp) &&
+                TryComp<TransformComponent>(mob, out var xform) &&
+                xform.GridUid is { } grid)
+            {
+                arrived = _station.GetOwningStation(grid) == comp.Station;
+            }
+
+            FinalizePassenger(mob, arrived, forced: false);
+        }
+    }
+
+    internal void FinalizePassenger(EntityUid mob, bool arrived, bool forced)
+    {
+        if (!TryComp<ArrivalsPassengerComponent>(mob, out var passenger))
+            return;
+
+        RemComp<ArrivalsPassengerComponent>(mob);
+        RemComp<PendingClockInComponent>(mob);
+        RemComp<AutoOrientComponent>(mob);
+
+        if (passenger.GaveFtlImmunity)
+            RemComp<FTLSmashImmuneComponent>(mob);
+
+        if (passenger.GaveGodmode)
+            RemComp<GodmodeComponent>(mob);
+
+        if (!TryComp<ActorComponent>(mob, out var actor) ||
+            actor.PlayerSession is not { } session)
+        {
+            return;
+        }
+
+        var message = forced
+            ? Loc.GetString("vg-arrivals-chat-forced-evac")
+            : arrived
+                ? Loc.GetString("vg-arrivals-chat-arrived")
+                : Loc.GetString("vg-arrivals-chat-left-shuttle");
+
+        _chatManager.ChatMessageToOne(
+            ChatChannel.Server,
+            message,
+            message,
+            EntityUid.Invalid,
+            false,
+            session.Channel);
+
+        _antag.TryMakeLateJoinAntag(session);
+    }
+
+    private void OnRoundStarting(RoundStartingEvent ev)
+    {
+        _roundEnding = false;
+    }
+
+    private void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
+    {
+        _roundEnding = true;
+
+        var shuttles = new List<EntityUid>();
+        var shuttleQuery = EntityQueryEnumerator<ArrivalsShuttleComponent>();
+        while (shuttleQuery.MoveNext(out var uid, out _))
+            shuttles.Add(uid);
+
+        foreach (var shuttle in shuttles)
+            QueueDel(shuttle);
+
+        var stationQuery = EntityQueryEnumerator<ArrivalsStationComponent>();
+        while (stationQuery.MoveNext(out _, out var stationComp))
+            stationComp.ActiveShuttle = null;
+
+        if (_stagingMap is { } staging && Exists(staging))
+            _mapSystem.QueueDeleteMap(_stagingMapId);
+
+        _stagingMap = null;
+        _stagingMapId = default;
+        _stagingOffset = 0f;
+    }
+
+    #endregion
+
+    #region Helpers
+
+    private bool EnsureStagingMap(out MapId mapId)
+    {
+        if (_stagingMap is { } staging && Exists(staging))
+        {
+            mapId = _stagingMapId;
+            return true;
+        }
+
+        _stagingMap = _mapSystem.CreateMap(out _stagingMapId);
+        _stagingOffset = 0f;
+
+        // Make the staging area read as bluespace rather than as an arbitrary empty map.
+        var parallax = EnsureComp<ParallaxComponent>(_stagingMap.Value);
+        parallax.Parallax = "FastSpace";
+
+        mapId = _stagingMapId;
+        return true;
+    }
+
+    private TimeSpan DockRetry => TimeSpan.FromSeconds(_cfg.GetCVar(VGCCVars.ArrivalsDockRetryInterval));
+
+    internal int CountPassengers(EntityUid shuttle)
+    {
+        var count = 0;
+        var query = EntityQueryEnumerator<ArrivalsPassengerComponent, TransformComponent>();
+        while (query.MoveNext(out var mob, out var passenger, out var xform))
+        {
+            if (passenger.Shuttle != shuttle ||
+                TerminatingOrDeleted(mob) ||
+                xform.GridUid != shuttle)
+            {
+                continue;
+            }
+
+            count++;
+        }
+
+        return count;
+    }
+
+    private EntityUid? FindAnnouncer(EntityUid shuttle)
+    {
+        var query = EntityQueryEnumerator<ArrivalsAnnouncerComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var xform))
+        {
+            if (xform.GridUid == shuttle)
+                return uid;
+        }
+
+        return null;
+    }
+
+    private bool IsArrivalsDock(EntityUid dock)
+    {
+        return TryComp<PriorityDockComponent>(dock, out var priority) &&
+               priority.Tag?.Equals("DockArrivals") == true;
+    }
+
+    private bool IsDockedToStation(EntityUid shuttle, EntityUid station)
+    {
+        foreach (var dock in _docking.GetDocks(shuttle))
+        {
+            if (!dock.Comp.Docked || dock.Comp.DockedWith is not { } other)
+                continue;
+
+            var otherGrid = Transform(other).GridUid;
+            if (otherGrid is { } grid && _station.GetOwningStation(grid) == station)
+                return true;
+        }
+
+        return false;
+    }
+
+    private void AnnounceWelcome(
+        EntityUid mob,
+        EntityUid shuttle,
+        ArrivalsShuttleComponent comp,
+        PlayerSpawningEvent ev)
+    {
+        var stationName = Name(comp.Station);
+        var jobName = ev.Job is { } job
+            ? ProtoMan.Index(job).LocalizedName
+            : Loc.GetString("job-name-unknown");
+
+        var name = ev.HumanoidCharacterProfile?.Name ?? Name(mob);
+
+        if (comp.State == ArrivalsShuttleState.Docked)
+        {
+            Announce(shuttle, comp, "vg-arrivals-announce-welcome-docked",
+                ("name", name), ("station", stationName));
+            return;
+        }
+
+        var eta = (int)(_cfg.GetCVar(VGCCVars.ArrivalsStartupTime) +
+                        _cfg.GetCVar(VGCCVars.ArrivalsTravelTime));
+
+        Announce(shuttle, comp, "vg-arrivals-announce-welcome",
+            ("name", name), ("job", jobName), ("station", stationName), ("eta", eta));
+    }
+
+    private void Announce(EntityUid shuttle, ArrivalsShuttleComponent comp, string locKey, params (string, object)[] args)
+    {
+        var message = Loc.GetString(locKey, args);
+        AnnounceText(shuttle, comp, message);
+    }
+
+    private void AnnounceText(EntityUid shuttle, ArrivalsShuttleComponent comp, string message)
+    {
+        if (comp.Announcer is { } announcer &&
+            Exists(announcer) &&
+            !TerminatingOrDeleted(announcer))
+        {
+            _audio.PlayPvs(AnnouncementSound, announcer);
+            _chat.TrySendInGameICMessage(
+                announcer,
+                message,
+                InGameICChatType.Speak,
+                hideChat: false,
+                checkRadioPrefix: false);
+            return;
+        }
+
+        // No announcer (destroyed or missing from a custom map): still deliver the information as text.
+        var query = EntityQueryEnumerator<ArrivalsPassengerComponent, ActorComponent>();
+        while (query.MoveNext(out _, out var passenger, out var actor))
+        {
+            if (passenger.Shuttle != shuttle)
+                continue;
+
+            _chatManager.ChatMessageToOne(
+                ChatChannel.Server,
+                message,
+                message,
+                EntityUid.Invalid,
+                false,
+                actor.PlayerSession.Channel);
+        }
+    }
+
+    #endregion
+}
