@@ -1,0 +1,9 @@
+- type: entity
+  id: ArrivalsAPU
+  parent: GeneratorWallmountAPULV
+  name: arrivals shuttle APU
+  description: An auxiliary power unit tuned to bring an arrivals shuttle online immediately.
+  components:
+  - type: PowerSupplier
+    supplyRampRate: 20000
+    supplyRampTolerance: 20000

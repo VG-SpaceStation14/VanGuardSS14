@@ -164,11 +164,10 @@ entities:
       rot: 1.5707963267948966 rad
       pos: 3.5,-2.5
     - type: Door
-      state: Opening
-      secondsUntilStateChange: -2001.6912
+      state: Closed
     - type: DeviceLinkSource
       lastSignals:
-        DoorStatus: True
+        DoorStatus: False
     - type: Godmode
     missingComponents:
     - Construction
@@ -181,11 +180,10 @@ entities:
       rot: 1.5707963267948966 rad
       pos: 3.5,4.5
     - type: Door
-      state: Opening
-      secondsUntilStateChange: -2003.4246
+      state: Closed
     - type: DeviceLinkSource
       lastSignals:
-        DoorStatus: True
+        DoorStatus: False
     - type: Godmode
     missingComponents:
     - Construction
@@ -198,11 +196,10 @@ entities:
       rot: -1.5707963267948966 rad
       pos: -4.5,4.5
     - type: Door
-      state: Opening
-      secondsUntilStateChange: -1997.8912
+      state: Closed
     - type: DeviceLinkSource
       lastSignals:
-        DoorStatus: True
+        DoorStatus: False
     - type: Godmode
     missingComponents:
     - Construction
@@ -215,11 +212,10 @@ entities:
       rot: -1.5707963267948966 rad
       pos: -4.5,-2.5
     - type: Door
-      state: Opening
-      secondsUntilStateChange: -1999.7913
+      state: Closed
     - type: DeviceLinkSource
       lastSignals:
-        DoorStatus: True
+        DoorStatus: False
     - type: Godmode
     missingComponents:
     - Construction
@@ -1581,7 +1577,7 @@ entities:
     - Construction
     - Destructible
     - Anchorable
-- proto: GeneratorWallmountAPULV
+- proto: ArrivalsAPU
   entities:
   - uid: 77
     components:

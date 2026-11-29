@@ -4,6 +4,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Buckle.Systems;
 using Content.Server.GameTicking;
+using Content.Server.Power.Components;
 using Content.Server.Shuttles.Systems;
 using Content.Server.Station.Systems;
 using Content.Server._VanGuard.Arrivals.Components;
@@ -12,6 +13,7 @@ using Content.Shared._VanGuard.CCVars;
 using Content.Shared.Buckle.Components;
 using Content.Shared.CCVar;
 using Content.Shared.Corvax.TTS;
+using Content.Shared.Doors.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Humanoid;
 using Content.Shared.Movement.Components;
@@ -349,6 +351,99 @@ public sealed class ArrivalsTest : GameTest
         Assert.That(SEntMan.Count<ArrivalsShuttleComponent>(), Is.Zero);
     }
 
+
+    [Test]
+    public async Task ShuttleStartsWithPowerAndBoltedClosedAirlocks()
+    {
+        await Server.WaitPost(() =>
+        {
+            Server.CfgMan.SetCVar(VGCCVars.ArrivalsStartupTime, 10f);
+            Server.CfgMan.SetCVar(VGCCVars.ArrivalsTravelTime, 10f);
+        });
+
+        var station = GetStation();
+        await SpawnLateJoin(station);
+        var (shuttle, _) = await GetAcceptingShuttle(station);
+
+        await RunSeconds(1f);
+
+        var apuFound = false;
+        var apuQuery = SEntMan.EntityQueryEnumerator<PowerSupplierComponent, TransformComponent>();
+        while (apuQuery.MoveNext(out _, out var supplier, out var xform))
+        {
+            if (xform.GridUid != shuttle)
+                continue;
+
+            apuFound = true;
+            Assert.That(supplier.SupplyRampRate, Is.GreaterThanOrEqualTo(supplier.MaxSupply));
+            Assert.That(supplier.SupplyRampTolerance, Is.GreaterThanOrEqualTo(supplier.MaxSupply));
+        }
+
+        Assert.That(apuFound, Is.True, "The arrivals shuttle should have a power supplier.");
+
+        var airlockFound = false;
+        var airlockQuery = SEntMan.EntityQueryEnumerator<AirlockComponent, TransformComponent>();
+        while (airlockQuery.MoveNext(out _, out var airlock, out var xform))
+        {
+            if (xform.GridUid != shuttle)
+                continue;
+
+            airlockFound = true;
+            Assert.That(airlock.Powered, Is.True, "Shuttle airlocks should be powered immediately.");
+        }
+
+        Assert.That(airlockFound, Is.True, "The arrivals shuttle should have airlocks.");
+
+        var docks = SEntMan.System<DockingSystem>().GetDocks(shuttle);
+        Assert.That(docks, Is.Not.Empty);
+        foreach (var dock in docks)
+        {
+            Assert.That(SEntMan.TryGetComponent<DoorComponent>(dock, out var door), Is.True);
+            Assert.That(door!.State, Is.EqualTo(DoorState.Closed));
+
+            Assert.That(SEntMan.TryGetComponent<DoorBoltComponent>(dock, out var bolt), Is.True);
+            Assert.That(bolt!.BoltsDown, Is.True, "Shuttle airlocks should be bolted while in bluespace.");
+        }
+    }
+
+    [Test]
+    public async Task ExcessPassengersFallBackWhenAllSeatsAreTaken()
+    {
+        var station = GetStation();
+        var passengers = new List<EntityUid>();
+
+        for (var i = 0; i < 17; i++)
+            passengers.Add(await SpawnLateJoin(station));
+
+        var (shuttle, _) = await GetAcceptingShuttle(station);
+        var extra = passengers[^1];
+
+        Assert.That(Arrivals.CountPassengers(shuttle), Is.EqualTo(17));
+        Assert.That(SEntMan.GetComponent<TransformComponent>(extra).GridUid, Is.EqualTo(shuttle));
+        Assert.That(SEntMan.TryGetComponent<BuckleComponent>(extra, out var buckle), Is.True);
+        Assert.That(buckle!.Buckled, Is.False, "The extra passenger should use the fallback spawn point.");
+    }
+
+    [Test]
+    public void WelcomeLocalizationFormatsAllArguments()
+    {
+        var loc = Server.ResolveDependency<ILocalizationManager>();
+        var text = loc.GetString(
+            "vg-arrivals-announce-welcome",
+            ("name", "Test Passenger"),
+            ("job", "Passenger"),
+            ("station", "Test Station"),
+            ("eta", 15));
+
+        Assert.That(text, Does.Contain("Test Passenger"));
+        Assert.That(text, Does.Contain("Passenger"));
+        Assert.That(text, Does.Contain("Test Station"));
+        Assert.That(text, Does.Contain("15"));
+        Assert.That(text, Does.Not.Contain("$name"));
+        Assert.That(text, Does.Not.Contain("$job"));
+        Assert.That(text, Does.Not.Contain("$station"));
+        Assert.That(text, Does.Not.Contain("$eta"));
+    }
 
     [Test]
     public async Task CopiedShuttleMapLoadsAndHasSpawnPointsAndAnnouncer()

@@ -15,6 +15,7 @@ using Content.Shared._VanGuard.CCVars;
 using Content.Shared.CCVar;
 using Content.Shared.Chat;
 using Content.Shared.Damage.Components;
+using Content.Shared.Doors.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.GameTicking.Events;
 using Content.Shared.Mobs.Components;
@@ -479,6 +480,8 @@ public sealed partial class ArrivalsSystem : EntitySystem
     {
         if (comp.State != ArrivalsShuttleState.InFlight)
             return;
+
+        EnsureDockBolts(uid);
 
         if (IsDockedToStation(uid, comp.Station))
         {
@@ -1098,6 +1101,29 @@ public sealed partial class ArrivalsSystem : EntitySystem
         }
 
         return null;
+    }
+
+    private void EnsureDockBolts(EntityUid shuttle)
+    {
+        var docks = _docking.GetDocks(shuttle);
+        if (docks.Count == 0)
+            return;
+
+        var allClosedAndBolted = true;
+        foreach (var dock in docks)
+        {
+            if (!TryComp<DoorComponent>(dock, out var door) ||
+                door.State != DoorState.Closed ||
+                !TryComp<DoorBoltComponent>(dock, out var bolt) ||
+                !bolt.BoltsDown)
+            {
+                allClosedAndBolted = false;
+                break;
+            }
+        }
+
+        if (!allClosedAndBolted)
+            _docking.SetDockBolts(shuttle, true);
     }
 
     private bool IsArrivalsDock(EntityUid dock)
