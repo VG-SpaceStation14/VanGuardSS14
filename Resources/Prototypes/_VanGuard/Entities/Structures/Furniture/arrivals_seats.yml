@@ -1,0 +1,7 @@
+- type: entity
+  id: ArrivalsPassengerSeat
+  parent: ChairPilotSeat
+  name: arrivals passenger seat
+  description: A passenger seat aboard an arrivals shuttle.
+  components:
+  - type: ArrivalsShuttleSeat

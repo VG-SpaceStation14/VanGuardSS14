@@ -716,7 +716,7 @@ entities:
     missingComponents:
     - Destructible
     - RCDDeconstructable
-- proto: ChairPilotSeat
+- proto: ArrivalsPassengerSeat
   entities:
   - uid: 223
     components:
@@ -894,6 +894,8 @@ entities:
     - Construction
     - Destructible
     - Anchorable
+- proto: ChairPilotSeat
+  entities:
   - uid: 239
     components:
     - type: Transform

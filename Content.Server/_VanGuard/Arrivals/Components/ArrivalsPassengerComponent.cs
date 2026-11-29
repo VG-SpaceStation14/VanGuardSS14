@@ -11,6 +11,11 @@ public sealed partial class ArrivalsPassengerComponent : Component
     public TimeSpan BoardedAt;
 
     /// <summary>
+    /// True once the welcome announcement for this passenger has been emitted.
+    /// </summary>
+    public bool Welcomed;
+
+    /// <summary>
     /// True if this system added the FTL-smash immunity and should remove it on arrival.
     /// </summary>
     public bool GaveFtlImmunity;

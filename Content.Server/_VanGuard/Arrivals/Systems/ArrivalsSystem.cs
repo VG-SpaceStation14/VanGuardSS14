@@ -9,6 +9,8 @@ using Content.Server.Shuttles.Systems;
 using Content.Server.Station.Systems;
 using Content.Server._VanGuard.Arrivals.Components;
 using Content.Shared.Antag;
+using Content.Shared.Buckle;
+using Content.Shared.Buckle.Components;
 using Content.Shared._VanGuard.CCVars;
 using Content.Shared.CCVar;
 using Content.Shared.Chat;
@@ -18,6 +20,7 @@ using Content.Shared.GameTicking.Events;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Components;
 using Content.Shared.Parallax;
+using Content.Shared.Roles;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Spawners.Components;
 using Content.Shared.Spawners.EntitySystems;
@@ -56,6 +59,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
     [Dependency] private DockingSystem _docking = default!;
     [Dependency] private StationSystem _station = default!;
     [Dependency] private StationSpawningSystem _stationSpawning = default!;
+    [Dependency] private SharedBuckleSystem _buckle = default!;
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private IChatManager _chatManager = default!;
     [Dependency] private AudioSystem _audio = default!;
@@ -86,6 +90,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
         SubscribeLocalEvent<ArrivalsShuttleComponent, FTLCompletedEvent>(OnShuttleFtlCompleted);
         SubscribeLocalEvent<ArrivalsShuttleComponent, ComponentShutdown>(OnShuttleShutdown);
+        SubscribeLocalEvent<PlayerSpawnCompleteEvent>(OnPlayerSpawnComplete);
         SubscribeLocalEvent<DockEvent>(OnDock);
         SubscribeLocalEvent<RoundStartingEvent>(OnRoundStarting);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestartCleanup);
@@ -166,7 +171,11 @@ public sealed partial class ArrivalsSystem : EntitySystem
             return false;
         }
 
-        var spawnCoordinates = FindShuttleSpawnCoordinates(shuttleUid);
+        var seat = FindFreePassengerSeat(shuttleUid);
+        var spawnCoordinates = seat is { } seatUid
+            ? Transform(seatUid).Coordinates
+            : FindShuttleSpawnCoordinates(shuttleUid);
+
         if (spawnCoordinates is not { } coordinates)
             return false;
 
@@ -206,13 +215,45 @@ public sealed partial class ArrivalsSystem : EntitySystem
             CancelDepartureTimer(shuttleUid, comp);
         }
 
-        if (!comp.WelcomeAnnounced)
+        // The welcome announcement is emitted from PlayerSpawnCompleteEvent, after the player
+        // session has been attached to the mob. Emitting it here would produce no TTS recipients.
+        if (seat is { } preferredSeat && TryBucklePassenger(mob, shuttleUid, preferredSeat))
+            return true;
+
+        if (TryBucklePassenger(mob, shuttleUid))
+            return true;
+
+        if (FindShuttleSpawnCoordinates(shuttleUid) is { } fallback)
         {
-            comp.WelcomeAnnounced = true;
-            AnnounceWelcome(mob, shuttleUid, comp, ev);
+            _transform.SetCoordinates(mob, fallback);
+            Log.Warning($"Arrivals: no free passenger seat on shuttle {ToPrettyString(shuttleUid)}; spawned {ToPrettyString(mob)} at a fallback point.");
+        }
+        else
+        {
+            Log.Warning($"Arrivals: no free passenger seat or fallback point on shuttle {ToPrettyString(shuttleUid)}.");
         }
 
         return true;
+    }
+
+    private void OnPlayerSpawnComplete(PlayerSpawnCompleteEvent ev)
+    {
+        if (!ev.LateJoin ||
+            !TryComp<ArrivalsPassengerComponent>(ev.Mob, out var passenger) ||
+            passenger.Welcomed ||
+            !TryComp<ArrivalsShuttleComponent>(passenger.Shuttle, out var comp) ||
+            Transform(ev.Mob).GridUid != passenger.Shuttle)
+        {
+            return;
+        }
+
+        passenger.Welcomed = true;
+
+        var jobName = ev.JobId is { } jobId && ProtoMan.TryIndex<JobPrototype>(jobId, out var job)
+            ? job.LocalizedName
+            : Loc.GetString("job-name-unknown");
+
+        AnnounceWelcome(passenger.Shuttle, comp, ev.Profile.Name, jobName);
     }
 
     internal EntityUid? GetOrCreateShuttle(EntityUid station)
@@ -231,6 +272,62 @@ public sealed partial class ArrivalsSystem : EntitySystem
         }
 
         return CreateShuttle(station, grid);
+    }
+
+    private EntityUid? FindFreePassengerSeat(EntityUid shuttle)
+    {
+        var seats = new List<EntityUid>();
+        var query = EntityQueryEnumerator<ArrivalsShuttleSeatComponent, StrapComponent, TransformComponent>();
+
+        while (query.MoveNext(out var seat, out _, out var strap, out var xform))
+        {
+            if (xform.GridUid == shuttle &&
+                strap.Enabled &&
+                strap.BuckledEntities.Count == 0)
+            {
+                seats.Add(seat);
+            }
+        }
+
+        if (seats.Count == 0)
+            return null;
+
+        _random.Shuffle(seats);
+        return seats[0];
+    }
+
+    private bool TryBucklePassenger(EntityUid mob, EntityUid shuttle, EntityUid? preferredSeat = null)
+    {
+        var seats = new List<EntityUid>();
+        var query = EntityQueryEnumerator<ArrivalsShuttleSeatComponent, StrapComponent, TransformComponent>();
+
+        while (query.MoveNext(out var seat, out _, out var strap, out var xform))
+        {
+            if (xform.GridUid == shuttle &&
+                strap.Enabled &&
+                strap.BuckledEntities.Count == 0)
+            {
+                seats.Add(seat);
+            }
+        }
+
+        if (seats.Count == 0)
+            return false;
+
+        _random.Shuffle(seats);
+
+        if (preferredSeat is { } preferred && seats.Remove(preferred))
+            seats.Insert(0, preferred);
+
+        foreach (var seat in seats)
+        {
+            _transform.SetCoordinates(mob, Transform(seat).Coordinates);
+
+            if (_buckle.TryBuckle(mob, mob, seat, popup: false))
+                return true;
+        }
+
+        return false;
     }
 
     internal bool TryGetAcceptingShuttle(
@@ -785,6 +882,9 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
             try
             {
+                if (TryComp<BuckleComponent>(mob, out var buckle) && buckle.Buckled)
+                    _buckle.TryUnbuckle(mob, null, buckle, popup: false);
+
                 _transform.SetCoordinates(mob, coordinates);
                 FinalizePassenger(mob, arrived: true, forced: true);
             }
@@ -1022,17 +1122,12 @@ public sealed partial class ArrivalsSystem : EntitySystem
     }
 
     private void AnnounceWelcome(
-        EntityUid mob,
         EntityUid shuttle,
         ArrivalsShuttleComponent comp,
-        PlayerSpawningEvent ev)
+        string name,
+        string jobName)
     {
         var stationName = Name(comp.Station);
-        var jobName = ev.Job is { } job
-            ? ProtoMan.Index(job).LocalizedName
-            : Loc.GetString("job-name-unknown");
-
-        var name = ev.HumanoidCharacterProfile?.Name ?? Name(mob);
 
         if (comp.State == ArrivalsShuttleState.Docked)
         {

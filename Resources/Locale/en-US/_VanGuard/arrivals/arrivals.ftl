@@ -1,5 +1,5 @@
 ent-ArrivalsAnnouncer = arrivals flight attendant
-ent-ArrivalsAnnouncer-desc = A wall-mounted intercom that announces the arrival shuttle's flight status.
+    .desc = A wall-mounted intercom that announces the arrival shuttle's flight status.
 
 vg-arrivals-announce-welcome = Welcome aboard, { $name }, { $job }. The shuttle is heading to { $station }. Estimated arrival time: { $eta } seconds.
 vg-arrivals-announce-welcome-docked = Welcome aboard, { $name }. The shuttle has already arrived at { $station }. Please leave the shuttle.

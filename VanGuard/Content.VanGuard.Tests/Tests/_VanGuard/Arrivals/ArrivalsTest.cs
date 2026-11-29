@@ -1,12 +1,15 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.Server.Buckle.Systems;
 using Content.Server.GameTicking;
 using Content.Server.Shuttles.Systems;
 using Content.Server.Station.Systems;
 using Content.Server._VanGuard.Arrivals.Components;
 using Content.Server._VanGuard.Arrivals.Systems;
 using Content.Shared._VanGuard.CCVars;
+using Content.Shared.Buckle.Components;
 using Content.Shared.CCVar;
 using Content.Shared.Corvax.TTS;
 using Content.Shared.GameTicking;
@@ -19,6 +22,7 @@ using Content.Shared.Station.Components;
 using Content.Shared.Station.Systems;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -34,7 +38,7 @@ namespace Content.IntegrationTests.Tests._VanGuard.Arrivals;
 [TestOf(typeof(ArrivalsSystem))]
 public sealed class ArrivalsTest : GameTest
 {
-    private const string ShuttleTestMap = "/Maps/Test/floor3x3.yml";
+    private const string ShuttleTestMap = "/Maps/_VanGuard/Shuttles/NT - Arrivals.yml";
 
     public override PoolSettings PoolSettings => new()
     {
@@ -115,7 +119,13 @@ public sealed class ArrivalsTest : GameTest
     {
         var grid = GetStationGrid(station);
         var coords = new EntityCoordinates(grid, 0.5f, 0.5f);
-        await Server.WaitPost(() => SEntMan.System<SharedTransformSystem>().SetCoordinates(mob, coords));
+        await Server.WaitPost(() =>
+        {
+            if (SEntMan.TryGetComponent(mob, out BuckleComponent? buckle) && buckle.Buckled)
+                SEntMan.System<BuckleSystem>().TryUnbuckle(mob, null, buckle, popup: false);
+
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(mob, coords);
+        });
     }
 
     private async Task SetDocked(EntityUid shuttle, ArrivalsShuttleComponent comp)
@@ -137,6 +147,11 @@ public sealed class ArrivalsTest : GameTest
         Assert.That(SEntMan.HasComponent<PendingClockInComponent>(mob), Is.True);
         Assert.That(SEntMan.HasComponent<ArrivalsPassengerComponent>(mob), Is.True);
         Assert.That(SEntMan.HasComponent<AutoOrientComponent>(mob), Is.True);
+
+        Assert.That(SEntMan.TryGetComponent<BuckleComponent>(mob, out var buckle), Is.True);
+        Assert.That(buckle!.Buckled, Is.True);
+        Assert.That(buckle.BuckledTo, Is.Not.Null);
+        Assert.That(SEntMan.HasComponent<ArrivalsShuttleSeatComponent>(buckle.BuckledTo!.Value), Is.True);
     }
 
     [Test]
@@ -152,6 +167,12 @@ public sealed class ArrivalsTest : GameTest
         Assert.That(SEntMan.GetComponent<TransformComponent>(second).GridUid, Is.EqualTo(shuttle));
         Assert.That(Arrivals.CountPassengers(shuttle), Is.EqualTo(2));
         Assert.That(SEntMan.GetComponent<TransformComponent>(first).GridUid, Is.EqualTo(shuttle));
+
+        Assert.That(SEntMan.TryGetComponent<BuckleComponent>(first, out var firstBuckle), Is.True);
+        Assert.That(SEntMan.TryGetComponent<BuckleComponent>(second, out var secondBuckle), Is.True);
+        Assert.That(firstBuckle!.Buckled, Is.True);
+        Assert.That(secondBuckle!.Buckled, Is.True);
+        Assert.That(firstBuckle.BuckledTo, Is.Not.EqualTo(secondBuckle.BuckledTo));
     }
 
     [Test]
@@ -328,6 +349,7 @@ public sealed class ArrivalsTest : GameTest
         Assert.That(SEntMan.Count<ArrivalsShuttleComponent>(), Is.Zero);
     }
 
+
     [Test]
     public async Task CopiedShuttleMapLoadsAndHasSpawnPointsAndAnnouncer()
     {
@@ -352,6 +374,17 @@ public sealed class ArrivalsTest : GameTest
 
         Assert.That(spawnPoints, Is.GreaterThanOrEqualTo(4),
             "The arrivals map should provide late-join spawn points.");
+
+        var seatCount = 0;
+        var seatQuery = SEntMan.EntityQueryEnumerator<ArrivalsShuttleSeatComponent, TransformComponent>();
+        while (seatQuery.MoveNext(out _, out _, out var seatXform))
+        {
+            if (seatXform.GridUid == shuttle)
+                seatCount++;
+        }
+
+        Assert.That(seatCount, Is.EqualTo(16),
+            "Only the central passenger block should be marked as arrival seats.");
 
         Assert.That(comp.Announcer, Is.Not.Null);
         Assert.That(SEntMan.HasComponent<TTSComponent>(comp.Announcer!.Value), Is.True,

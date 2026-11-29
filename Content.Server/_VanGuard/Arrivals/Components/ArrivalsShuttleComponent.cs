@@ -54,7 +54,6 @@ public sealed partial class ArrivalsShuttleComponent : Component
     /// </summary>
     public TimeSpan NextDepartureAttempt;
 
-    public bool WelcomeAnnounced;
     public bool ArrivalAnnounced;
     public bool DepartureWarned;
     public bool DockBlockedWarned;
