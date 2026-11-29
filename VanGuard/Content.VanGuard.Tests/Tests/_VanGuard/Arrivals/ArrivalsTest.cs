@@ -379,7 +379,8 @@ public sealed class ArrivalsTest : GameTest
 
         var query = SEntMan.EntityQueryEnumerator<ArrivalsStationComponent>();
         Assert.That(query.MoveNext(out _, out var stationComp), Is.True);
-        Assert.That(stationComp.ActiveShuttle, Is.Null);
+        Assert.That(stationComp, Is.Not.Null);
+        Assert.That(stationComp!.ActiveShuttle, Is.Null);
     }
 
     [Test]

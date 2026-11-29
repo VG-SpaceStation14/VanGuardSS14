@@ -867,7 +867,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
             var arrived = false;
             if (TryComp<ArrivalsShuttleComponent>(shuttle, out var comp) &&
-                TryComp<TransformComponent>(mob, out var xform) &&
+                TryComp(mob, out TransformComponent? xform) &&
                 xform.GridUid is { } grid)
             {
                 arrived = _station.GetOwningStation(grid) == comp.Station;
