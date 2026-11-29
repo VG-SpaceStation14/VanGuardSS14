@@ -314,6 +314,13 @@
   id: LizardChestUnderbelly
   bodyPart: Chest
   groupWhitelist: [Reptilian]
+  # VG-Tweak Start: the underbelly is a natural lighter area and should stay in the scale palette.
+  coloring:
+    default:
+      type: !type:SkinShadeColoring
+        valueOffset: 0.3
+        saturationScale: 0.6
+  # VG-Tweak End
   sprites:
   - sprite: Mobs/Customization/reptilian_parts.rsi
     state: body_underbelly
