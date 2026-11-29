@@ -231,17 +231,16 @@ public sealed class HumanoidRandomizationTest : GameTest
             var group = SProtoMan.Index(organData.Group);
             foreach (var (layer, markings) in layers)
             {
+                var isHair = layer is HumanoidVisualLayers.Hair or HumanoidVisualLayers.FacialHair;
+
                 foreach (var marking in markings)
                 {
                     if (!SProtoMan.TryIndex<MarkingPrototype>(marking.MarkingId, out var prototype))
                         continue;
 
                     // Realistic hair intentionally uses its own natural palette instead of the body hue.
-                    if (layer is HumanoidVisualLayers.Hair or HumanoidVisualLayers.FacialHair &&
-                        skinType.RealisticColors)
-                    {
+                    if (isHair && skinType.RealisticColors)
                         continue;
-                    }
 
                     if (prototype.ForcedColoring ||
                         group.Appearances.GetValueOrDefault(prototype.BodyPart)?.MatchSkin == true)
@@ -256,7 +255,9 @@ public sealed class HumanoidRandomizationTest : GameTest
                             continue;
 
                         var color = marking.MarkingColors[i];
-                        automaticColors.Add(color);
+                        // Hair is a related shade, but it is not one of the body/accent color slots.
+                        if (!isHair)
+                            automaticColors.Add(color);
 
                         var colorHsv = Color.ToHsv(color);
                         if (skinHsv.Y <= 0.05f || colorHsv.Y <= 0.05f)
@@ -322,6 +323,10 @@ public sealed class HumanoidRandomizationTest : GameTest
 
     private static bool IsAutomaticColoring(LayerColoringDefinition coloring)
     {
+        // A shaded skin layer is still derived from the body color, even though it is explicit data.
+        if (coloring.Type is SkinShadeColoring)
+            return true;
+
         if (coloring.Type != null)
             return false;
 
