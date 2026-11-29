@@ -446,6 +446,35 @@ public sealed class ArrivalsTest : GameTest
     }
 
     [Test]
+    public async Task WelcomeUsesWallAnnouncerAsSource()
+    {
+        var station = GetStation();
+        var mob = await SpawnLateJoin(station);
+        var (shuttle, comp) = await GetAcceptingShuttle(station);
+
+        await Server.WaitPost(() =>
+        {
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human", Sex.Male);
+            var ev = new PlayerSpawnCompleteEvent(
+                mob,
+                ServerSession!,
+                "Passenger",
+                true,
+                true,
+                1,
+                station,
+                profile);
+            Arrivals.OnPlayerSpawnComplete(ev);
+        });
+
+        Assert.That(Arrivals.LastAnnouncementSource, Is.Not.Null);
+        Assert.That(comp.Announcer, Is.EqualTo(Arrivals.LastAnnouncementSource));
+        Assert.That(SEntMan.HasComponent<ArrivalsAnnouncerComponent>(Arrivals.LastAnnouncementSource!.Value), Is.True);
+        Assert.That(SEntMan.GetComponent<TransformComponent>(Arrivals.LastAnnouncementSource!.Value).GridUid,
+            Is.EqualTo(shuttle));
+    }
+
+    [Test]
     public async Task CopiedShuttleMapLoadsAndHasSpawnPointsAndAnnouncer()
     {
         await Server.WaitPost(() =>

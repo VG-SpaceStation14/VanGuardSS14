@@ -76,6 +76,11 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
     private const float StagingBuffer = 10f;
 
+    /// <summary>
+    /// Source entity used by the most recent arrivals announcement. Intended for diagnostics/tests.
+    /// </summary>
+    internal EntityUid? LastAnnouncementSource;
+
     private EntityUid? _stagingMap;
     private MapId _stagingMapId;
     private float _stagingOffset;
@@ -237,7 +242,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         return true;
     }
 
-    private void OnPlayerSpawnComplete(PlayerSpawnCompleteEvent ev)
+    internal void OnPlayerSpawnComplete(PlayerSpawnCompleteEvent ev)
     {
         if (!ev.LateJoin ||
             !TryComp<ArrivalsPassengerComponent>(ev.Mob, out var passenger) ||
@@ -1177,13 +1182,20 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
     private void AnnounceText(EntityUid shuttle, ArrivalsShuttleComponent comp, string message)
     {
-        if (comp.Announcer is { } announcer &&
-            Exists(announcer) &&
-            !TerminatingOrDeleted(announcer))
+        // Resolve the wall-mounted announcer from the shuttle instead of relying only on a cached UID.
+        // This also handles shuttles created before the map entity had finished initializing.
+        var announcer = FindAnnouncer(shuttle) ?? comp.Announcer;
+        comp.Announcer = announcer;
+        LastAnnouncementSource = announcer;
+
+        if (announcer is { } speaker &&
+            Exists(speaker) &&
+            !TerminatingOrDeleted(speaker) &&
+            HasComp<ArrivalsAnnouncerComponent>(speaker))
         {
-            _audio.PlayPvs(AnnouncementSound, announcer);
+            _audio.PlayPvs(AnnouncementSound, speaker);
             _chat.TrySendInGameICMessage(
-                announcer,
+                speaker,
                 message,
                 InGameICChatType.Speak,
                 hideChat: false,
