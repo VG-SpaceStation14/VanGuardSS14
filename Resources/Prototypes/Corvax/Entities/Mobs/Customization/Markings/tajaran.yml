@@ -394,6 +394,12 @@
   bodyPart: HeadTop
   groupWhitelist: [Tajaran]
   sponsorOnly: true # Corvax-Sponsors
+  # VG-Tweak Start: the sprite already carries the natural pink inner-ear color.
+  coloring:
+    default:
+      type: !type:SimpleColoring
+        color: '#FFFFFF'
+  # VG-Tweak End
   sprites:
     - sprite: Corvax/Mobs/Customization/Tajaran/tajaran_head.rsi
       state: inears
@@ -403,6 +409,12 @@
   bodyPart: Snout
   groupWhitelist: [Tajaran]
   sponsorOnly: true # Corvax-Sponsors
+  # VG-Tweak Start: the sprite already carries the natural pink nose color.
+  coloring:
+    default:
+      type: !type:SimpleColoring
+        color: '#FFFFFF'
+  # VG-Tweak End
   sprites:
     - sprite: Corvax/Mobs/Customization/Tajaran/tajaran_head.rsi
       state: nose
@@ -449,6 +461,13 @@
   bodyPart: Chest
   groupWhitelist: [Tajaran]
   sponsorOnly: true # Corvax-Sponsors
+  # VG-Tweak Start: belly and chest tufts are natural lighter areas of the fur.
+  coloring:
+    default:
+      type: !type:SkinShadeColoring
+        valueOffset: 0.3
+        saturationScale: 0.65
+  # VG-Tweak End
   sprites:
     - sprite: Corvax/Mobs/Customization/Tajaran/tajaran_chest.rsi
       state: belly2
@@ -458,6 +477,13 @@
   bodyPart: Chest
   groupWhitelist: [Tajaran]
   sponsorOnly: true # Corvax-Sponsors
+  # VG-Tweak Start: belly and chest tufts are natural lighter areas of the fur.
+  coloring:
+    default:
+      type: !type:SkinShadeColoring
+        valueOffset: 0.3
+        saturationScale: 0.65
+  # VG-Tweak End
   sprites:
     - sprite: Corvax/Mobs/Customization/Tajaran/tajaran_chest.rsi
       state: chest
@@ -467,6 +493,13 @@
   bodyPart: Chest
   groupWhitelist: [Tajaran]
   sponsorOnly: true # Corvax-Sponsors
+  # VG-Tweak Start: belly and chest tufts are natural lighter areas of the fur.
+  coloring:
+    default:
+      type: !type:SkinShadeColoring
+        valueOffset: 0.3
+        saturationScale: 0.65
+  # VG-Tweak End
   sprites:
     - sprite: Corvax/Mobs/Customization/Tajaran/tajaran_chest.rsi
       state: belly1
@@ -476,6 +509,13 @@
   bodyPart: Chest
   groupWhitelist: [Tajaran]
   sponsorOnly: true # Corvax-Sponsors
+  # VG-Tweak Start: belly and chest tufts are natural lighter areas of the fur.
+  coloring:
+    default:
+      type: !type:SkinShadeColoring
+        valueOffset: 0.3
+        saturationScale: 0.65
+  # VG-Tweak End
   sprites:
     - sprite: Corvax/Mobs/Customization/Tajaran/tajaran_chest.rsi
       state: belly3
@@ -483,7 +523,9 @@
 - type: marking
   id: TajaranTailM
   bodyPart: Tail
-  groupWhitelist: []
+  # VG-Tweak Start: this is the default tail of the Tajaran group, so it has to be applicable to it.
+  groupWhitelist: [Tajaran]
+  # VG-Tweak End
   sprites:
     - sprite: Corvax/Mobs/Customization/Tajaran/tajaran_tail.rsi
       state: tail_m
