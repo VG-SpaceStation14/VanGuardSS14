@@ -133,16 +133,14 @@ public sealed partial class HumanoidCharacterAppearance : IEquatable<HumanoidCha
         var protoMan = IoCManager.Resolve<IPrototypeManager>();
 
         var skinType = protoMan.Index(species.SkinColoration);
-        var palette = GetRandomClampedPalette(skinType, random);
 
-        // squash Cfg as necessary
-        palette = palette with
-        {
-            SkinColor = (charEditorRandomizeConfig & RandomizeCfg.Skin) != 0 || baseAppearance is null
-                ? palette.SkinColor : baseAppearance.SkinColor,
-            EyeColor = (charEditorRandomizeConfig & RandomizeCfg.Eyes) != 0 || baseAppearance is null
-                ? palette.EyeColor : baseAppearance.EyeColor
-        };
+        // VG-Tweak Start: generate the whole palette from the final skin color so locked values stay coherent.
+        var randomizeSkin = (charEditorRandomizeConfig & RandomizeCfg.Skin) != 0 || baseAppearance is null;
+        var randomizeEyes = (charEditorRandomizeConfig & RandomizeCfg.Eyes) != 0 || baseAppearance is null;
+        var palette = GetRandomSpeciesPalette(species, skinType, random,
+            randomizeSkin ? null : baseAppearance?.SkinColor,
+            randomizeEyes ? null : baseAppearance?.EyeColor);
+        // VG-Tweak End
 
         var markings = ((charEditorRandomizeConfig & RandomizeCfg.Markings) != 0 || baseAppearance is null)
             ? RandomizeMarkings(species, sex, palette, protoMan, random)
