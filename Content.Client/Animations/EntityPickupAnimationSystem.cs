@@ -1,8 +1,14 @@
 using System.Numerics;
 using Robust.Client.Animations;
 using Robust.Client.GameObjects;
+// VG-Tweak Start
+using Robust.Client.Graphics;
+// VG-Tweak End
 using Robust.Shared.Animations;
 using Robust.Shared.Map;
+// VG-Tweak Start
+using Robust.Shared.Random;
+// VG-Tweak End
 using Robust.Shared.Spawners;
 using static Robust.Client.Animations.AnimationTrackProperty;
 
@@ -15,6 +21,9 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
 {
     [Dependency] private AnimationPlayerSystem _animations = default!;
     [Dependency] private MetaDataSystem _metaData = default!;
+    // VG-Tweak Start
+    [Dependency] private IRobustRandom _random = default!;
+    // VG-Tweak End
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private TransformSystem _transform = default!;
 
@@ -35,26 +44,45 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
     ///     being deleted.
     ///     Used when the player picks up an entity.
     /// </summary>
-    public void AnimateEntityPickup(EntityUid uid, EntityCoordinates initial, Vector2 final, Angle initialAngle)
+    // VG-Tweak Start
+    public EntityUid? AnimateEntityPickup(
+        EntityUid uid,
+        EntityCoordinates initial,
+        Vector2 final,
+        Angle initialAngle,
+        bool sameTile = false)
+    // VG-Tweak End
     {
         if (Deleted(uid) || !initial.IsValid(EntityManager))
-            return;
+            return null;
 
         var metadata = MetaData(uid);
 
         if (IsPaused(uid, metadata))
-            return;
+            return null;
+
+        if (!TryComp(uid, out SpriteComponent? sprite0))
+        {
+            Log.Error("Entity ({0}) couldn't be animated for pickup since it doesn't have a {1}!", metadata.EntityName, nameof(SpriteComponent));
+            return null;
+        }
+
+        // VG-Tweak Start
+        // A same-tile move has no travel distance of its own. Lift the copy and jitter it sideways so
+        // that picking an item up from under the player still reads as a movement.
+        const float duration = 0.3f;
+        if (sameTile)
+        {
+            var xOffset = _random.NextFloat(-6f, 6f) / EyeManager.PixelsPerMeter;
+            initial = initial.Offset(new Vector2(xOffset, 0f));
+            final += new Vector2(0f, 10f / EyeManager.PixelsPerMeter);
+        }
+        // VG-Tweak End
 
         var animatableClone = Spawn("ClientsideClone", initial);
         EnsureComp<EntityPickupAnimationComponent>(animatableClone);
         var val = metadata.EntityName;
         _metaData.SetEntityName(animatableClone, val);
-
-        if (!TryComp(uid, out SpriteComponent? sprite0))
-        {
-            Log.Error("Entity ({0}) couldn't be animated for pickup since it doesn't have a {1}!", metadata.EntityName, nameof(SpriteComponent));
-            return;
-        }
 
         var sprite = Comp<SpriteComponent>(animatableClone);
         _sprite.CopySprite((uid, sprite0), (animatableClone, sprite));
@@ -63,13 +91,17 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
         var animations = Comp<AnimationPlayerComponent>(animatableClone);
 
         var despawn = EnsureComp<TimedDespawnComponent>(animatableClone);
-        despawn.Lifetime = 0.25f;
+        despawn.Lifetime = duration + 0.1f;
         _transform.SetLocalRotationNoLerp(animatableClone, initialAngle);
+
+        var finalRotation = sprite.Rotation;
+        var startRotation = finalRotation + Angle.FromDegrees(_random.NextFloat(-30f, 30f));
+        _sprite.SetRotation((animatableClone, sprite), startRotation);
 
         _animations.Play(new Entity<AnimationPlayerComponent>(animatableClone, animations), new Animation
         {
             // VG-Tweak Start
-            Length = TimeSpan.FromMilliseconds(175),
+            Length = TimeSpan.FromSeconds(duration),
             AnimationTracks =
             {
                 new AnimationTrackComponentProperty
@@ -80,7 +112,18 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
                     KeyFrames =
                     {
                         new KeyFrame(initial.Position, 0),
-                        new KeyFrame(final, 0.175f, Easings.OutQuad)
+                        new KeyFrame(final, duration, Easings.OutQuad)
+                    }
+                },
+                new AnimationTrackComponentProperty
+                {
+                    ComponentType = typeof(SpriteComponent),
+                    Property = nameof(SpriteComponent.Rotation),
+                    InterpolationMode = AnimationInterpolationMode.Linear,
+                    KeyFrames =
+                    {
+                        new KeyFrame(startRotation, 0),
+                        new KeyFrame(finalRotation, duration, Easings.OutQuad)
                     }
                 },
                 new AnimationTrackComponentProperty
@@ -91,7 +134,7 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
                     KeyFrames =
                     {
                         new KeyFrame(sprite.Scale, 0),
-                        new KeyFrame(new Vector2(0.5f, 0.5f), 0.175f, Easings.OutQuad)
+                        new KeyFrame(sprite.Scale * 0.6f, duration, Easings.OutQuad)
                     }
                 },
                 new AnimationTrackComponentProperty
@@ -102,11 +145,13 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
                     KeyFrames =
                     {
                         new KeyFrame(sprite.Color, 0),
-                        new KeyFrame(sprite.Color.WithAlpha(0f), 0.175f, Easings.OutQuad)
+                        new KeyFrame(sprite.Color.WithAlpha(0f), duration, Easings.InQuad)
                     }
                 },
             }
             // VG-Tweak End
         }, "fancy_pickup_anim");
+
+        return animatableClone;
     }
 }

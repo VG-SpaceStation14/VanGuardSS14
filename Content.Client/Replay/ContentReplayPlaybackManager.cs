@@ -15,6 +15,9 @@ using Content.Shared.Projectiles;
 using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using Robust.Client;
 using Robust.Client.Console;
 using Robust.Client.GameObjects;
@@ -186,6 +189,9 @@ public sealed partial class ContentReplayPlaybackManager
             case RoundEndMessageEvent:
             case PopupEvent:
             case PickupAnimationEvent:
+            // VG-Tweak Start
+            case ItemMoveAnimationEvent:
+            // VG-Tweak End
             case MeleeLungeEvent:
             case SharedGunSystem.HitscanEvent:
             case ImpactEffectEvent:
