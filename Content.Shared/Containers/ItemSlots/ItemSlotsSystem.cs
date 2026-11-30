@@ -5,6 +5,9 @@ using Content.Shared.Destructible;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Popups;
 using Content.Shared.Whitelist;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using JetBrains.Annotations;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
@@ -25,6 +28,9 @@ public sealed partial class ItemSlotsSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedHandsSystem _handsSystem = default!;
+    // VG-Tweak Start
+    [Dependency] private SharedItemMoveAnimationSystem _itemAnimations = default!;
+    // VG-Tweak End
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
     [Dependency] private ISerializationManager _serializationManager = default!;
