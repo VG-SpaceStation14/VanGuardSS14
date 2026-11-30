@@ -270,7 +270,11 @@ public sealed partial class ArrivalsSystem : EntitySystem
             ? job.LocalizedName
             : Loc.GetString("job-name-unknown");
 
-        _pendingWelcomes[ev.Mob] = new PendingWelcome(ev.Profile.Name, jobName);
+        var pending = new PendingWelcome(ev.Profile.Name, jobName);
+        if (_clientReady.Contains(ev.Mob))
+            pending.ReadyTick = new GameTick(_timing.CurTick.Value + 1);
+
+        _pendingWelcomes[ev.Mob] = pending;
     }
 
     private void OnClientReady(ArrivalsClientReadyEvent ev, EntitySessionEventArgs args)
@@ -294,6 +298,9 @@ public sealed partial class ArrivalsSystem : EntitySystem
     internal void MarkClientReady(EntityUid mob)
     {
         _clientReady.Add(mob);
+
+        if (_pendingWelcomes.TryGetValue(mob, out var pending))
+            pending.ReadyTick = new GameTick(_timing.CurTick.Value + 1);
     }
 
     private void ProcessPendingWelcomes()
@@ -364,6 +371,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
     {
         public readonly string Name = name;
         public readonly string Job = job;
+        public GameTick ReadyTick;
     }
 
     internal EntityUid? GetOrCreateShuttle(EntityUid station)
