@@ -15,6 +15,8 @@ using Content.Server.Power.Components;
 using Content.Server.Procedural;
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
+using Content.Shared.Buckle;
+using Content.Shared.Buckle.Components;
 using Content.Server.Station.Systems;
 using Content.Shared._VanGuard.Shuttles;
 using Content.Shared.Preferences.Loadouts;
@@ -103,6 +105,8 @@ public sealed class MiningShuttleTest : GameTest
     public async Task StandardConsolesKeepStandardBui()
     {
         var stationGrid = GetStationGrid();
+        await MovePlayerToStation(stationGrid);
+
         foreach (var proto in new[] { "ComputerShuttle", "ComputerShuttleCargo", "ComputerShuttleSalvage" })
         {
             var console = await SpawnOnGrid(proto, stationGrid, new Vector2(0, 0));
@@ -650,6 +654,26 @@ public sealed class MiningShuttleTest : GameTest
             Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(player, card), Is.True);
         });
         return card;
+    }
+
+    /// <summary>
+    /// The test player is spawned by the arrivals system on its shuttle during latejoin.
+    /// Move the player back to the test station so station consoles are in client PVS.
+    /// </summary>
+    private async Task MovePlayerToStation(EntityUid stationGrid)
+    {
+        await Server.WaitPost(() =>
+        {
+            var player = Pair.Player!.AttachedEntity!.Value;
+            if (SEntMan.TryGetComponent<BuckleComponent>(player, out var buckle) && buckle.Buckled)
+                SEntMan.System<SharedBuckleSystem>().TryUnbuckle(player, null, buckle, popup: false);
+
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(
+                player,
+                new EntityCoordinates(stationGrid, 0.5f, 0.5f));
+        });
+
+        await Pair.RunUntilSynced();
     }
 
     private async Task<BoundUserInterface> OpenUi(EntityUid owner, Enum key)
