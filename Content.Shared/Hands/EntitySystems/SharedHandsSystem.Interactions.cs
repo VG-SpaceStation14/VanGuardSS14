@@ -6,6 +6,9 @@ using Content.Shared.Input;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Localizations;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using Robust.Shared.Input.Binding;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
@@ -172,8 +175,26 @@ public abstract partial class SharedHandsSystem : EntitySystem
         if (!CanPickupToHand(uid, entity.Value, handsComp.ActiveHandId, checkActionBlocker: checkActionBlocker, handsComp: handsComp))
             return false;
 
+        // VG-Tweak Start
+        var from = Transform(entity.Value).Coordinates;
+        var angle = Transform(entity.Value).LocalRotation;
+        // VG-Tweak End
+
         DoDrop(uid, handName, false, log: false);
         DoPickup(uid, handsComp.ActiveHandId, entity.Value, handsComp, log: false);
+
+        // VG-Tweak Start
+        if (IsHolding(uid, entity.Value, out _))
+        {
+            _itemAnimations.Play(entity.Value,
+                ItemMoveAnimationKind.Pickup,
+                from,
+                Transform(uid).Coordinates,
+                angle,
+                uid);
+        }
+        // VG-Tweak End
+
         return true;
     }
 
