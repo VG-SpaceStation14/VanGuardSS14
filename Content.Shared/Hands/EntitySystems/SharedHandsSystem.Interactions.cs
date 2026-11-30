@@ -1,4 +1,7 @@
 using System.Linq;
+// VG-Tweak Start
+using System.Numerics;
+// VG-Tweak End
 using Content.Shared.Examine;
 using Content.Shared.Hands.Components;
 using Content.Shared.IdentityManagement;
@@ -186,12 +189,24 @@ public abstract partial class SharedHandsSystem : EntitySystem
         // VG-Tweak Start
         if (IsHolding(uid, entity.Value, out _))
         {
+            var visualOffset = new Vector2(0.05f, 0f);
+            if (TryGetHand(uid, handsComp.ActiveHandId, out var hand))
+            {
+                visualOffset = hand.Value.Location switch
+                {
+                    HandLocation.Left => new Vector2(0.05f, 0.12f),
+                    HandLocation.Right => new Vector2(0.05f, -0.12f),
+                    _ => new Vector2(0.05f, 0f),
+                };
+            }
+
             _itemAnimations.Play(entity.Value,
                 ItemMoveAnimationKind.Pickup,
                 from,
                 Transform(uid).Coordinates,
                 angle,
-                uid);
+                uid,
+                visualOffset);
         }
         // VG-Tweak End
 

@@ -103,7 +103,7 @@ public abstract partial class SharedStackSystem : EntitySystem
         {
             var localRotation = Transform(args.Used).LocalRotation;
             // VG-Tweak Start
-            _itemAnimations.Play(args.Used, ItemMoveAnimationKind.Pickup, popupPos, userCoords, localRotation, args.User);
+            _itemAnimations.Play(args.Used, ItemMoveAnimationKind.Pickup, popupPos, userCoords, localRotation, args.User, new Vector2(0.03f, 0f));
             // VG-Tweak End
         }
     }

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Robust.Shared.Map;
 using Robust.Shared.Serialization;
 
@@ -21,6 +22,12 @@ public sealed class ItemMoveAnimationEvent : EntityEventArgs
     public readonly Angle Angle;
 
     /// <summary>
+    /// Offset from the destination point, in the destination entity's local space. Used to aim
+    /// hand/container transitions at a torso or hand position instead of the character origin.
+    /// </summary>
+    public readonly Vector2 VisualOffset;
+
+    /// <summary>
     /// Container, hand or machine that received the item, when the move ends in one.
     /// Used to tell repeated moves of the same item apart.
     /// </summary>
@@ -37,7 +44,8 @@ public sealed class ItemMoveAnimationEvent : EntityEventArgs
         NetCoordinates from,
         NetCoordinates to,
         Angle angle,
-        NetEntity? destination = null)
+        NetEntity? destination = null,
+        Vector2 visualOffset = default)
     {
         Item = item;
         Kind = kind;
@@ -45,5 +53,6 @@ public sealed class ItemMoveAnimationEvent : EntityEventArgs
         To = to;
         Angle = angle;
         Destination = destination;
+        VisualOffset = visualOffset;
     }
 }

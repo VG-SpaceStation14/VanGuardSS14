@@ -1,4 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+// VG-Tweak Start
+using System.Numerics;
+// VG-Tweak End
 using System.Linq;
 // VG-Tweak Start
 using Content.Shared._VanGuard.Storage;
@@ -1189,7 +1192,8 @@ public abstract partial class SharedStorageSystem : EntitySystem
                     insertFrom,
                     Transform(uid).Coordinates,
                     insertAngle,
-                    uid);
+                    uid,
+                    GetStorageVisualOffset(uid));
             }
             // VG-Tweak End
 
@@ -1236,7 +1240,8 @@ public abstract partial class SharedStorageSystem : EntitySystem
                 stackInsertFrom,
                 Transform(uid).Coordinates,
                 stackInsertAngle,
-                uid);
+                uid,
+                GetStorageVisualOffset(uid));
         }
         // VG-Tweak End
 
@@ -1245,6 +1250,27 @@ public abstract partial class SharedStorageSystem : EntitySystem
 
         return true;
     }
+
+    // VG-Tweak Start
+    /// <summary>
+    /// Offset from the storage origin that approximates the slot's position on a worn character.
+    /// </summary>
+    private Vector2 GetStorageVisualOffset(EntityUid storage)
+    {
+        if (!_inventory.TryGetContainingSlot((storage, Transform(storage), MetaData(storage)), out var slot))
+            return Vector2.Zero;
+
+        return slot.Name switch
+        {
+            "back" => new Vector2(-0.06f, 0f),
+            "belt" => new Vector2(0f, 0f),
+            "pocket1" => new Vector2(0.03f, 0.08f),
+            "pocket2" => new Vector2(0.03f, -0.08f),
+            "suitstorage" => new Vector2(0.03f, 0f),
+            _ => new Vector2(0.03f, 0f),
+        };
+    }
+    // VG-Tweak End
 
     /// <summary>
     ///     Inserts an entity into storage from the player's active hand

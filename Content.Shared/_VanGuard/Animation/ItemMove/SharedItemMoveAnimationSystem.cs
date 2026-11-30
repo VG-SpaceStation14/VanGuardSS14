@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared.Item;
 using Robust.Shared.Map;
 
@@ -21,7 +22,8 @@ public abstract partial class SharedItemMoveAnimationSystem : EntitySystem
         EntityCoordinates from,
         EntityCoordinates to,
         Angle angle,
-        EntityUid? destination = null)
+        EntityUid? destination = null,
+        Vector2 visualOffset = default)
     {
         if (TerminatingOrDeleted(item) || EntityManager.IsQueuedForDeletion(item))
             return;
@@ -43,7 +45,8 @@ public abstract partial class SharedItemMoveAnimationSystem : EntitySystem
             GetNetCoordinates(from),
             GetNetCoordinates(to),
             angle,
-            destination == null ? null : GetNetEntity(destination.Value)));
+            destination == null ? NetEntity.Invalid : GetNetEntity(destination.Value),
+            visualOffset));
     }
 
     /// <summary>

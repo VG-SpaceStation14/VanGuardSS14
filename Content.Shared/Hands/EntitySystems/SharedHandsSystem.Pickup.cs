@@ -1,3 +1,6 @@
+// VG-Tweak Start
+using System.Numerics;
+// VG-Tweak End
 using Content.Shared.Database;
 using Content.Shared.Hands.Components;
 using Content.Shared.Item;
@@ -129,12 +132,26 @@ public abstract partial class SharedHandsSystem
         // cannot leave a stray visual behind.
         if (animationFrom is { } from && IsHolding(uid, entity, out _))
         {
+            // Aim the copy at the receiving hand instead of the character origin. This keeps it in
+            // the torso area and lets the character's facing rotate the side offset.
+            var visualOffset = new Vector2(0.05f, 0f);
+            if (TryGetHand(uid, handId, out var hand))
+            {
+                visualOffset = hand.Value.Location switch
+                {
+                    HandLocation.Left => new Vector2(0.05f, 0.12f),
+                    HandLocation.Right => new Vector2(0.05f, -0.12f),
+                    _ => new Vector2(0.05f, 0f),
+                };
+            }
+
             _itemAnimations.Play(entity,
                 ItemMoveAnimationKind.Pickup,
                 from,
                 Transform(uid).Coordinates,
                 animationAngle,
-                uid);
+                uid,
+                visualOffset);
         }
         // VG-Tweak End
 
