@@ -28,6 +28,7 @@ using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Timing;
 using ArrivalsShuttleComponent = Content.Server._VanGuard.Arrivals.Components.ArrivalsShuttleComponent;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Arrivals;
@@ -465,7 +466,11 @@ public sealed class ArrivalsTest : GameTest
                 station,
                 profile);
             Arrivals.OnPlayerSpawnComplete(ev);
+
+            Arrivals.MarkClientReady(mob);
         });
+
+        await RunTicksSync(1);
 
         Assert.That(Arrivals.LastAnnouncementSource, Is.Not.Null);
         Assert.That(comp.Announcer, Is.EqualTo(Arrivals.LastAnnouncementSource));

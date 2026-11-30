@@ -11,6 +11,7 @@ using Content.Server._VanGuard.Arrivals.Components;
 using Content.Shared.Antag;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
+using Content.Shared._VanGuard.Arrivals;
 using Content.Shared._VanGuard.CCVars;
 using Content.Shared.CCVar;
 using Content.Shared.Chat;
@@ -81,6 +82,9 @@ public sealed partial class ArrivalsSystem : EntitySystem
     /// </summary>
     internal EntityUid? LastAnnouncementSource;
 
+    private readonly Dictionary<EntityUid, PendingWelcome> _pendingWelcomes = new();
+    private readonly HashSet<EntityUid> _clientReady = new();
+
     private EntityUid? _stagingMap;
     private MapId _stagingMapId;
     private float _stagingOffset;
@@ -100,6 +104,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         SubscribeLocalEvent<DockEvent>(OnDock);
         SubscribeLocalEvent<RoundStartingEvent>(OnRoundStarting);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestartCleanup);
+        SubscribeNetworkEvent<ArrivalsClientReadyEvent>(OnClientReady);
     }
 
     public override void Update(float frameTime)
@@ -109,6 +114,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         var curTime = _timing.CurTime;
 
         FinalizePassengersThatLeft();
+        ProcessPendingWelcomes();
 
         var query = EntityQueryEnumerator<ArrivalsShuttleComponent>();
         while (query.MoveNext(out var uid, out var comp))
@@ -253,13 +259,83 @@ public sealed partial class ArrivalsSystem : EntitySystem
             return;
         }
 
-        passenger.Welcomed = true;
-
+        // The spawn event runs before the client has attached to the new mob, so the client cannot yet
+        // resolve the announcer as a speech source. Defer the first welcome until the client confirms
+        // local player attachment.
         var jobName = ev.JobId is { } jobId && ProtoMan.TryIndex<JobPrototype>(jobId, out var job)
             ? job.LocalizedName
             : Loc.GetString("job-name-unknown");
 
-        AnnounceWelcome(passenger.Shuttle, comp, ev.Profile.Name, jobName);
+        _pendingWelcomes[ev.Mob] = new PendingWelcome(ev.Profile.Name, jobName);
+    }
+
+    private void OnClientReady(ArrivalsClientReadyEvent ev, EntitySessionEventArgs args)
+    {
+        if (!TryGetEntity(ev.Mob, out var mob) ||
+            args.SenderSession.AttachedEntity != mob.Value)
+        {
+            return;
+        }
+
+        MarkClientReady(mob.Value);
+    }
+
+    internal void MarkClientReady(EntityUid mob)
+    {
+        _clientReady.Add(mob);
+    }
+
+    private void ProcessPendingWelcomes()
+    {
+        if (_pendingWelcomes.Count == 0)
+            return;
+
+        List<EntityUid>? completed = null;
+
+        foreach (var (mob, pending) in _pendingWelcomes)
+        {
+            if (TerminatingOrDeleted(mob))
+            {
+                completed ??= new List<EntityUid>();
+                completed.Add(mob);
+                continue;
+            }
+
+            if (!_clientReady.Contains(mob))
+                continue;
+
+            // The client has attached to this mob, so it has the shuttle and announcer in its PVS.
+            if (!TryComp<ArrivalsPassengerComponent>(mob, out var passenger) ||
+                passenger.Welcomed ||
+                Transform(mob).GridUid != passenger.Shuttle ||
+                !TryComp<ArrivalsShuttleComponent>(passenger.Shuttle, out var comp))
+            {
+                completed ??= new List<EntityUid>();
+                completed.Add(mob);
+                continue;
+            }
+
+            passenger.Welcomed = true;
+            AnnounceWelcome(passenger.Shuttle, comp, pending.Name, pending.Job);
+
+            completed ??= new List<EntityUid>();
+            completed.Add(mob);
+        }
+
+        if (completed == null)
+            return;
+
+        foreach (var mob in completed)
+        {
+            _pendingWelcomes.Remove(mob);
+            _clientReady.Remove(mob);
+        }
+    }
+
+    private sealed class PendingWelcome(string name, string job)
+    {
+        public readonly string Name = name;
+        public readonly string Job = job;
     }
 
     internal EntityUid? GetOrCreateShuttle(EntityUid station)
@@ -1030,6 +1106,8 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
     private void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
     {
+        _pendingWelcomes.Clear();
+        _clientReady.Clear();
         _roundEnding = true;
 
         var shuttles = new List<EntityUid>();
