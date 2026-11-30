@@ -45,7 +45,8 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
     /// <summary>
     ///     Animates a clone of an entity moving from one point to another before
     ///     being deleted.
-    ///     Used when the player picks up an entity.
+    ///     Used when the player picks up an entity and for movement transitions that
+    ///     need a copy separate from the authoritative item.
     /// </summary>
     // VG-Tweak Start
     public EntityUid? AnimateEntityPickup(
@@ -53,7 +54,11 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
         EntityCoordinates initial,
         Vector2 final,
         Angle initialAngle,
-        bool sameTile = false)
+        bool sameTile = false,
+        bool fadeOut = true,
+        float duration = 0.3f,
+        float arcHeight = 0f,
+        Angle? finalAngle = null)
     // VG-Tweak End
     {
         if (Deleted(uid) || !initial.IsValid(EntityManager))
@@ -71,14 +76,16 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
         }
 
         // VG-Tweak Start
-        // A same-tile move has no travel distance of its own. Lift the copy and jitter it sideways so
-        // that picking an item up from under the player still reads as a movement.
-        const float duration = 0.3f;
+        // A same-tile pickup has no travel distance of its own. Lift the copy and jitter it sideways so
+        // that picking an item up from under the player still reads as a movement. A same-tile drop
+        // ends exactly at the item and gets its arc from the caller instead.
         if (sameTile)
         {
             var xOffset = _random.NextFloat(-6f, 6f) / EyeManager.PixelsPerMeter;
             initial = initial.Offset(new Vector2(xOffset, 0f));
-            final += new Vector2(0f, 10f / EyeManager.PixelsPerMeter);
+
+            if (fadeOut)
+                final += new Vector2(0f, 4f / EyeManager.PixelsPerMeter);
         }
         // VG-Tweak End
 
@@ -103,62 +110,93 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
         _transform.SetLocalRotationNoLerp(animatableClone, initialAngle);
 
         var finalRotation = sprite.Rotation;
-        var startRotation = finalRotation + Angle.FromDegrees(_random.NextFloat(-30f, 30f));
+        var spin = fadeOut ? 30f : 20f;
+        var startRotation = finalRotation + Angle.FromDegrees(_random.NextFloat(-spin, spin));
         _sprite.SetRotation((animatableClone, sprite), startRotation);
 
-        _animations.Play(new Entity<AnimationPlayerComponent>(animatableClone, animations), new Animation
+        var animation = new Animation
         {
-            // VG-Tweak Start
             Length = TimeSpan.FromSeconds(duration),
-            AnimationTracks =
+        };
+
+        // VG-Tweak Start
+        var position = new AnimationTrackComponentProperty
+        {
+            ComponentType = typeof(TransformComponent),
+            Property = nameof(TransformComponent.LocalPosition),
+            InterpolationMode = AnimationInterpolationMode.Linear,
+        };
+
+        if (arcHeight > 0f)
+        {
+            var midpoint = (initial.Position + final) / 2f + new Vector2(0f, arcHeight);
+            position.KeyFrames.Add(new KeyFrame(initial.Position, 0f));
+            position.KeyFrames.Add(new KeyFrame(midpoint, duration * 0.5f, Easings.OutQuad));
+            position.KeyFrames.Add(new KeyFrame(final, duration, Easings.InQuad));
+        }
+        else
+        {
+            position.KeyFrames.Add(new KeyFrame(initial.Position, 0f));
+            position.KeyFrames.Add(new KeyFrame(final, duration, Easings.OutQuad));
+        }
+
+        animation.AnimationTracks.Add(position);
+
+        if (finalAngle.HasValue && !finalAngle.Value.Equals(initialAngle))
+        {
+            animation.AnimationTracks.Add(new AnimationTrackComponentProperty
             {
-                new AnimationTrackComponentProperty
+                ComponentType = typeof(TransformComponent),
+                Property = nameof(TransformComponent.LocalRotation),
+                InterpolationMode = AnimationInterpolationMode.Linear,
+                KeyFrames =
                 {
-                    ComponentType = typeof(TransformComponent),
-                    Property = nameof(TransformComponent.LocalPosition),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new KeyFrame(initial.Position, 0),
-                        new KeyFrame(final, duration, Easings.OutQuad)
-                    }
+                    new KeyFrame(initialAngle, 0f),
+                    new KeyFrame(finalAngle.Value, duration, Easings.OutQuad),
                 },
-                new AnimationTrackComponentProperty
+            });
+        }
+
+        animation.AnimationTracks.Add(new AnimationTrackComponentProperty
+        {
+            ComponentType = typeof(SpriteComponent),
+            Property = nameof(SpriteComponent.Rotation),
+            InterpolationMode = AnimationInterpolationMode.Linear,
+            KeyFrames =
+            {
+                new KeyFrame(startRotation, 0f),
+                new KeyFrame(finalRotation, duration, Easings.OutQuad),
+            },
+        });
+        animation.AnimationTracks.Add(new AnimationTrackComponentProperty
+        {
+            ComponentType = typeof(SpriteComponent),
+            Property = nameof(SpriteComponent.Scale),
+            InterpolationMode = AnimationInterpolationMode.Linear,
+            KeyFrames =
+            {
+                new KeyFrame(fadeOut ? sprite.Scale : sprite.Scale * 0.85f, 0f),
+                new KeyFrame(fadeOut ? sprite.Scale * 0.6f : sprite.Scale, duration, Easings.OutQuad),
+            },
+        });
+
+        if (fadeOut)
+        {
+            animation.AnimationTracks.Add(new AnimationTrackComponentProperty
+            {
+                ComponentType = typeof(SpriteComponent),
+                Property = nameof(SpriteComponent.Color),
+                InterpolationMode = AnimationInterpolationMode.Linear,
+                KeyFrames =
                 {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Rotation),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new KeyFrame(startRotation, 0),
-                        new KeyFrame(finalRotation, duration, Easings.OutQuad)
-                    }
+                    new KeyFrame(sprite.Color, 0f),
+                    new KeyFrame(sprite.Color.WithAlpha(0f), duration, Easings.InQuad),
                 },
-                new AnimationTrackComponentProperty
-                {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Scale),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new KeyFrame(sprite.Scale, 0),
-                        new KeyFrame(sprite.Scale * 0.6f, duration, Easings.OutQuad)
-                    }
-                },
-                new AnimationTrackComponentProperty
-                {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Color),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new KeyFrame(sprite.Color, 0),
-                        new KeyFrame(sprite.Color.WithAlpha(0f), duration, Easings.InQuad)
-                    }
-                },
-            }
-            // VG-Tweak End
-        }, "fancy_pickup_anim");
+            });
+        }
+        // VG-Tweak End
+
+        _animations.Play(new Entity<AnimationPlayerComponent>(animatableClone, animations), animation, "fancy_pickup_anim");
 
         return animatableClone;
     }

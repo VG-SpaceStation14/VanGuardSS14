@@ -1,16 +1,10 @@
 using System.Numerics;
 using Content.Client.Animations;
 using Content.Shared._VanGuard.Animation.ItemMove;
-using Robust.Client.Animations;
 using Robust.Client.GameObjects;
-using Robust.Client.Graphics;
-using Robust.Shared.Animations;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
-using Robust.Shared.Random;
 using Robust.Shared.Timing;
-using static Robust.Client.Animations.AnimationTrackProperty;
-using AnimationClip = Robust.Client.Animations.Animation;
 using ContentDrawDepth = Content.Shared.DrawDepth.DrawDepth;
 
 namespace Content.Client._VanGuard.Animation.ItemMove;
@@ -19,30 +13,31 @@ namespace Content.Client._VanGuard.Animation.ItemMove;
 /// Plays the client-side visual transition for a moved item.
 /// </summary>
 /// <remarks>
-/// Items that stay visible in the world (drops) animate their real sprite from the source towards the
-/// destination. Items that end up inside a hand or container (pickups, stores) use a short-lived
-/// sprite copy, because the real entity is not drawn while it is contained.
+/// Every transition uses a short-lived copy of the item. For moves into hands and containers the copy
+/// fades out at its destination. For drops the item is hidden at the destination and the copy flies
+/// from the source to the destination; when it arrives the copy is removed and the real item is shown.
+/// This keeps the visible movement independent of the authoritative transform and of container
+/// prediction, which is important for the initiating player.
 /// </remarks>
 public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSystem
 {
-    private const string SettleKey = "vg-item-drop-settle";
-    private const float SettleDuration = 0.25f;
-    private const float MaxSettleDistance = 1.5f;
-    private const float SettleStartScale = 0.7f;
-    private const float SettleMaxRotation = 30f;
-    private const float SameTileDistance = 0.1f;
+    private const float MinDuration = 0.2f;
+    private const float MaxDuration = 0.4f;
+    private const float DurationPerMeter = 0.03f;
+    private const float SameTileDuration = 0.25f;
+    private const float ArcPerMeter = 0.08f;
+    private const float MaxArc = 0.3f;
+    private const float SameTileArc = 0.2f;
+    private const float SameTileDistance = 0.02f;
 
     private static readonly TimeSpan DedupeWindow = TimeSpan.FromMilliseconds(500);
 
-    [Dependency] private AnimationPlayerSystem _animations = default!;
     [Dependency] private EntityPickupAnimationSystem _pickupAnimations = default!;
-    [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
-    private readonly Dictionary<EntityUid, SettleState> _settles = new();
-    private readonly Dictionary<EntityUid, EntityUid> _pickupClones = new();
+    private readonly Dictionary<EntityUid, Transition> _transitions = new();
     private readonly Dictionary<EntityUid, DedupeState> _recent = new();
     private readonly List<EntityUid> _cleanup = new();
 
@@ -53,7 +48,6 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         base.Initialize();
 
         SubscribeNetworkEvent<ItemMoveAnimationEvent>(OnNetworkEvent);
-        SubscribeLocalEvent<AnimationCompletedEvent>(OnAnimationCompleted);
         SubscribeLocalEvent<EntGotInsertedIntoContainerMessage>(OnItemInserted);
         SubscribeLocalEvent<EntGotRemovedFromContainerMessage>(OnItemRemoved);
     }
@@ -62,40 +56,33 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
     {
         base.Update(frameTime);
 
-        // Sprite state updates can restore the original depth while a settle is running. Keep the
-        // temporary depth applied for the duration of the transition.
-        foreach (var item in _settles.Keys)
+        _cleanup.Clear();
+        foreach (var (item, transition) in _transitions)
         {
+            if (!Exists(item)
+                || !Exists(transition.Clone)
+                || _timing.RealTime >= transition.EndTime)
+            {
+                _cleanup.Add(item);
+                continue;
+            }
+
+            if (!transition.VisibleDestination)
+                continue;
+
+            // A sprite state update must not reveal the real item while the copy is still flying.
             if (TryComp<SpriteComponent>(item, out var sprite))
-                _sprite.SetDrawDepth((item, sprite), Math.Max(sprite.DrawDepth, (int) ContentDrawDepth.OverMobs));
+                _sprite.SetVisible((item, sprite), false);
         }
+
+        foreach (var item in _cleanup)
+            FinishTransition(item);
 
         _cleanupAccumulator += frameTime;
         if (_cleanupAccumulator < 1f)
             return;
 
         _cleanupAccumulator = 0f;
-
-        _cleanup.Clear();
-        foreach (var item in _settles.Keys)
-        {
-            if (!Exists(item))
-                _cleanup.Add(item);
-        }
-
-        foreach (var item in _cleanup)
-            _settles.Remove(item);
-
-        _cleanup.Clear();
-        foreach (var (item, clone) in _pickupClones)
-        {
-            if (!Exists(clone))
-                _cleanup.Add(item);
-        }
-
-        foreach (var item in _cleanup)
-            _pickupClones.Remove(item);
-
         _cleanup.Clear();
         var cutoff = _timing.RealTime - DedupeWindow - DedupeWindow;
         foreach (var (item, state) in _recent)
@@ -142,210 +129,167 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         if (fromMap.MapId != toMap.MapId)
             return;
 
-        if (ShouldSkipDuplicate(item.Value, ev.Kind, ev.Destination))
+        if (IsDuplicate(item.Value, ev.Kind, ev.Destination))
             return;
 
-        var distanceSquared = (fromMap.Position - toMap.Position).LengthSquared();
-        var sameTile = distanceSquared < SameTileDistance * SameTileDistance;
+        var toWorld = toMap.Position;
+        if (ev.VisualOffset != Vector2.Zero
+            && ev.Destination != null
+            && TryGetEntity(ev.Destination.Value, out var destination)
+            && destination != null)
+        {
+            toWorld += _transform.GetWorldRotation(destination.Value).RotateVec(ev.VisualOffset);
+        }
 
-        if (ev.VisibleDestination)
-            PlayDropSettle(item.Value, fromMap.Position, toMap.Position, sameTile);
-        else
-            PlayPickup(item.Value, from, toMap.Position, ev.Angle, sameTile);
+        var distance = (fromMap.Position - toWorld).Length();
+        var sameTile = distance < SameTileDistance;
+        var visible = ev.VisibleDestination;
+        var duration = sameTile
+            ? SameTileDuration
+            : Math.Clamp(MinDuration + distance * DurationPerMeter, MinDuration, MaxDuration);
+        var arc = visible
+            ? (sameTile ? SameTileArc : Math.Clamp(distance * ArcPerMeter, 0.05f, MaxArc))
+            : 0f;
+
+        EntityUid? destinationOwner = null;
+        if (ev.Destination != null
+            && ev.Destination.Value != NetEntity.Invalid
+            && TryGetEntity(ev.Destination.Value, out var destinationEntity)
+            && destinationEntity != null)
+        {
+            destinationOwner = destinationEntity.Value;
+        }
+
+        if (!PlayTransition(item.Value, from, toWorld, ev.Angle, sameTile, visible, duration, arc, destinationOwner))
+            return;
+
+        _recent[item.Value] = new DedupeState(ev.Kind, ev.Destination, _timing.RealTime);
     }
 
-    private void PlayPickup(
+    private bool PlayTransition(
         EntityUid item,
         EntityCoordinates from,
         Vector2 toWorld,
         Angle angle,
-        bool sameTile)
+        bool sameTile,
+        bool visibleDestination,
+        float duration,
+        float arc,
+        EntityUid? destinationOwner)
     {
         if (!Exists(from.EntityId))
-            return;
+            return false;
 
-        // A pending drop settle would fight the pickup copy for the same sprite.
-        if (_settles.ContainsKey(item))
-            RestoreSettle(item);
+        if (!TryComp<SpriteComponent>(item, out var sprite))
+            return false;
 
-        // Drop a still-running copy from an earlier move: the item has moved again.
-        if (_pickupClones.Remove(item, out var previous) && Exists(previous))
-            Del(previous);
+        // Replace an older transition for the same item. The running visual is for a stale move.
+        CancelTransition(item, removeDedupe: false);
 
         var finalLocal = Vector2.Transform(toWorld, _transform.GetInvWorldMatrix(from.EntityId));
-        var clone = _pickupAnimations.AnimateEntityPickup(item, from, finalLocal, angle, sameTile);
+        var clone = _pickupAnimations.AnimateEntityPickup(
+            item,
+            from,
+            finalLocal,
+            angle,
+            sameTile,
+            fadeOut: !visibleDestination,
+            duration: duration,
+            arcHeight: arc,
+            finalAngle: visibleDestination ? Transform(item).LocalRotation : null);
 
-        if (clone != null)
-            _pickupClones[item] = clone.Value;
-    }
+        if (clone == null)
+            return false;
 
-    private void PlayDropSettle(EntityUid item, Vector2 fromWorld, Vector2 toWorld, bool sameTile)
-    {
-        if (!TryComp<SpriteComponent>(item, out var sprite))
-            return;
+        var originalVisible = sprite.Visible;
+        if (visibleDestination)
+            _sprite.SetVisible((item, sprite), false);
 
-        if (_settles.ContainsKey(item))
-            RestoreSettle(item);
-
-        // The item is visible at its destination now; a flying copy would duplicate it.
-        if (_pickupClones.Remove(item, out var clone) && Exists(clone))
-            Del(clone);
-
-        var finalOffset = sprite.Offset;
-        var finalRotation = sprite.Rotation;
-        var finalScale = sprite.Scale;
-        var finalColor = sprite.Color;
-        var finalDrawDepth = sprite.DrawDepth;
-
-        var delta = fromWorld - toWorld;
-        if (delta.LengthSquared() > MaxSettleDistance * MaxSettleDistance)
-            delta = Vector2.Normalize(delta) * MaxSettleDistance;
-
-        if (delta.LengthSquared() > 0f)
-            delta = (-_transform.GetWorldRotation(item)).RotateVec(delta);
-
-        if (sameTile)
+        _transitions[item] = new Transition
         {
-            delta += new Vector2(
-                _random.NextFloat(-6f, 6f) / EyeManager.PixelsPerMeter,
-                10f / EyeManager.PixelsPerMeter);
-        }
-
-        var startOffset = finalOffset + delta;
-        var startRotation = finalRotation + Angle.FromDegrees(_random.NextFloat(-SettleMaxRotation, SettleMaxRotation));
-        var startScale = finalScale * SettleStartScale;
-        var startColor = finalColor.WithAlpha(0f);
-
-        var animation = new AnimationClip
-        {
-            Length = TimeSpan.FromSeconds(SettleDuration),
-            AnimationTracks =
-            {
-                new AnimationTrackComponentProperty
-                {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Offset),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new KeyFrame(startOffset, 0f),
-                        new KeyFrame(finalOffset, SettleDuration, Easings.OutCubic),
-                    },
-                },
-                new AnimationTrackComponentProperty
-                {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Rotation),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new KeyFrame(startRotation, 0f),
-                        new KeyFrame(finalRotation, SettleDuration, Easings.OutCubic),
-                    },
-                },
-                new AnimationTrackComponentProperty
-                {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Scale),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new KeyFrame(startScale, 0f),
-                        new KeyFrame(finalScale, SettleDuration, Easings.OutCubic),
-                    },
-                },
-                new AnimationTrackComponentProperty
-                {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Color),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new KeyFrame(startColor, 0f),
-                        new KeyFrame(finalColor, SettleDuration, Easings.OutCubic),
-                    },
-                },
-            },
+            Clone = clone.Value,
+            VisibleDestination = visibleDestination,
+            OriginalVisible = originalVisible,
+            EndTime = _timing.RealTime + TimeSpan.FromSeconds(duration),
+            DestinationOwner = destinationOwner,
         };
 
-        _settles[item] = new SettleState(finalOffset, finalRotation, finalScale, finalColor, finalDrawDepth);
-
-        // Apply the displaced state before the first animation frame, otherwise the item would be
-        // rendered at its destination for one frame and then snap back to the source.
-        _sprite.SetOffset((item, sprite), startOffset);
-        _sprite.SetRotation((item, sprite), startRotation);
-        _sprite.SetScale((item, sprite), startScale);
-        _sprite.SetColor((item, sprite), startColor);
-
-        // The item travels from the hand across the holder, so it must temporarily draw above mobs.
-        // The original depth is restored when the settle finishes or is cancelled.
-        _sprite.SetDrawDepth((item, sprite), Math.Max(finalDrawDepth, (int) ContentDrawDepth.OverMobs));
-
-        _animations.Play(item, animation, SettleKey);
+        return true;
     }
 
-    private void RestoreSettle(EntityUid item)
+    private void FinishTransition(EntityUid item)
     {
-        if (!_settles.Remove(item, out var state))
+        if (!_transitions.Remove(item, out var transition))
             return;
 
-        // Remove the state first: stopping the animation raises AnimationCompletedEvent synchronously.
-        _animations.Stop(item, SettleKey);
+        if (Exists(transition.Clone))
+            Del(transition.Clone);
 
-        if (!TryComp<SpriteComponent>(item, out var sprite))
-            return;
-
-        _sprite.SetOffset((item, sprite), state.Offset);
-        _sprite.SetRotation((item, sprite), state.Rotation);
-        _sprite.SetScale((item, sprite), state.Scale);
-        _sprite.SetColor((item, sprite), state.Color);
-        _sprite.SetDrawDepth((item, sprite), state.DrawDepth);
-    }
-
-    private void OnAnimationCompleted(AnimationCompletedEvent args)
-    {
-        if (args.Key != SettleKey)
-            return;
-
-        if (!args.Finished)
+        if (transition.VisibleDestination
+            && TryComp<SpriteComponent>(item, out var sprite))
         {
-            RestoreSettle(args.Uid);
+            _sprite.SetVisible((item, sprite), transition.OriginalVisible);
+        }
+    }
+
+    private void CancelTransition(EntityUid item, bool removeDedupe)
+    {
+        if (!_transitions.Remove(item, out var transition))
             return;
+
+        if (Exists(transition.Clone))
+            Del(transition.Clone);
+
+        if (transition.VisibleDestination
+            && TryComp<SpriteComponent>(item, out var sprite))
+        {
+            _sprite.SetVisible((item, sprite), transition.OriginalVisible);
         }
 
-        if (_settles.Remove(args.Uid, out var state) && TryComp<SpriteComponent>(args.Uid, out var sprite))
-            _sprite.SetDrawDepth((args.Uid, sprite), state.DrawDepth);
+        if (removeDedupe)
+            _recent.Remove(item);
     }
 
     private void OnItemInserted(EntGotInsertedIntoContainerMessage args)
     {
-        if (_settles.ContainsKey(args.Entity))
-            RestoreSettle(args.Entity);
+        if (!_transitions.TryGetValue(args.Entity, out var transition))
+            return;
+
+        // A drop ends in the world. Being inserted into a container means the move was rolled back
+        // or the item was picked up, so the copy must stop and the authoritative event must be able
+        // to replay the transition. A concealed move must only accept the container it was aimed at;
+        // an insertion anywhere else is a rollback as well.
+        if (!transition.VisibleDestination
+            && (transition.DestinationOwner == null || args.Container.Owner == transition.DestinationOwner))
+        {
+            return;
+        }
+
+        CancelTransition(args.Entity, removeDedupe: true);
     }
 
     private void OnItemRemoved(EntGotRemovedFromContainerMessage args)
     {
-        if (_settles.ContainsKey(args.Entity))
-            RestoreSettle(args.Entity);
+        if (_transitions.ContainsKey(args.Entity))
+            CancelTransition(args.Entity, removeDedupe: true);
     }
 
-    private bool ShouldSkipDuplicate(EntityUid item, ItemMoveAnimationKind kind, NetEntity? destination)
+    private bool IsDuplicate(EntityUid item, ItemMoveAnimationKind kind, NetEntity? destination)
     {
-        var now = _timing.RealTime;
-
-        if (_recent.TryGetValue(item, out var previous)
-            && previous.Kind == kind
-            && previous.Destination == destination
-            && now - previous.Time < DedupeWindow)
-        {
-            return true;
-        }
-
-        _recent[item] = new DedupeState(kind, destination, now);
-        return false;
+        return _recent.TryGetValue(item, out var previous)
+               && previous.Kind == kind
+               && previous.Destination == destination
+               && _timing.RealTime - previous.Time < DedupeWindow;
     }
 
-    private readonly record struct SettleState(Vector2 Offset, Angle Rotation, Vector2 Scale, Color Color, int DrawDepth);
+    private sealed class Transition
+    {
+        public EntityUid Clone;
+        public bool VisibleDestination;
+        public bool OriginalVisible;
+        public TimeSpan EndTime;
+        public EntityUid? DestinationOwner;
+    }
 
     private readonly record struct DedupeState(ItemMoveAnimationKind Kind, NetEntity? Destination, TimeSpan Time);
 }
