@@ -11,6 +11,9 @@ using Robust.Shared.Random;
 // VG-Tweak End
 using Robust.Shared.Spawners;
 using static Robust.Client.Animations.AnimationTrackProperty;
+// VG-Tweak Start
+using ContentDrawDepth = Content.Shared.DrawDepth.DrawDepth;
+// VG-Tweak End
 
 namespace Content.Client.Animations;
 
@@ -87,6 +90,11 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
         var sprite = Comp<SpriteComponent>(animatableClone);
         _sprite.CopySprite((uid, sprite0), (animatableClone, sprite));
         _sprite.SetVisible((animatableClone, sprite), true);
+
+        // VG-Tweak Start
+        // The copy travels across the holder, so it must draw above mobs while it exists.
+        _sprite.SetDrawDepth((animatableClone, sprite), Math.Max(sprite.DrawDepth, (int) ContentDrawDepth.OverMobs));
+        // VG-Tweak End
 
         var animations = Comp<AnimationPlayerComponent>(animatableClone);
 

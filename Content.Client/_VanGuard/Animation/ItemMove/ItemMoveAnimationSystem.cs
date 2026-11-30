@@ -11,6 +11,7 @@ using Robust.Shared.Random;
 using Robust.Shared.Timing;
 using static Robust.Client.Animations.AnimationTrackProperty;
 using AnimationClip = Robust.Client.Animations.Animation;
+using ContentDrawDepth = Content.Shared.DrawDepth.DrawDepth;
 
 namespace Content.Client._VanGuard.Animation.ItemMove;
 
@@ -60,6 +61,14 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+
+        // Sprite state updates can restore the original depth while a settle is running. Keep the
+        // temporary depth applied for the duration of the transition.
+        foreach (var item in _settles.Keys)
+        {
+            if (TryComp<SpriteComponent>(item, out var sprite))
+                _sprite.SetDrawDepth((item, sprite), Math.Max(sprite.DrawDepth, (int) ContentDrawDepth.OverMobs));
+        }
 
         _cleanupAccumulator += frameTime;
         if (_cleanupAccumulator < 1f)
@@ -186,6 +195,7 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         var finalRotation = sprite.Rotation;
         var finalScale = sprite.Scale;
         var finalColor = sprite.Color;
+        var finalDrawDepth = sprite.DrawDepth;
 
         var delta = fromWorld - toWorld;
         if (delta.LengthSquared() > MaxSettleDistance * MaxSettleDistance)
@@ -258,7 +268,7 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
             },
         };
 
-        _settles[item] = new SettleState(finalOffset, finalRotation, finalScale, finalColor);
+        _settles[item] = new SettleState(finalOffset, finalRotation, finalScale, finalColor, finalDrawDepth);
 
         // Apply the displaced state before the first animation frame, otherwise the item would be
         // rendered at its destination for one frame and then snap back to the source.
@@ -266,6 +276,10 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         _sprite.SetRotation((item, sprite), startRotation);
         _sprite.SetScale((item, sprite), startScale);
         _sprite.SetColor((item, sprite), startColor);
+
+        // The item travels from the hand across the holder, so it must temporarily draw above mobs.
+        // The original depth is restored when the settle finishes or is cancelled.
+        _sprite.SetDrawDepth((item, sprite), Math.Max(finalDrawDepth, (int) ContentDrawDepth.OverMobs));
 
         _animations.Play(item, animation, SettleKey);
     }
@@ -285,6 +299,7 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         _sprite.SetRotation((item, sprite), state.Rotation);
         _sprite.SetScale((item, sprite), state.Scale);
         _sprite.SetColor((item, sprite), state.Color);
+        _sprite.SetDrawDepth((item, sprite), state.DrawDepth);
     }
 
     private void OnAnimationCompleted(AnimationCompletedEvent args)
@@ -298,7 +313,8 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
             return;
         }
 
-        _settles.Remove(args.Uid);
+        if (_settles.Remove(args.Uid, out var state) && TryComp<SpriteComponent>(args.Uid, out var sprite))
+            _sprite.SetDrawDepth((args.Uid, sprite), state.DrawDepth);
     }
 
     private void OnItemInserted(EntGotInsertedIntoContainerMessage args)
@@ -329,7 +345,7 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         return false;
     }
 
-    private readonly record struct SettleState(Vector2 Offset, Angle Rotation, Vector2 Scale, Color Color);
+    private readonly record struct SettleState(Vector2 Offset, Angle Rotation, Vector2 Scale, Color Color, int DrawDepth);
 
     private readonly record struct DedupeState(ItemMoveAnimationKind Kind, NetEntity? Destination, TimeSpan Time);
 }
