@@ -348,9 +348,6 @@ public sealed class ArrivalsTest : GameTest
         });
 
         await RunTicksSync(1);
-        await Server.WaitPost(() =>
-            Arrivals.OnClientAck(ServerSession!, new GameTick(SGameTiming.CurTick.Value + 10)));
-        await RunTicksSync(1);
 
         Assert.That(Arrivals.LastAnnouncementSource, Is.EqualTo(newComp.Announcer));
 
@@ -568,11 +565,6 @@ public sealed class ArrivalsTest : GameTest
 
             Arrivals.MarkClientReady(mob, ServerSession!);
         });
-
-        await RunTicksSync(1);
-
-        await Server.WaitPost(() =>
-            Arrivals.OnClientAck(ServerSession!, new GameTick(SGameTiming.CurTick.Value + 10)));
 
         await RunTicksSync(1);
 

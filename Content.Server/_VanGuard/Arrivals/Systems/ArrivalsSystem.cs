@@ -61,7 +61,6 @@ public sealed partial class ArrivalsSystem : EntitySystem
     [Dependency] private ShuttleSystem _shuttle = default!;
     [Dependency] private DockingSystem _docking = default!;
     [Dependency] private PvsOverrideSystem _pvsOverride = default!;
-    [Dependency] private IServerGameStateManager _gameState = default!;
     [Dependency] private StationSystem _station = default!;
     [Dependency] private StationSpawningSystem _stationSpawning = default!;
     [Dependency] private SharedBuckleSystem _buckle = default!;
@@ -109,13 +108,6 @@ public sealed partial class ArrivalsSystem : EntitySystem
         SubscribeLocalEvent<RoundStartingEvent>(OnRoundStarting);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestartCleanup);
         SubscribeNetworkEvent<ArrivalsClientReadyEvent>(OnClientReady);
-        _gameState.ClientAck += OnClientAck;
-    }
-
-    public override void Shutdown()
-    {
-        _gameState.ClientAck -= OnClientAck;
-        base.Shutdown();
     }
 
     public override void Update(float frameTime)
@@ -278,11 +270,10 @@ public sealed partial class ArrivalsSystem : EntitySystem
             ? job.LocalizedName
             : Loc.GetString("job-name-unknown");
 
-        var pending = new PendingWelcome(ev.Profile.Name, jobName);
-        if (_clientReady.Contains(ev.Mob))
-            pending.Session = ev.Player;
-
-        _pendingWelcomes[ev.Mob] = pending;
+        _pendingWelcomes[ev.Mob] = new PendingWelcome(ev.Profile.Name, jobName)
+        {
+            Session = ev.Player,
+        };
     }
 
     private void OnClientReady(ArrivalsClientReadyEvent ev, EntitySessionEventArgs args)
@@ -301,21 +292,9 @@ public sealed partial class ArrivalsSystem : EntitySystem
         _clientReady.Add(mob);
 
         if (_pendingWelcomes.TryGetValue(mob, out var pending))
-            pending.Session = session;
-    }
-
-    internal void OnClientAck(ICommonSession session, GameTick ackedTick)
-    {
-        if (_pendingWelcomes.Count == 0)
-            return;
-
-        foreach (var pending in _pendingWelcomes.Values)
         {
-            if ((pending.Session == null || pending.Session == session) &&
-                ackedTick > pending.LastAck)
-            {
-                pending.LastAck = ackedTick;
-            }
+            pending.Session = session;
+            pending.TargetSent = true;
         }
     }
 
@@ -334,9 +313,6 @@ public sealed partial class ArrivalsSystem : EntitySystem
                 completed.Add(mob);
                 continue;
             }
-
-            if (!_clientReady.Contains(mob))
-                continue;
 
             // The client has attached to this mob, so it has the shuttle and announcer in its PVS.
             if (!TryComp<ArrivalsPassengerComponent>(mob, out var passenger) ||
@@ -365,16 +341,17 @@ public sealed partial class ArrivalsSystem : EntitySystem
                     _pvsOverride.AddSessionOverride(announcer, session);
 
                 pending.OverrideApplied = true;
-                pending.RequiredAck = new GameTick(_timing.CurTick.Value + 1);
-                pending.LastAck = GameTick.Zero;
-                continue;
             }
 
-            // Wait until the client acknowledges a game state sent after the PVS override was added.
-            // This guarantees the client has the announcer before the chat/TTS packet arrives.
-            // A client acks a state when it receives it, before applying it. Require the next ack
-            // so the state containing the announcer has definitely been applied.
-            if (pending.LastAck <= pending.RequiredAck)
+            if (!pending.TargetSent && pending.Session is { } targetSession)
+            {
+                RaiseNetworkEvent(
+                    new ArrivalsWelcomeTargetEvent(GetNetEntity(mob), GetNetEntity(announcer)),
+                    targetSession.Channel);
+                pending.TargetSent = true;
+            }
+
+            if (!_clientReady.Contains(mob))
                 continue;
 
             passenger.Welcomed = true;
@@ -400,8 +377,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         public readonly string Job = job;
         public ICommonSession? Session;
         public bool OverrideApplied;
-        public GameTick RequiredAck;
-        public GameTick LastAck;
+        public bool TargetSent;
     }
 
     internal EntityUid? GetOrCreateShuttle(EntityUid station)
