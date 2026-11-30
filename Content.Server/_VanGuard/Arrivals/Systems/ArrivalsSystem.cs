@@ -61,6 +61,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
     [Dependency] private ShuttleSystem _shuttle = default!;
     [Dependency] private DockingSystem _docking = default!;
     [Dependency] private PvsOverrideSystem _pvsOverride = default!;
+    [Dependency] private IServerGameStateManager _gameState = default!;
     [Dependency] private StationSystem _station = default!;
     [Dependency] private StationSpawningSystem _stationSpawning = default!;
     [Dependency] private SharedBuckleSystem _buckle = default!;
@@ -108,6 +109,13 @@ public sealed partial class ArrivalsSystem : EntitySystem
         SubscribeLocalEvent<RoundStartingEvent>(OnRoundStarting);
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestartCleanup);
         SubscribeNetworkEvent<ArrivalsClientReadyEvent>(OnClientReady);
+        _gameState.ClientAck += OnClientAck;
+    }
+
+    public override void Shutdown()
+    {
+        _gameState.ClientAck -= OnClientAck;
+        base.Shutdown();
     }
 
     public override void Update(float frameTime)
@@ -272,7 +280,10 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
         var pending = new PendingWelcome(ev.Profile.Name, jobName);
         if (_clientReady.Contains(ev.Mob))
-            pending.ReadyTick = new GameTick(_timing.CurTick.Value + 1);
+        {
+            pending.Session = ev.Player;
+            pending.RequiredAck = new GameTick(_timing.CurTick.Value + 1);
+        }
 
         _pendingWelcomes[ev.Mob] = pending;
     }
@@ -285,7 +296,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
             return;
         }
 
-        MarkClientReady(mob.Value);
+        MarkClientReady(mob.Value, args.SenderSession);
 
         if (TryComp<ArrivalsPassengerComponent>(mob.Value, out var passenger) &&
             TryComp<ArrivalsShuttleComponent>(passenger.Shuttle, out var comp) &&
@@ -295,12 +306,30 @@ public sealed partial class ArrivalsSystem : EntitySystem
         }
     }
 
-    internal void MarkClientReady(EntityUid mob)
+    internal void MarkClientReady(EntityUid mob, ICommonSession session)
     {
         _clientReady.Add(mob);
 
         if (_pendingWelcomes.TryGetValue(mob, out var pending))
-            pending.ReadyTick = new GameTick(_timing.CurTick.Value + 1);
+        {
+            pending.Session = session;
+            pending.RequiredAck = new GameTick(_timing.CurTick.Value + 1);
+        }
+    }
+
+    internal void OnClientAck(ICommonSession session, GameTick ackedTick)
+    {
+        if (_pendingWelcomes.Count == 0)
+            return;
+
+        foreach (var pending in _pendingWelcomes.Values)
+        {
+            if ((pending.Session == null || pending.Session == session) &&
+                ackedTick > pending.LastAck)
+            {
+                pending.LastAck = ackedTick;
+            }
+        }
     }
 
     private void ProcessPendingWelcomes()
@@ -341,6 +370,11 @@ public sealed partial class ArrivalsSystem : EntitySystem
                 continue;
             }
 
+            // Wait until the client acknowledges a game state sent after the PVS override was added.
+            // This guarantees the client has the announcer before the chat/TTS packet arrives.
+            if (pending.LastAck < pending.RequiredAck)
+                continue;
+
             comp.Announcer = announcer;
             passenger.Welcomed = true;
 
@@ -371,7 +405,9 @@ public sealed partial class ArrivalsSystem : EntitySystem
     {
         public readonly string Name = name;
         public readonly string Job = job;
-        public GameTick ReadyTick;
+        public ICommonSession? Session;
+        public GameTick RequiredAck;
+        public GameTick LastAck;
     }
 
     internal EntityUid? GetOrCreateShuttle(EntityUid station)

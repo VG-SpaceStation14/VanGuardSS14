@@ -541,7 +541,8 @@ public sealed class ArrivalsTest : GameTest
                 profile);
             Arrivals.OnPlayerSpawnComplete(ev);
 
-            Arrivals.MarkClientReady(mob);
+            Arrivals.MarkClientReady(mob, ServerSession!);
+            Arrivals.OnClientAck(ServerSession!, new GameTick(SGameTiming.CurTick.Value + 10));
         });
 
         await RunTicksSync(1);
