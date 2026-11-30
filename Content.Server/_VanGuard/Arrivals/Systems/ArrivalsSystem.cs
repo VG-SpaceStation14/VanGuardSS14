@@ -372,7 +372,9 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
             // Wait until the client acknowledges a game state sent after the PVS override was added.
             // This guarantees the client has the announcer before the chat/TTS packet arrives.
-            if (pending.LastAck < pending.RequiredAck)
+            // A client acks a state when it receives it, before applying it. Require the next ack
+            // so the state containing the announcer has definitely been applied.
+            if (pending.LastAck <= pending.RequiredAck)
                 continue;
 
             passenger.Welcomed = true;
