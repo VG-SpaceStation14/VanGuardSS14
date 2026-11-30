@@ -304,6 +304,79 @@ public sealed class ArrivalsTest : GameTest
     }
 
     [Test]
+    public async Task RepeatedShuttleKeepsWallAnnouncer()
+    {
+        await Server.WaitPost(() =>
+        {
+            Server.CfgMan.SetCVar(VGCCVars.ArrivalsStartupTime, 10f);
+            Server.CfgMan.SetCVar(VGCCVars.ArrivalsTravelTime, 10f);
+        });
+
+        var station = GetStation();
+        var firstMob = await SpawnLateJoin(station);
+        var (oldShuttle, oldComp) = await GetAcceptingShuttle(station);
+
+        await SetDocked(oldShuttle, oldComp);
+        await MoveToStation(firstMob, station);
+        await RunTicksSync(2);
+
+        var oldStarted = false;
+        await Server.WaitPost(() => oldStarted = Arrivals.StartDeparture(oldShuttle, oldComp));
+        Assert.That(oldStarted, Is.True);
+
+        var secondMob = await SpawnLateJoin(station);
+        var (newShuttle, newComp) = await GetAcceptingShuttle(station);
+        Assert.That(newShuttle, Is.Not.EqualTo(oldShuttle));
+        Assert.That(SEntMan.GetComponent<TransformComponent>(secondMob).GridUid, Is.EqualTo(newShuttle));
+
+        await Server.WaitPost(() => Arrivals.HandleFtlCompleted(oldShuttle, oldComp));
+        await RunTicksSync(2);
+        Assert.That(SEntMan.Deleted(oldShuttle), Is.True);
+
+        Assert.That(newComp.Announcer, Is.Not.Null);
+        Assert.That(SEntMan.HasComponent<ArrivalsAnnouncerComponent>(newComp.Announcer!.Value), Is.True);
+        Assert.That(SEntMan.HasComponent<TTSComponent>(newComp.Announcer!.Value), Is.True);
+        Assert.That(SEntMan.GetComponent<MetaDataComponent>(newComp.Announcer!.Value).EntityLifeStage,
+            Is.EqualTo(EntityLifeStage.MapInitialized));
+        Assert.That(SEntMan.GetComponent<TransformComponent>(newComp.Announcer!.Value).GridUid,
+            Is.EqualTo(newShuttle));
+        await Server.WaitPost(() => Arrivals.SetDocked(newShuttle, newComp, SGameTiming.CurTime));
+        Assert.That(Arrivals.LastAnnouncementSource, Is.EqualTo(newComp.Announcer));
+    }
+
+    [Test]
+    public async Task DepartureLeavesPassengersAtWorldCoordinates()
+    {
+        var station = GetStation();
+        var mob = await SpawnLateJoin(station);
+        var (shuttle, comp) = await GetAcceptingShuttle(station);
+
+        await SetDocked(shuttle, comp);
+
+        var transform = SEntMan.System<SharedTransformSystem>();
+        var before = transform.GetMapCoordinates(mob);
+
+        var started = false;
+        await Server.WaitPost(() => started = Arrivals.StartDeparture(shuttle, comp));
+        Assert.That(started, Is.True);
+
+        var after = transform.GetMapCoordinates(mob);
+        Assert.That(after.MapId, Is.EqualTo(before.MapId));
+        Assert.That((after.Position - before.Position).Length(), Is.LessThan(0.01f));
+        Assert.That(SEntMan.HasComponent<ArrivalsPassengerComponent>(mob), Is.False);
+        Assert.That(SEntMan.TryGetComponent<BuckleComponent>(mob, out var buckle), Is.True);
+        Assert.That(buckle!.Buckled, Is.False);
+        Assert.That(SEntMan.GetComponent<TransformComponent>(mob).GridUid, Is.Not.EqualTo(shuttle),
+            $"parent={SEntMan.GetComponent<TransformComponent>(mob).ParentUid} grid={SEntMan.GetComponent<TransformComponent>(mob).GridUid}");
+
+        await Server.WaitPost(() => Arrivals.HandleFtlCompleted(shuttle, comp));
+        await RunTicksSync(2);
+
+        Assert.That(SEntMan.Deleted(shuttle), Is.True);
+        Assert.That(SEntMan.EntityExists(mob), Is.True);
+    }
+
+    [Test]
     public async Task TwoStationsGetIndependentShuttles()
     {
         var firstStation = GetStation();

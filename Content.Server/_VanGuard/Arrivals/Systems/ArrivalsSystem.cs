@@ -30,6 +30,7 @@ using Content.Shared.Station.Components;
 using Content.Shared.Station.Systems;
 using Content.Shared.Tiles;
 using Robust.Server.Audio;
+using Robust.Server.GameStates;
 using Robust.Shared.Audio;
 using Robust.Shared.Configuration;
 using Robust.Shared.EntitySerialization.Systems;
@@ -59,6 +60,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private ShuttleSystem _shuttle = default!;
     [Dependency] private DockingSystem _docking = default!;
+    [Dependency] private PvsOverrideSystem _pvsOverride = default!;
     [Dependency] private StationSystem _station = default!;
     [Dependency] private StationSpawningSystem _stationSpawning = default!;
     [Dependency] private SharedBuckleSystem _buckle = default!;
@@ -115,6 +117,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
         FinalizePassengersThatLeft();
         ProcessPendingWelcomes();
+        RefreshAnnouncers();
 
         var query = EntityQueryEnumerator<ArrivalsShuttleComponent>();
         while (query.MoveNext(out var uid, out var comp))
@@ -126,7 +129,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
             {
                 // The station disappeared (round end, admin action, map change). Do not leave players
                 // stranded on a shuttle that can never deliver them.
-                if (TryEvacuateEveryone(uid, comp))
+                if (TryDetachEveryone(uid))
                     CleanupShuttle(uid, comp, force: true);
                 continue;
             }
@@ -278,6 +281,13 @@ public sealed partial class ArrivalsSystem : EntitySystem
         }
 
         MarkClientReady(mob.Value);
+
+        if (TryComp<ArrivalsPassengerComponent>(mob.Value, out var passenger) &&
+            TryComp<ArrivalsShuttleComponent>(passenger.Shuttle, out var comp) &&
+            comp.Announcer is { } announcer)
+        {
+            _pvsOverride.AddSessionOverride(announcer, args.SenderSession);
+        }
     }
 
     internal void MarkClientReady(EntityUid mob)
@@ -316,6 +326,14 @@ public sealed partial class ArrivalsSystem : EntitySystem
             }
 
             passenger.Welcomed = true;
+
+            if (comp.Announcer is { } announcer &&
+                TryComp<ActorComponent>(mob, out var actor) &&
+                actor.PlayerSession is { } session)
+            {
+                _pvsOverride.AddSessionOverride(announcer, session);
+            }
+
             AnnounceWelcome(passenger.Shuttle, comp, pending.Name, pending.Job);
 
             completed ??= new List<EntityUid>();
@@ -668,14 +686,15 @@ public sealed partial class ArrivalsSystem : EntitySystem
             if (curTime < comp.NextDepartureAttempt)
                 return;
 
-            if (!TryEvacuateEveryone(uid, comp))
+            if (!TryDetachEveryone(uid))
             {
                 comp.NextDepartureAttempt = curTime + DockRetry;
                 return;
             }
 
             Announce(uid, comp, "vg-arrivals-announce-forced-evac");
-            StartDeparture(uid, comp);
+            if (!StartDeparture(uid, comp))
+                comp.NextDepartureAttempt = curTime + DockRetry;
             return;
         }
 
@@ -688,13 +707,8 @@ public sealed partial class ArrivalsSystem : EntitySystem
         if (curTime < comp.DepartureTime)
             return;
 
-        if (!TryEvacuateEveryone(uid, comp))
-        {
+        if (!StartDeparture(uid, comp))
             comp.NextDepartureAttempt = curTime + DockRetry;
-            return;
-        }
-
-        StartDeparture(uid, comp);
     }
 
     internal void StartDepartureTimer(EntityUid uid, ArrivalsShuttleComponent comp, TimeSpan curTime)
@@ -735,7 +749,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         if (comp.State != ArrivalsShuttleState.InFlight)
             return false;
 
-        if (!TryEvacuateEveryone(uid, comp))
+        if (!TryDetachEveryone(uid))
         {
             comp.NextDepartureAttempt = _timing.CurTime + DockRetry;
             return false;
@@ -758,7 +772,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         if (comp.State != ArrivalsShuttleState.Docked)
             return false;
 
-        if (!TryEvacuateEveryone(uid, comp))
+        if (!TryDetachEveryone(uid))
             return false;
 
         comp.State = ArrivalsShuttleState.Departing;
@@ -881,7 +895,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         if (TerminatingOrDeleted(uid))
             return;
 
-        if (!force && !TryEvacuateEveryone(uid, comp))
+        if (!force && !TryDetachEveryone(uid))
         {
             Log.Error($"arrivals: could not evacuate players from {ToPrettyString(uid)}; delaying deletion.");
             comp.NextDepartureAttempt = _timing.CurTime + DockRetry;
@@ -904,7 +918,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         {
             try
             {
-                TryEvacuateEveryone(uid, comp);
+                TryDetachEveryone(uid);
             }
             catch (Exception e)
             {
@@ -924,7 +938,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
             stationComp.ActiveShuttle = null;
     }
 
-    private bool TryEvacuateEveryone(EntityUid shuttle, ArrivalsShuttleComponent comp)
+    private bool TryDetachEveryone(EntityUid shuttle)
     {
         var toEvacuate = new HashSet<EntityUid>();
 
@@ -952,12 +966,6 @@ public sealed partial class ArrivalsSystem : EntitySystem
         if (toEvacuate.Count == 0)
             return true;
 
-        if (!TryGetEvacuationCoordinates(comp.Station, out var coordinates))
-        {
-            Log.Error($"arrivals: no safe evacuation point for shuttle {ToPrettyString(shuttle)}.");
-            return false;
-        }
-
         var success = true;
         foreach (var mob in toEvacuate)
         {
@@ -966,71 +974,26 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
             try
             {
+                var world = _transform.GetMapCoordinates(mob);
+
                 if (TryComp<BuckleComponent>(mob, out var buckle) && buckle.Buckled)
                     _buckle.TryUnbuckle(mob, null, buckle, popup: false);
 
-                _transform.SetCoordinates(mob, coordinates);
-                FinalizePassenger(mob, arrived: true, forced: true);
+                // Leave the character at the exact world position instead of carrying them with the
+                // shuttle or teleporting them to the station. SetCoordinates against the map itself is
+                // deliberate: SetMapCoordinates would snap them back onto the shuttle grid underneath.
+                var mapUid = _mapSystem.GetMap(world.MapId);
+                _transform.SetCoordinates(mob, new EntityCoordinates(mapUid, world.Position));
+                FinalizePassenger(mob, arrived: false, forced: false);
             }
             catch (Exception e)
             {
                 success = false;
-                Log.Error($"arrivals: failed to evacuate {ToPrettyString(mob)} from {ToPrettyString(shuttle)}: {e}");
+                Log.Error($"arrivals: failed to detach {ToPrettyString(mob)} from {ToPrettyString(shuttle)}: {e}");
             }
         }
 
         return success;
-    }
-
-    private bool TryGetEvacuationCoordinates(EntityUid station, out EntityCoordinates coordinates)
-    {
-        if (TryGetStationSpawn(station, out coordinates))
-            return true;
-
-        // The origin station is gone. Try any other station so players are not deleted with the shuttle.
-        var stationQuery = EntityQueryEnumerator<StationDataComponent>();
-        while (stationQuery.MoveNext(out var otherStation, out _))
-        {
-            if (otherStation == station)
-                continue;
-
-            if (TryGetStationSpawn(otherStation, out coordinates))
-                return true;
-        }
-
-        coordinates = default;
-        return false;
-    }
-
-    private bool TryGetStationSpawn(EntityUid station, out EntityCoordinates coordinates)
-    {
-        var points = new List<EntityCoordinates>();
-
-        var spawnQuery = EntityQueryEnumerator<SpawnPointComponent, TransformComponent>();
-        while (spawnQuery.MoveNext(out var spawnUid, out var spawnPoint, out var xform))
-        {
-            if (spawnPoint.SpawnType != SpawnPointType.LateJoin)
-                continue;
-
-            if (_station.GetOwningStation(spawnUid, xform) == station)
-                points.Add(xform.Coordinates);
-        }
-
-        if (points.Count > 0)
-        {
-            coordinates = _random.Pick(points);
-            return true;
-        }
-
-        if (_station.GetLargestGrid(station) is { } grid &&
-            TryComp<MapGridComponent>(grid, out var gridComp))
-        {
-            coordinates = new EntityCoordinates(grid, gridComp.LocalAABB.Center);
-            return true;
-        }
-
-        coordinates = default;
-        return false;
     }
 
     private void FinalizePassengersThatLeft()
@@ -1065,6 +1028,14 @@ public sealed partial class ArrivalsSystem : EntitySystem
     {
         if (!TryComp<ArrivalsPassengerComponent>(mob, out var passenger))
             return;
+
+        if (TryComp<ArrivalsShuttleComponent>(passenger.Shuttle, out var shuttleComp) &&
+            shuttleComp.Announcer is { } announcer &&
+            TryComp<ActorComponent>(mob, out var passengerActor) &&
+            passengerActor.PlayerSession is { } passengerSession)
+        {
+            _pvsOverride.RemoveSessionOverride(announcer, passengerSession);
+        }
 
         RemComp<ArrivalsPassengerComponent>(mob);
         RemComp<PendingClockInComponent>(mob);
@@ -1174,12 +1145,32 @@ public sealed partial class ArrivalsSystem : EntitySystem
         return count;
     }
 
+    private void RefreshAnnouncers()
+    {
+        var query = EntityQueryEnumerator<ArrivalsShuttleComponent>();
+        while (query.MoveNext(out var shuttle, out var comp))
+        {
+            if (TerminatingOrDeleted(shuttle))
+                continue;
+
+            if (comp.Announcer is { } announcer &&
+                Exists(announcer) &&
+                !TerminatingOrDeleted(announcer) &&
+                HasComp<ArrivalsAnnouncerComponent>(announcer))
+            {
+                continue;
+            }
+
+            comp.Announcer = FindAnnouncer(shuttle);
+        }
+    }
+
     private EntityUid? FindAnnouncer(EntityUid shuttle)
     {
         var query = EntityQueryEnumerator<ArrivalsAnnouncerComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out _, out var xform))
         {
-            if (xform.GridUid == shuttle)
+            if (xform.GridUid == shuttle || xform.ParentUid == shuttle)
                 return uid;
         }
 
