@@ -191,7 +191,9 @@ public abstract partial class SharedHandsSystem
         }
 
         // VG-Tweak Start
-        if (animate && MetaData(entity.Value).VisibilityMask == MetaData(ent).VisibilityMask)
+        if (animate
+            && !TerminatingOrDeleted(entity.Value)
+            && MetaData(entity.Value).VisibilityMask == MetaData(ent).VisibilityMask)
         {
             _itemAnimations.Play(entity.Value,
                 ItemMoveAnimationKind.Drop,
