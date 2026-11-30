@@ -20,7 +20,8 @@ public abstract partial class SharedItemMoveAnimationSystem : EntitySystem
         ItemMoveAnimationKind kind,
         EntityCoordinates from,
         EntityCoordinates to,
-        Angle angle)
+        Angle angle,
+        EntityUid? destination = null)
     {
         if (TerminatingOrDeleted(item) || EntityManager.IsQueuedForDeletion(item))
             return;
@@ -41,7 +42,8 @@ public abstract partial class SharedItemMoveAnimationSystem : EntitySystem
             kind,
             GetNetCoordinates(from),
             GetNetCoordinates(to),
-            angle));
+            angle,
+            destination == null ? null : GetNetEntity(destination.Value)));
     }
 
     /// <summary>

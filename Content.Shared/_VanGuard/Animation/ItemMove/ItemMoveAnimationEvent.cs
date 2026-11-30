@@ -21,6 +21,12 @@ public sealed class ItemMoveAnimationEvent : EntityEventArgs
     public readonly Angle Angle;
 
     /// <summary>
+    /// Container, hand or machine that received the item, when the move ends in one.
+    /// Used to tell repeated moves of the same item apart.
+    /// </summary>
+    public readonly NetEntity? Destination;
+
+    /// <summary>
     /// Whether the item stays visible in the world at the destination.
     /// </summary>
     public bool VisibleDestination => Kind == ItemMoveAnimationKind.Drop;
@@ -30,12 +36,14 @@ public sealed class ItemMoveAnimationEvent : EntityEventArgs
         ItemMoveAnimationKind kind,
         NetCoordinates from,
         NetCoordinates to,
-        Angle angle)
+        Angle angle,
+        NetEntity? destination = null)
     {
         Item = item;
         Kind = kind;
         From = from;
         To = to;
         Angle = angle;
+        Destination = destination;
     }
 }

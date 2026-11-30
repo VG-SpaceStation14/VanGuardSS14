@@ -173,7 +173,8 @@ public abstract partial class SharedPoweredLightSystem : EntitySystem
                 ItemMoveAnimationKind.Store,
                 xform.Coordinates,
                 itemXform.Coordinates,
-                itemXform.LocalRotation);
+                itemXform.LocalRotation,
+                uid);
             // VG-Tweak End
         }
 

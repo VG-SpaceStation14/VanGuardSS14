@@ -236,7 +236,8 @@ public abstract partial class SharedHandsSystem
                 ItemMoveAnimationKind.Store,
                 from,
                 Transform(targetContainer.Owner).Coordinates,
-                angle);
+                angle,
+                targetContainer.Owner);
         }
         // VG-Tweak End
 

@@ -133,7 +133,8 @@ public abstract partial class SharedHandsSystem
                 ItemMoveAnimationKind.Pickup,
                 from,
                 Transform(uid).Coordinates,
-                animationAngle);
+                animationAngle,
+                uid);
         }
         // VG-Tweak End
 

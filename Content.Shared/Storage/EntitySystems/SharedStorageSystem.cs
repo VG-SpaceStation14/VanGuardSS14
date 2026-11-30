@@ -1188,7 +1188,8 @@ public abstract partial class SharedStorageSystem : EntitySystem
                     ItemMoveAnimationKind.Store,
                     insertFrom,
                     Transform(uid).Coordinates,
-                    insertAngle);
+                    insertAngle,
+                    uid);
             }
             // VG-Tweak End
 
@@ -1234,7 +1235,8 @@ public abstract partial class SharedStorageSystem : EntitySystem
                 ItemMoveAnimationKind.Store,
                 stackInsertFrom,
                 Transform(uid).Coordinates,
-                stackInsertAngle);
+                stackInsertAngle,
+                uid);
         }
         // VG-Tweak End
 

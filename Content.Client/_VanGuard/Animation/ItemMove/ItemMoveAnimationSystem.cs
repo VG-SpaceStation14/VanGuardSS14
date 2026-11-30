@@ -133,7 +133,7 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         if (fromMap.MapId != toMap.MapId)
             return;
 
-        if (ShouldSkipDuplicate(item.Value, ev.Kind))
+        if (ShouldSkipDuplicate(item.Value, ev.Kind, ev.Destination))
             return;
 
         var distanceSquared = (fromMap.Position - toMap.Position).LengthSquared();
@@ -313,22 +313,23 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
             RestoreSettle(args.Entity);
     }
 
-    private bool ShouldSkipDuplicate(EntityUid item, ItemMoveAnimationKind kind)
+    private bool ShouldSkipDuplicate(EntityUid item, ItemMoveAnimationKind kind, NetEntity? destination)
     {
         var now = _timing.RealTime;
 
         if (_recent.TryGetValue(item, out var previous)
             && previous.Kind == kind
+            && previous.Destination == destination
             && now - previous.Time < DedupeWindow)
         {
             return true;
         }
 
-        _recent[item] = new DedupeState(kind, now);
+        _recent[item] = new DedupeState(kind, destination, now);
         return false;
     }
 
     private readonly record struct SettleState(Vector2 Offset, Angle Rotation, Vector2 Scale, Color Color);
 
-    private readonly record struct DedupeState(ItemMoveAnimationKind Kind, TimeSpan Time);
+    private readonly record struct DedupeState(ItemMoveAnimationKind Kind, NetEntity? Destination, TimeSpan Time);
 }

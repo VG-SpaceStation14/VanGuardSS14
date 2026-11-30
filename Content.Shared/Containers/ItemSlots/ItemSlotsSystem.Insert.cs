@@ -43,7 +43,8 @@ public sealed partial class ItemSlotsSystem
                 ItemMoveAnimationKind.Store,
                 from,
                 Transform(uid).Coordinates,
-                angle);
+                angle,
+                uid);
         }
         // VG-Tweak End
 

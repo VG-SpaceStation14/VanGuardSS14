@@ -128,7 +128,8 @@ public sealed partial class MagnetPickupSystem : EntitySystem
                         ItemMoveAnimationKind.Store,
                         nearCoords,
                         finalCoords,
-                        nearAngle);
+                        nearAngle,
+                        uid);
                 }
                 // VG-Tweak End
 

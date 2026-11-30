@@ -332,7 +332,8 @@ public abstract partial class SharedEntityStorageSystem : EntitySystem
             ItemMoveAnimationKind.Store,
             from,
             Transform(container).Coordinates,
-            angle);
+            angle,
+            container);
         // VG-Tweak End
 
         return true;
@@ -378,7 +379,8 @@ public abstract partial class SharedEntityStorageSystem : EntitySystem
                     ItemMoveAnimationKind.Store,
                     from,
                     Transform(outerContainer.Owner).Coordinates,
-                    angle);
+                    angle,
+                    outerContainer.Owner);
                 // VG-Tweak End
 
                 return true;
