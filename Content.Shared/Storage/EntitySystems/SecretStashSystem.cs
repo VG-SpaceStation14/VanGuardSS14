@@ -129,8 +129,11 @@ public sealed partial class SecretStashSystem : EntitySystem
         }
 
         // try to move item from hands to stash container
-        if (!_handsSystem.TryDropIntoContainer(userUid, itemToHideUid, container))
+        // VG-Tweak Start
+        // The stash is meant to be hidden, so do not fly the item towards it.
+        if (!_handsSystem.TryDropIntoContainer(userUid, itemToHideUid, container, animate: false))
             return false;
+        // VG-Tweak End
 
         // all done, show success message
         var successMsg = Loc.GetString("comp-secret-stash-action-hide-success",

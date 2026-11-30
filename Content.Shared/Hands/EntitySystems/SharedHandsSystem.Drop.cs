@@ -207,7 +207,9 @@ public abstract partial class SharedHandsSystem
     /// <summary>
     ///     Attempts to move a held item from a hand into a container that is not another hand, without dropping it on the floor in-between.
     /// </summary>
-    public bool TryDropIntoContainer(Entity<HandsComponent?> ent, EntityUid entity, BaseContainer targetContainer, bool checkActionBlocker = true)
+    // VG-Tweak Start
+    public bool TryDropIntoContainer(Entity<HandsComponent?> ent, EntityUid entity, BaseContainer targetContainer, bool checkActionBlocker = true, bool animate = true)
+    // VG-Tweak End
     {
         if (!Resolve(ent, ref ent.Comp, false))
             return false;
@@ -230,7 +232,7 @@ public abstract partial class SharedHandsSystem
         var inserted = ContainerSystem.Insert(entity, targetContainer);
 
         // VG-Tweak Start
-        if (inserted)
+        if (inserted && animate)
         {
             _itemAnimations.Play(entity,
                 ItemMoveAnimationKind.Store,
