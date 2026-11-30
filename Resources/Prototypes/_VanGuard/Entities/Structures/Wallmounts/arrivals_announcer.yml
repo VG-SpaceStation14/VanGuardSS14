@@ -1,0 +1,10 @@
+- type: entity
+  id: ArrivalsAnnouncer
+  parent: Intercom
+  name: arrivals flight attendant
+  description: A wall-mounted intercom that announces the arrival shuttle's flight status.
+  components:
+  - type: TTS
+    voice: Baya
+    effect: Radio
+  - type: ArrivalsAnnouncer

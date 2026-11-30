@@ -11,6 +11,9 @@ using Content.Server.Shuttles.Events;
 using Content.Server.Station.Events;
 using Content.Shared.Administration;
 using Content.Shared.Antag;
+// VG-Tweak Start
+using Content.Shared._VanGuard.CCVars;
+// VG-Tweak End
 using Content.Shared.CCVar;
 using Content.Shared.Damage.Components;
 using Content.Shared.DeviceNetwork.Components;
@@ -74,7 +77,12 @@ public sealed partial class ServerArrivalsSystem : ArrivalsSystem
     {
         base.Initialize();
 
-        Cfg.OnValueChanged(CCVars.ArrivalsShuttles, SetArrivals);
+        // VG-Tweak Start: the VanGuard late-arrivals shuttle owns the arrivals flow while enabled.
+        if (Cfg.GetCVar(VGCCVars.ArrivalsEnabled))
+            Enabled = false;
+        else
+            Cfg.OnValueChanged(CCVars.ArrivalsShuttles, SetArrivals);
+        // VG-Tweak End
 
         // Command so admins can set these for funsies
         _console.RegisterCommand("arrivals", ArrivalsCommand, ArrivalsCompletion);
@@ -164,6 +172,14 @@ public sealed partial class ServerArrivalsSystem : ArrivalsSystem
 
     private void SetArrivals(bool obj)
     {
+        // VG-Tweak Start: never re-enable the upstream arrivals flow while the VanGuard one is active.
+        if (Cfg.GetCVar(VGCCVars.ArrivalsEnabled))
+        {
+            Enabled = false;
+            return;
+        }
+        // VG-Tweak End
+
         Enabled = obj;
 
         if (Enabled)
