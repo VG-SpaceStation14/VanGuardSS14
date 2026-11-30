@@ -329,6 +329,31 @@ public sealed class ArrivalsTest : GameTest
         Assert.That(newShuttle, Is.Not.EqualTo(oldShuttle));
         Assert.That(SEntMan.GetComponent<TransformComponent>(secondMob).GridUid, Is.EqualTo(newShuttle));
 
+        // Simulate the new announcer not having been cached yet when the player's client is ready.
+        await Server.WaitPost(() =>
+        {
+            newComp.Announcer = null;
+            var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human", Sex.Male);
+            var ev = new PlayerSpawnCompleteEvent(
+                secondMob,
+                ServerSession!,
+                "Passenger",
+                true,
+                true,
+                1,
+                station,
+                profile);
+            Arrivals.OnPlayerSpawnComplete(ev);
+            Arrivals.MarkClientReady(secondMob, ServerSession!);
+        });
+
+        await RunTicksSync(1);
+        await Server.WaitPost(() =>
+            Arrivals.OnClientAck(ServerSession!, new GameTick(SGameTiming.CurTick.Value + 10)));
+        await RunTicksSync(1);
+
+        Assert.That(Arrivals.LastAnnouncementSource, Is.EqualTo(newComp.Announcer));
+
         await Server.WaitPost(() => Arrivals.HandleFtlCompleted(oldShuttle, oldComp));
         await RunTicksSync(2);
         Assert.That(SEntMan.Deleted(oldShuttle), Is.True);
@@ -542,8 +567,12 @@ public sealed class ArrivalsTest : GameTest
             Arrivals.OnPlayerSpawnComplete(ev);
 
             Arrivals.MarkClientReady(mob, ServerSession!);
-            Arrivals.OnClientAck(ServerSession!, new GameTick(SGameTiming.CurTick.Value + 10));
         });
+
+        await RunTicksSync(1);
+
+        await Server.WaitPost(() =>
+            Arrivals.OnClientAck(ServerSession!, new GameTick(SGameTiming.CurTick.Value + 10)));
 
         await RunTicksSync(1);
 

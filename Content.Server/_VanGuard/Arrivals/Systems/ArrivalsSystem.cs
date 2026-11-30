@@ -280,10 +280,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
         var pending = new PendingWelcome(ev.Profile.Name, jobName);
         if (_clientReady.Contains(ev.Mob))
-        {
             pending.Session = ev.Player;
-            pending.RequiredAck = new GameTick(_timing.CurTick.Value + 1);
-        }
 
         _pendingWelcomes[ev.Mob] = pending;
     }
@@ -297,13 +294,6 @@ public sealed partial class ArrivalsSystem : EntitySystem
         }
 
         MarkClientReady(mob.Value, args.SenderSession);
-
-        if (TryComp<ArrivalsPassengerComponent>(mob.Value, out var passenger) &&
-            TryComp<ArrivalsShuttleComponent>(passenger.Shuttle, out var comp) &&
-            comp.Announcer is { } announcer)
-        {
-            _pvsOverride.AddSessionOverride(announcer, args.SenderSession);
-        }
     }
 
     internal void MarkClientReady(EntityUid mob, ICommonSession session)
@@ -311,10 +301,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         _clientReady.Add(mob);
 
         if (_pendingWelcomes.TryGetValue(mob, out var pending))
-        {
             pending.Session = session;
-            pending.RequiredAck = new GameTick(_timing.CurTick.Value + 1);
-        }
     }
 
     internal void OnClientAck(ICommonSession session, GameTick ackedTick)
@@ -370,21 +357,25 @@ public sealed partial class ArrivalsSystem : EntitySystem
                 continue;
             }
 
+            comp.Announcer = announcer;
+
+            if (!pending.OverrideApplied)
+            {
+                if (pending.Session is { } session)
+                    _pvsOverride.AddSessionOverride(announcer, session);
+
+                pending.OverrideApplied = true;
+                pending.RequiredAck = new GameTick(_timing.CurTick.Value + 1);
+                pending.LastAck = GameTick.Zero;
+                continue;
+            }
+
             // Wait until the client acknowledges a game state sent after the PVS override was added.
             // This guarantees the client has the announcer before the chat/TTS packet arrives.
             if (pending.LastAck < pending.RequiredAck)
                 continue;
 
-            comp.Announcer = announcer;
             passenger.Welcomed = true;
-
-            if (comp.Announcer is { } speaker &&
-                TryComp<ActorComponent>(mob, out var actor) &&
-                actor.PlayerSession is { } session)
-            {
-                _pvsOverride.AddSessionOverride(speaker, session);
-            }
-
             AnnounceWelcome(passenger.Shuttle, comp, pending.Name, pending.Job);
 
             completed ??= new List<EntityUid>();
@@ -406,6 +397,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         public readonly string Name = name;
         public readonly string Job = job;
         public ICommonSession? Session;
+        public bool OverrideApplied;
         public GameTick RequiredAck;
         public GameTick LastAck;
     }
