@@ -5,6 +5,9 @@ using Content.Shared.Interaction;
 using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Storage.Components;
 using Content.Shared.Tag;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -92,7 +95,9 @@ public abstract partial class SharedHandsSystem
     /// <summary>
     ///     Attempts to drop the item in the currently active hand.
     /// </summary>
-    public bool TryDrop(Entity<HandsComponent?> ent, EntityCoordinates? targetDropLocation = null, bool checkActionBlocker = true, bool doDropInteraction = true)
+    // VG-Tweak Start
+    public bool TryDrop(Entity<HandsComponent?> ent, EntityCoordinates? targetDropLocation = null, bool checkActionBlocker = true, bool doDropInteraction = true, bool animate = true)
+    // VG-Tweak End
     {
         if (!Resolve(ent, ref ent.Comp, false))
             return false;
@@ -100,13 +105,15 @@ public abstract partial class SharedHandsSystem
         if (ent.Comp.ActiveHandId == null)
             return false;
 
-        return TryDrop(ent, ent.Comp.ActiveHandId, targetDropLocation, checkActionBlocker, doDropInteraction);
+        return TryDrop(ent, ent.Comp.ActiveHandId, targetDropLocation, checkActionBlocker, doDropInteraction, animate);
     }
 
     /// <summary>
     ///     Drops an item at the target location.
     /// </summary>
-    public bool TryDrop(Entity<HandsComponent?> ent, EntityUid entity, EntityCoordinates? targetDropLocation = null, bool checkActionBlocker = true, bool doDropInteraction = true)
+    // VG-Tweak Start
+    public bool TryDrop(Entity<HandsComponent?> ent, EntityUid entity, EntityCoordinates? targetDropLocation = null, bool checkActionBlocker = true, bool doDropInteraction = true, bool animate = true)
+    // VG-Tweak End
     {
         if (!Resolve(ent, ref ent.Comp, false))
             return false;
@@ -114,13 +121,15 @@ public abstract partial class SharedHandsSystem
         if (!IsHolding(ent, entity, out var hand))
             return false;
 
-        return TryDrop(ent, hand, targetDropLocation, checkActionBlocker, doDropInteraction);
+        return TryDrop(ent, hand, targetDropLocation, checkActionBlocker, doDropInteraction, animate);
     }
 
     /// <summary>
     ///     Drops a hands contents at the target location.
     /// </summary>
-    public bool TryDrop(Entity<HandsComponent?> ent, string handId, EntityCoordinates? targetDropLocation = null, bool checkActionBlocker = true, bool doDropInteraction = true)
+    // VG-Tweak Start
+    public bool TryDrop(Entity<HandsComponent?> ent, string handId, EntityCoordinates? targetDropLocation = null, bool checkActionBlocker = true, bool doDropInteraction = true, bool animate = true)
+    // VG-Tweak End
     {
         if (!Resolve(ent, ref ent.Comp, false))
             return false;
@@ -152,29 +161,43 @@ public abstract partial class SharedHandsSystem
             return true;
         }
 
+        // VG-Tweak Start
+        // Capture the source before the hand container is modified. The destination is captured after
+        // the optional target-location move below.
+        var coordinateEntity = userXform.ParentUid.IsValid() ? userXform.ParentUid : ent.Owner;
+        var dropFrom = TransformSystem.ToCoordinates(coordinateEntity,
+            TransformSystem.GetMapCoordinates(entity.Value, xform: itemXform));
+        var dropAngle = itemXform.LocalRotation;
+        // VG-Tweak End
+
         // drop the item with heavy calculations from their hands and place it at the calculated interaction range position
         // The DoDrop is handle if there's no drop target
         DoDrop(ent, handId, doDropInteraction: doDropInteraction);
 
-        // if there's no drop location stop here
-        if (targetDropLocation == null)
+        // VG-Tweak Start
+        // DoDrop failed: the item is still held, so neither the target move nor the transition is valid.
+        if (IsHolding(ent, entity.Value, out _))
             return true;
+        // VG-Tweak End
 
-        // otherwise, also move dropped item and rotate it properly according to grid/map
-        var (itemPos, itemRot) = TransformSystem.GetWorldPositionRotation(entity.Value);
-        var origin = new MapCoordinates(itemPos, itemXform.MapID);
-        var target = TransformSystem.ToMapCoordinates(targetDropLocation.Value);
-        TransformSystem.SetWorldPositionRotation(entity.Value, GetFinalDropCoordinates(ent, origin, target, entity.Value), itemRot);
+        // if there's no drop location stop here
+        if (targetDropLocation != null)
+        {
+            // otherwise, also move dropped item and rotate it properly according to grid/map
+            var (itemPos, itemRot) = TransformSystem.GetWorldPositionRotation(entity.Value);
+            var origin = new MapCoordinates(itemPos, itemXform.MapID);
+            var target = TransformSystem.ToMapCoordinates(targetDropLocation.Value);
+            TransformSystem.SetWorldPositionRotation(entity.Value, GetFinalDropCoordinates(ent, origin, target, entity.Value), itemRot);
+        }
 
         // VG-Tweak Start
-        var currentCoords = TransformSystem.GetMoverCoordinates(entity.Value);
-        var currentMapCoords = TransformSystem.GetMapCoordinates(entity.Value);
-
-        if (itemXform.MapID == userXform.MapID
-            && (currentMapCoords.Position - TransformSystem.GetMapCoordinates(ent, userXform).Position).Length() <= MaxAnimationRange
-            && MetaData(entity.Value).VisibilityMask == MetaData(ent).VisibilityMask) // Don't animate aghost pickups.
+        if (animate && MetaData(entity.Value).VisibilityMask == MetaData(ent).VisibilityMask)
         {
-            _storage.PlayPickupAnimation(entity.Value, userXform.Coordinates, currentCoords, itemXform.LocalRotation, ent);
+            _itemAnimations.Play(entity.Value,
+                ItemMoveAnimationKind.Drop,
+                dropFrom,
+                TransformSystem.GetMoverCoordinates(entity.Value),
+                dropAngle);
         }
         // VG-Tweak End
 
@@ -198,8 +221,25 @@ public abstract partial class SharedHandsSystem
         if (!ContainerSystem.CanInsert(entity, targetContainer))
             return false;
 
+        // VG-Tweak Start
+        var from = Transform(entity).Coordinates;
+        var angle = Transform(entity).LocalRotation;
+        // VG-Tweak End
+
         DoDrop(ent, hand, false);
-        ContainerSystem.Insert(entity, targetContainer);
+        var inserted = ContainerSystem.Insert(entity, targetContainer);
+
+        // VG-Tweak Start
+        if (inserted)
+        {
+            _itemAnimations.Play(entity,
+                ItemMoveAnimationKind.Store,
+                from,
+                Transform(targetContainer.Owner).Coordinates,
+                angle);
+        }
+        // VG-Tweak End
+
         return true;
     }
 

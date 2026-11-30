@@ -69,13 +69,21 @@ public sealed partial class PlaceableSurfaceSystem : EntitySystem
         if (HasComp<DumpableComponent>(args.Used))
             return;
 
-        if (!_handsSystem.TryDrop(args.User, args.Used))
+        // VG-Tweak Start
+        // Route the placement through TryDrop so the item gets a real drop transition at the
+        // clicked location instead of being teleported after a drop at the player's feet.
+        var target = surface.PlaceCentered
+            ? Transform(uid).Coordinates.Offset(surface.PositionOffset)
+            : args.ClickLocation;
+
+        if (!target.IsValid(EntityManager))
+            target = Transform(uid).Coordinates;
+
+        if (!_handsSystem.TryDrop(args.User, args.Used, target))
             return;
 
-        _transformSystem.SetCoordinates(args.Used,
-            surface.PlaceCentered ? Transform(uid).Coordinates.Offset(surface.PositionOffset) : args.ClickLocation);
-
         args.Handled = true;
+        // VG-Tweak End
     }
 
     private void OnStorageInteractUsingAttempt(Entity<PlaceableSurfaceComponent> ent, ref StorageInteractUsingAttemptEvent args)
