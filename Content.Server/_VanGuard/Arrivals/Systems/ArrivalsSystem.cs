@@ -101,6 +101,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
             before: new[] { typeof(SpawnPointSystem) });
 
         SubscribeLocalEvent<ArrivalsShuttleComponent, FTLCompletedEvent>(OnShuttleFtlCompleted);
+        SubscribeLocalEvent<ArrivalsShuttleComponent, FTLStartedEvent>(OnShuttleFtlStarted);
         SubscribeLocalEvent<ArrivalsShuttleComponent, ComponentShutdown>(OnShuttleShutdown);
         SubscribeLocalEvent<PlayerSpawnCompleteEvent>(OnPlayerSpawnComplete);
         SubscribeLocalEvent<DockEvent>(OnDock);
@@ -116,8 +117,8 @@ public sealed partial class ArrivalsSystem : EntitySystem
         var curTime = _timing.CurTime;
 
         FinalizePassengersThatLeft();
-        ProcessPendingWelcomes();
         RefreshAnnouncers();
+        ProcessPendingWelcomes();
 
         var query = EntityQueryEnumerator<ArrivalsShuttleComponent>();
         while (query.MoveNext(out var uid, out var comp))
@@ -325,13 +326,22 @@ public sealed partial class ArrivalsSystem : EntitySystem
                 continue;
             }
 
+            // Do not send the first welcome through the no-announcer fallback. If the grid is still
+            // finishing initialization, keep the welcome pending until RefreshAnnouncers resolves it.
+            if (FindAnnouncer(passenger.Shuttle) is not { } announcer ||
+                !HasComp<ArrivalsAnnouncerComponent>(announcer))
+            {
+                continue;
+            }
+
+            comp.Announcer = announcer;
             passenger.Welcomed = true;
 
-            if (comp.Announcer is { } announcer &&
+            if (comp.Announcer is { } speaker &&
                 TryComp<ActorComponent>(mob, out var actor) &&
                 actor.PlayerSession is { } session)
             {
-                _pvsOverride.AddSessionOverride(announcer, session);
+                _pvsOverride.AddSessionOverride(speaker, session);
             }
 
             AnnounceWelcome(passenger.Shuttle, comp, pending.Name, pending.Job);
@@ -835,6 +845,66 @@ public sealed partial class ArrivalsSystem : EntitySystem
         CleanupShuttle(uid, comp, force: !Exists(comp.Station));
     }
 
+    private void OnShuttleFtlStarted(
+        EntityUid uid,
+        ArrivalsShuttleComponent comp,
+        ref FTLStartedEvent args)
+    {
+        // LeaveNoFTLBehind in the shuttle FTL system may already have moved entities off the grid.
+        // This is the safety net for any mob still parented below the grid when FTL starts.
+        if (comp.State != ArrivalsShuttleState.Departing || args.FromMapUid is not { } fromMap)
+            return;
+
+        var toDump = new List<EntityUid>();
+        FindDumpChildren(uid, toDump);
+
+        foreach (var mob in toDump)
+        {
+            if (TerminatingOrDeleted(mob) || !TryComp(mob, out TransformComponent? xform))
+                continue;
+
+            try
+            {
+                var rotation = xform.LocalRotation;
+
+                if (TryComp<BuckleComponent>(mob, out var buckle) && buckle.Buckled)
+                    _buckle.TryUnbuckle(mob, null, buckle, popup: false);
+
+                _transform.SetCoordinates(
+                    mob,
+                    new EntityCoordinates(fromMap, Vector2.Transform(xform.LocalPosition, args.FTLFrom)));
+
+                _transform.SetWorldRotation(mob, args.FromRotation + rotation);
+                FinalizePassenger(mob, arrived: false, forced: false);
+            }
+            catch (Exception e)
+            {
+                Log.Error($"arrivals: failed to leave {ToPrettyString(mob)} behind during FTL: {e}");
+            }
+        }
+    }
+
+    private void FindDumpChildren(EntityUid uid, List<EntityUid> toDump)
+    {
+        if (TerminatingOrDeleted(uid))
+            return;
+
+        if (HasComp<MobStateComponent>(uid) ||
+            HasComp<ActorComponent>(uid) ||
+            HasComp<ArrivalsPassengerComponent>(uid))
+        {
+            toDump.Add(uid);
+            return;
+        }
+
+        var xform = Transform(uid);
+        var children = xform.ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            FindDumpChildren(child, toDump);
+        }
+    }
+
     private void OnShuttleFtlCompleted(
         EntityUid uid,
         ArrivalsShuttleComponent comp,
@@ -1273,6 +1343,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         }
 
         // No announcer (destroyed or missing from a custom map): still deliver the information as text.
+        Log.Warning($"arrivals: no announcer available for {ToPrettyString(shuttle)}; using chat fallback.");
         var query = EntityQueryEnumerator<ArrivalsPassengerComponent, ActorComponent>();
         while (query.MoveNext(out _, out var passenger, out var actor))
         {

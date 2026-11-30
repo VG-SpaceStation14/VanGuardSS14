@@ -528,6 +528,7 @@ public sealed class ArrivalsTest : GameTest
 
         await Server.WaitPost(() =>
         {
+            comp.Announcer = null;
             var profile = HumanoidCharacterProfile.DefaultWithSpecies("Human", Sex.Male);
             var ev = new PlayerSpawnCompleteEvent(
                 mob,
