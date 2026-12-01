@@ -1,6 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared.Database;
 using Content.Shared.Hands.Components;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 
 namespace Content.Shared.Containers.ItemSlots;
 
@@ -16,6 +19,11 @@ public sealed partial class ItemSlotsSystem
         EntityUid? user,
         bool excludeUserAudio = false)
     {
+        // VG-Tweak Start
+        var from = Transform(item).Coordinates;
+        var angle = Transform(item).LocalRotation;
+        // VG-Tweak End
+
         if (slot.ContainerSlot == null || !_containers.Insert(item, slot.ContainerSlot))
             return false;
 
@@ -27,6 +35,19 @@ public sealed partial class ItemSlotsSystem
         }
 
         _audioSystem.PlayPredicted(slot.InsertSound, uid, excludeUserAudio ? user : null);
+
+        // VG-Tweak Start
+        if (user != null)
+        {
+            _itemAnimations.Play(item,
+                ItemMoveAnimationKind.Store,
+                from,
+                Transform(uid).Coordinates,
+                angle,
+                uid);
+        }
+        // VG-Tweak End
+
         return true;
     }
 
@@ -129,8 +150,10 @@ public sealed partial class ItemSlotsSystem
         if (!CanInsert(uid, slot, held.Value, user))
             return false;
 
-        if (!_handsSystem.TryDrop(user, user.Comp.ActiveHandId!))
+        // VG-Tweak Start
+        if (!_handsSystem.TryDrop(user, user.Comp.ActiveHandId!, animate: false))
             return false;
+        // VG-Tweak End
 
         return Insert(uid, slot, held.Value, user, excludeUserAudio: excludeUserAudio);
     }
@@ -161,8 +184,10 @@ public sealed partial class ItemSlotsSystem
                 emptyOnly: true))
             return false;
 
-        if (user != null && !_handsSystem.TryDrop(user.Value, item))
+        // VG-Tweak Start
+        if (user != null && !_handsSystem.TryDrop(user.Value, item, animate: false))
             return false;
+        // VG-Tweak End
 
         return Insert(ent, itemSlot, item, user, excludeUserAudio: excludeUserAudio);
     }

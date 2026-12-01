@@ -100,8 +100,10 @@ public sealed partial class ItemSlotsSystem
             return;
         }
 
-        if (!_handsSystem.TryDrop(args.User, args.Used))
+        // VG-Tweak Start
+        if (!_handsSystem.TryDrop(args.User, args.Used, animate: false))
             return;
+        // VG-Tweak End
 
         slots.Sort(SortEmpty);
 

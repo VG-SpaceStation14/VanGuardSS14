@@ -1,7 +1,16 @@
+// VG-Tweak Start
+using System.Numerics;
+// VG-Tweak End
 using Content.Shared.Database;
 using Content.Shared.Hands.Components;
 using Content.Shared.Item;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using Robust.Shared.Containers;
+// VG-Tweak Start
+using Robust.Shared.Map;
+// VG-Tweak End
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Utility;
@@ -93,6 +102,11 @@ public abstract partial class SharedHandsSystem
         if (!BeforeDoPickup((uid, handsComp), entity))
             return false;
 
+        // VG-Tweak Start
+        EntityCoordinates? animationFrom = null;
+        var animationAngle = Angle.Zero;
+        // VG-Tweak End
+
         if (animate)
         {
             var xform = Transform(uid);
@@ -104,11 +118,42 @@ public abstract partial class SharedHandsSystem
                 && (itemPos.Position - TransformSystem.GetMapCoordinates(uid, xform: xform).Position).Length() <= MaxAnimationRange
                 && MetaData(entity).VisibilityMask == MetaData(uid).VisibilityMask) // Don't animate aghost pickups.
             {
-                var initialPosition = TransformSystem.ToCoordinates(coordinateEntity, itemPos);
-                _storage.PlayPickupAnimation(entity, initialPosition, xform.Coordinates, itemXform.LocalRotation, uid);
+                // VG-Tweak Start
+                animationFrom = TransformSystem.ToCoordinates(coordinateEntity, itemPos);
+                animationAngle = itemXform.LocalRotation;
+                // VG-Tweak End
             }
         }
+
         DoPickup(uid, handId, entity, handsComp);
+
+        // VG-Tweak Start
+        // Play the transition only after the item actually ended up in a hand, so failed pickups
+        // cannot leave a stray visual behind.
+        if (animationFrom is { } from && IsHolding(uid, entity, out _))
+        {
+            // Aim the copy at the receiving hand instead of the character origin. This keeps it in
+            // the torso area and lets the character's facing rotate the side offset.
+            var visualOffset = new Vector2(0.05f, 0f);
+            if (TryGetHand(uid, handId, out var hand))
+            {
+                visualOffset = hand.Value.Location switch
+                {
+                    HandLocation.Left => new Vector2(0.05f, 0.12f),
+                    HandLocation.Right => new Vector2(0.05f, -0.12f),
+                    _ => new Vector2(0.05f, 0f),
+                };
+            }
+
+            _itemAnimations.Play(entity,
+                ItemMoveAnimationKind.Pickup,
+                from,
+                Transform(uid).Coordinates,
+                animationAngle,
+                uid,
+                visualOffset);
+        }
+        // VG-Tweak End
 
         return true;
     }

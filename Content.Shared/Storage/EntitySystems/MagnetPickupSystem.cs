@@ -3,6 +3,9 @@ using Content.Shared.Inventory;
 using Content.Shared.Storage.Components;
 using Content.Shared.Whitelist;
 using Content.Shared._VanGuard.Mining.OreBags; // VG-Tweak
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Timing;
 
@@ -18,6 +21,9 @@ public sealed partial class MagnetPickupSystem : EntitySystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedStorageSystem _storage = default!;
+    // VG-Tweak Start
+    [Dependency] private SharedItemMoveAnimationSystem _itemAnimations = default!;
+    // VG-Tweak End
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
 
@@ -108,15 +114,24 @@ public sealed partial class MagnetPickupSystem : EntitySystem
                 var nearXform = Transform(near);
                 var nearMap = _transform.GetMapCoordinates(near, xform: nearXform);
                 var nearCoords = _transform.ToCoordinates(moverCoords.EntityId, nearMap);
+                var nearAngle = nearXform.LocalRotation;
 
                 if (!_storage.Insert(uid, near, out var stacked, user: parentUid, storageComp: storage, playSound: !playedSound))
                     continue;
 
-                // Play pickup animation for either the stack entity or the original entity.
-                if (stacked != null)
-                    _storage.PlayPickupAnimation(stacked.Value, nearCoords, finalCoords, nearXform.LocalRotation, parentUid);
-                else
-                    _storage.PlayPickupAnimation(near, nearCoords, finalCoords, nearXform.LocalRotation, parentUid);
+                // VG-Tweak Start
+                // Insert raises the transition for entities that still exist. A fully merged stack
+                // deletes the original entity, so animate the receiving stack instead.
+                if (stacked != null && TerminatingOrDeleted(near))
+                {
+                    _itemAnimations.Play(stacked.Value,
+                        ItemMoveAnimationKind.Store,
+                        nearCoords,
+                        finalCoords,
+                        nearAngle,
+                        uid);
+                }
+                // VG-Tweak End
 
                 playedSound = true;
             }

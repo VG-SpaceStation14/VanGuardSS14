@@ -1,4 +1,7 @@
 using System.Linq;
+// VG-Tweak Start
+using System.Numerics;
+// VG-Tweak End
 using Content.Shared.Examine;
 using Content.Shared.Hands.Components;
 using Content.Shared.IdentityManagement;
@@ -6,6 +9,9 @@ using Content.Shared.Input;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Localizations;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using Robust.Shared.Input.Binding;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
@@ -172,8 +178,38 @@ public abstract partial class SharedHandsSystem : EntitySystem
         if (!CanPickupToHand(uid, entity.Value, handsComp.ActiveHandId, checkActionBlocker: checkActionBlocker, handsComp: handsComp))
             return false;
 
+        // VG-Tweak Start
+        var from = Transform(entity.Value).Coordinates;
+        var angle = Transform(entity.Value).LocalRotation;
+        // VG-Tweak End
+
         DoDrop(uid, handName, false, log: false);
         DoPickup(uid, handsComp.ActiveHandId, entity.Value, handsComp, log: false);
+
+        // VG-Tweak Start
+        if (IsHolding(uid, entity.Value, out _))
+        {
+            var visualOffset = new Vector2(0.05f, 0f);
+            if (TryGetHand(uid, handsComp.ActiveHandId, out var hand))
+            {
+                visualOffset = hand.Value.Location switch
+                {
+                    HandLocation.Left => new Vector2(0.05f, 0.12f),
+                    HandLocation.Right => new Vector2(0.05f, -0.12f),
+                    _ => new Vector2(0.05f, 0f),
+                };
+            }
+
+            _itemAnimations.Play(entity.Value,
+                ItemMoveAnimationKind.Pickup,
+                from,
+                Transform(uid).Coordinates,
+                angle,
+                uid,
+                visualOffset);
+        }
+        // VG-Tweak End
+
         return true;
     }
 

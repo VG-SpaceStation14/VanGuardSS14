@@ -1,4 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+// VG-Tweak Start
+using System.Numerics;
+// VG-Tweak End
 using System.Linq;
 // VG-Tweak Start
 using Content.Shared._VanGuard.Storage;
@@ -27,6 +30,9 @@ using Content.Shared.Tag;
 using Content.Shared.Storage.Events;
 using Content.Shared.Verbs;
 using Content.Shared.Whitelist;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Configuration;
@@ -66,6 +72,9 @@ public abstract partial class SharedStorageSystem : EntitySystem
     [Dependency] protected SharedItemSystem ItemSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedHandsSystem _sharedHandsSystem = default!;
+    // VG-Tweak Start
+    [Dependency] private SharedItemMoveAnimationSystem _itemAnimations = default!;
+    // VG-Tweak End
     [Dependency] private SharedStackSystem _stack = default!;
     [Dependency] protected SharedTransformSystem TransformSystem = default!;
     [Dependency] protected SharedUserInterfaceSystem UI = default!;
@@ -608,24 +617,11 @@ public abstract partial class SharedStorageSystem : EntitySystem
                 return;
             }
 
-            if (TryComp(uid, out TransformComponent? transformOwner) && TryComp(target, out TransformComponent? transformEnt))
-            {
-                var parent = transformOwner.ParentUid;
-
-                var position = TransformSystem.ToCoordinates(
-                    parent.IsValid() ? parent : uid,
-                    TransformSystem.GetMapCoordinates(transformEnt)
-                );
-
-                args.Handled = true;
-                if (PlayerInsertEntityInWorld((uid, storageComp), args.User, target))
-                {
-                    EntityManager.RaiseSharedEvent(new AnimateInsertingEntitiesEvent(GetNetEntity(uid),
-                        new List<NetEntity> { GetNetEntity(target) },
-                        new List<NetCoordinates> { GetNetCoordinates(position) },
-                        new List<Angle> { transformOwner.LocalRotation }), args.User);
-                }
-            }
+            args.Handled = true;
+            // VG-Tweak Start
+            // The per-item ItemMoveAnimationEvent raised by Insert covers this path.
+            PlayerInsertEntityInWorld((uid, storageComp), args.User, target);
+            // VG-Tweak End
         }
     }
 
@@ -636,8 +632,6 @@ public abstract partial class SharedStorageSystem : EntitySystem
 
         args.Handled = true;
         var successfullyInserted = new List<EntityUid>();
-        var successfullyInsertedPositions = new List<EntityCoordinates>();
-        var successfullyInsertedAngles = new List<Angle>();
 
         if (!_xformQuery.TryGetComponent(uid, out var xform))
         {
@@ -664,31 +658,18 @@ public abstract partial class SharedStorageSystem : EntitySystem
                 continue;
             }
 
-            var position = TransformSystem.ToCoordinates(
-                xform.ParentUid.IsValid() ? xform.ParentUid : uid,
-                new MapCoordinates(TransformSystem.GetWorldPosition(targetXform), targetXform.MapID)
-            );
-
-            var angle = targetXform.LocalRotation;
-
             if (PlayerInsertEntityInWorld((uid, component), args.Args.User, entity, playSound: false))
-            {
                 successfullyInserted.Add(entity);
-                successfullyInsertedPositions.Add(position);
-                successfullyInsertedAngles.Add(angle);
-            }
         }
 
-        // If we picked up at least one thing, play a sound and do a cool animation!
+        // If we picked up at least one thing, play the insertion sound.
         if (successfullyInserted.Count > 0)
         {
             if (!_tag.HasTag(args.User, component.SilentStorageUserTag))
                 Audio.PlayPredicted(component.StorageInsertSound, uid, args.User, _audioParams);
-            EntityManager.RaiseSharedEvent(new AnimateInsertingEntitiesEvent(
-                GetNetEntity(uid),
-                GetNetEntityList(successfullyInserted),
-                GetNetCoordinatesList(successfullyInsertedPositions),
-                successfullyInsertedAngles), args.User);
+            // VG-Tweak Start
+            // The per-item ItemMoveAnimationEvent raised by Insert covers every inserted entity.
+            // VG-Tweak End
         }
 
         args.Handled = true;
@@ -1192,19 +1173,27 @@ public abstract partial class SharedStorageSystem : EntitySystem
 
         if (!stackAutomatically || !_stackQuery.TryGetComponent(insertEnt, out var insertStack))
         {
+            // VG-Tweak Start
+            var insertFrom = Transform(insertEnt).Coordinates;
+            var insertAngle = Transform(insertEnt).LocalRotation;
+            // VG-Tweak End
+
             if (!ContainerSystem.Insert(insertEnt, storageComp.Container))
                 return false;
 
             if (canPlaySound)
                 Audio.PlayPredicted(storageComp.StorageInsertSound, uid, user, _audioParams);
+
             // VG-Tweak Start
             if (user != null)
             {
-                PlayPickupAnimation(insertEnt,
-                    Transform(user.Value).Coordinates,
+                _itemAnimations.Play(insertEnt,
+                    ItemMoveAnimationKind.Store,
+                    insertFrom,
                     Transform(uid).Coordinates,
-                    Transform(insertEnt).LocalRotation,
-                    user);
+                    insertAngle,
+                    uid,
+                    GetStorageVisualOffset(uid));
             }
             // VG-Tweak End
 
@@ -1212,6 +1201,11 @@ public abstract partial class SharedStorageSystem : EntitySystem
         }
 
         var toInsertCount = insertStack.Count;
+
+        // VG-Tweak Start
+        var stackInsertFrom = Transform(insertEnt).Coordinates;
+        var stackInsertAngle = Transform(insertEnt).LocalRotation;
+        // VG-Tweak End
 
         // TODO: Remove OrderBy when this issue is fixed in RT https://github.com/space-wizards/RobustToolbox/issues/6241
         foreach (var ent in storageComp.Container.ContainedEntities.OrderBy(e => GetNetEntity(e)))
@@ -1237,13 +1231,17 @@ public abstract partial class SharedStorageSystem : EntitySystem
         }
 
         // VG-Tweak Start
-        if (user != null)
+        // A fully merged stack is deleted and has nothing left to animate; partially inserted
+        // stacks still exist and get a regular store transition.
+        if (user != null && storageComp.Container.Contains(insertEnt))
         {
-            PlayPickupAnimation(insertEnt,
-                Transform(user.Value).Coordinates,
+            _itemAnimations.Play(insertEnt,
+                ItemMoveAnimationKind.Store,
+                stackInsertFrom,
                 Transform(uid).Coordinates,
-                Transform(insertEnt).LocalRotation,
-                user);
+                stackInsertAngle,
+                uid,
+                GetStorageVisualOffset(uid));
         }
         // VG-Tweak End
 
@@ -1252,6 +1250,27 @@ public abstract partial class SharedStorageSystem : EntitySystem
 
         return true;
     }
+
+    // VG-Tweak Start
+    /// <summary>
+    /// Offset from the storage origin that approximates the slot's position on a worn character.
+    /// </summary>
+    private Vector2 GetStorageVisualOffset(EntityUid storage)
+    {
+        if (!_inventory.TryGetContainingSlot((storage, Transform(storage), MetaData(storage)), out var slot))
+            return Vector2.Zero;
+
+        return slot.Name switch
+        {
+            "back" => new Vector2(-0.06f, 0f),
+            "belt" => new Vector2(0f, 0f),
+            "pocket1" => new Vector2(0.03f, 0.08f),
+            "pocket2" => new Vector2(0.03f, -0.08f),
+            "suitstorage" => new Vector2(0.03f, 0f),
+            _ => new Vector2(0.03f, 0f),
+        };
+    }
+    // VG-Tweak End
 
     /// <summary>
     ///     Inserts an entity into storage from the player's active hand

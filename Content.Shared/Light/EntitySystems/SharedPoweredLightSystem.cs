@@ -13,7 +13,9 @@ using Content.Shared.Light.Components;
 using Content.Shared.Power;
 using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
-using Content.Shared.Storage.EntitySystems;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Timing;
@@ -36,7 +38,9 @@ public abstract partial class SharedPoweredLightSystem : EntitySystem
     [Dependency] private SharedHandsSystem _handsSystem = default!;
     [Dependency] private SharedPowerReceiverSystem _receiver = default!;
     [Dependency] private SharedPointLightSystem _pointLight = default!;
-    [Dependency] private SharedStorageSystem _storage = default!;
+    // VG-Tweak Start
+    [Dependency] private SharedItemMoveAnimationSystem _itemAnimations = default!;
+    // VG-Tweak End
     [Dependency] private DeviceLinkSystem _deviceLink = default!;
 
     private static readonly TimeSpan ThunkDelay = TimeSpan.FromSeconds(2);
@@ -164,7 +168,14 @@ public abstract partial class SharedPoweredLightSystem : EntitySystem
         if (playAnimation && TryComp(user, out TransformComponent? xform))
         {
             var itemXform = Transform(uid);
-            _storage.PlayPickupAnimation(bulbUid, xform.Coordinates, itemXform.Coordinates, itemXform.LocalRotation, user: user);
+            // VG-Tweak Start
+            _itemAnimations.Play(bulbUid,
+                ItemMoveAnimationKind.Store,
+                xform.Coordinates,
+                itemXform.Coordinates,
+                itemXform.LocalRotation,
+                uid);
+            // VG-Tweak End
         }
 
         return true;

@@ -4,8 +4,10 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Nutrition;
 using Content.Shared.Popups;
-using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Verbs;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using JetBrains.Annotations;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
@@ -26,7 +28,9 @@ public abstract partial class SharedStackSystem : EntitySystem
     [Dependency] private EntityLookupSystem _entityLookup = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
-    [Dependency] private SharedStorageSystem _storage = default!;
+    // VG-Tweak Start
+    [Dependency] private SharedItemMoveAnimationSystem _itemAnimations = default!;
+    // VG-Tweak End
 
     [Dependency] private EntityQuery<StackComponent> _stackQuery;
 
@@ -98,7 +102,9 @@ public abstract partial class SharedStackSystem : EntitySystem
         if (ent.Comp.AnimatePickup)
         {
             var localRotation = Transform(args.Used).LocalRotation;
-            _storage.PlayPickupAnimation(args.Used, popupPos, userCoords, localRotation, args.User);
+            // VG-Tweak Start
+            _itemAnimations.Play(args.Used, ItemMoveAnimationKind.Pickup, popupPos, userCoords, localRotation, args.User, new Vector2(0.03f, 0f));
+            // VG-Tweak End
         }
     }
 

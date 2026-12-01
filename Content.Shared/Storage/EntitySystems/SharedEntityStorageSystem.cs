@@ -14,6 +14,9 @@ using Content.Shared.Tools.Systems;
 using Content.Shared.Verbs;
 using Content.Shared.Wall;
 using Content.Shared.Whitelist;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Animation.ItemMove;
+// VG-Tweak End
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
@@ -41,6 +44,9 @@ public abstract partial class SharedEntityStorageSystem : EntitySystem
     [Dependency] private WeldableSystem _weldable = default!;
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlocker = default!;
+    // VG-Tweak Start
+    [Dependency] private SharedItemMoveAnimationSystem _itemAnimations = default!;
+    // VG-Tweak End
 
     public const string ContainerName = "entity_storage";
 
@@ -308,12 +314,28 @@ public abstract partial class SharedEntityStorageSystem : EntitySystem
 
         // TODO: This should be done automatically for all containers
         _joints.RecursiveClearJoints(toInsert);
+
+        // VG-Tweak Start
+        var from = Transform(toInsert).Coordinates;
+        var angle = Transform(toInsert).LocalRotation;
+        // VG-Tweak End
+
         if (!_container.Insert(toInsert, component.Contents))
             return false;
 
         var inside = EnsureComp<InsideEntityStorageComponent>(toInsert);
         inside.Storage = container;
         Dirty(toInsert, inside);
+
+        // VG-Tweak Start
+        _itemAnimations.Play(toInsert,
+            ItemMoveAnimationKind.Store,
+            from,
+            Transform(container).Coordinates,
+            angle,
+            container);
+        // VG-Tweak End
+
         return true;
     }
 
@@ -330,6 +352,11 @@ public abstract partial class SharedEntityStorageSystem : EntitySystem
         if (!TryComp(newParent, out TransformComponent? parentXform))
             return false;
 
+        // VG-Tweak Start
+        var from = Transform(container).Coordinates;
+        var angle = Transform(toRemove).LocalRotation;
+        // VG-Tweak End
+
         // Reparent the removed entity to our grid, or the map!
         var (pos, rot) = TransformSystem.GetWorldPositionRotation(xform);
         pos += rot.RotateVec(component.EnteringOffset);
@@ -344,12 +371,32 @@ public abstract partial class SharedEntityStorageSystem : EntitySystem
             RaiseLocalEvent(outerContainer.Owner, ref attemptEvent);
             if (!attemptEvent.Cancelled)
             {
-                _container.Insert(toRemove, outerContainer);
+                if (!_container.Insert(toRemove, outerContainer))
+                    return true;
+
+                // VG-Tweak Start
+                _itemAnimations.Play(toRemove,
+                    ItemMoveAnimationKind.Store,
+                    from,
+                    Transform(outerContainer.Owner).Coordinates,
+                    angle,
+                    outerContainer.Owner);
+                // VG-Tweak End
+
                 return true;
             }
         }
 
         RemComp<InsideEntityStorageComponent>(toRemove);
+
+        // VG-Tweak Start
+        _itemAnimations.Play(toRemove,
+            ItemMoveAnimationKind.Drop,
+            from,
+            Transform(toRemove).Coordinates,
+            angle);
+        // VG-Tweak End
+
         return true;
     }
 
