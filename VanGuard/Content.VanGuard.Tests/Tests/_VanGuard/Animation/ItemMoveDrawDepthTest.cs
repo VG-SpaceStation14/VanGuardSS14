@@ -11,6 +11,10 @@ using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Client.GameObjects;
 using Robust.Shared.Containers;
+using Robust.Shared.Input;
+using Content.Shared.Input;
+using Robust.Client.Input;
+using Robust.Client.GameStates;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -183,53 +187,120 @@ public sealed class ItemMoveDrawDepthTest : GameTest
     }
 
     [Test]
-    public async Task CanceledDropTransitionDoesNotSuppressServerEvent()
+    public async Task InputDropHidesBeforeDestinationAndStaysHidden()
     {
         await CreateTestMap();
 
         EntityUid item = default;
-        EntityUid backpack = default;
         EntityUid player = default;
-        EntityCoordinates target = default;
 
         await Server.WaitPost(() =>
         {
             player = ServerSession!.AttachedEntity!.Value;
-            var coords = SComp<TransformComponent>(player).Coordinates;
-            item = SSpawnAtPosition("Crowbar", coords.Offset(new Vector2(0.5f, 0f)));
-            backpack = SSpawnAtPosition("ClothingBackpack", coords.Offset(new Vector2(-0.5f, 0f)));
-            target = coords.Offset(new Vector2(1f, 0f));
-
+            var xform = SComp<TransformComponent>(player);
+            item = SSpawnAtPosition("Crowbar", xform.Coordinates.Offset(new Vector2(0.5f, 0f)));
             var hands = SComp<HandsComponent>(player);
             Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, item, hands.ActiveHandId!), Is.True);
         });
 
         await RunTicksSync(20);
 
-        // First drop starts a transition and records the duplicate-suppression entry.
+        await Client.WaitPost(() =>
+        {
+            Assert.That(Client.Session, Is.Not.Null, "the test client must have a local session");
+            Assert.That(Client.Resolve<IClientGameStateManager>().IsPredictionEnabled, Is.True, "prediction must be enabled");
+            var clientPlayer = ToClientUid(player);
+            var input = CEntMan.System<InputSystem>();
+            var functionId = Client.Resolve<IInputManager>().NetworkBindMap.KeyFunctionID(ContentKeyFunctions.Drop);
+            var target = CComp<TransformComponent>(clientPlayer).Coordinates.Offset(new Vector2(1f, 0f));
+            var msg = new ClientFullInputCmdMessage(
+                Client.Timing.CurTick,
+                0,
+                functionId,
+                target,
+                default,
+                BoundKeyState.Down,
+                EntityUid.Invalid);
+
+            Assert.That(input.HandleInputCommand(Client.Session, ContentKeyFunctions.Drop, msg), Is.False);
+        });
+
+        // Let the prediction tick that carries the drop run. The authoritative item may transiently
+        // be back in its source hand while the prediction is reconciled, but it must stay hidden and
+        // the copy must already be flying.
+        await RunTicksSync(2);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientItem = ToClientUid(item);
+            Assert.Multiple(() =>
+            {
+                Assert.That(CComp<SpriteComponent>(clientItem).Visible, Is.False,
+                    "the item must be hidden while the local drop copy flies");
+                Assert.That(FindCopyOfDepth(out _), Is.True,
+                    "the local drop must start the copy together with the predicted move");
+            });
+        });
+
+        // It must stay hidden until the copy finishes. A temporary rollback or a late server event
+        // must not reveal the item at the destination first.
+        var copySeen = false;
+        var finished = false;
+        EntityUid? copyUid = null;
+        for (var tick = 0; tick < 40 && !finished; tick++)
+        {
+            await RunTicksSync(1);
+            await Client.WaitAssertion(() =>
+            {
+                var visible = CComp<SpriteComponent>(ToClientUid(item)).Visible;
+                if (FindCopy(out var currentCopy))
+                {
+                    copySeen = true;
+                    copyUid ??= currentCopy;
+                    Assert.That(currentCopy, Is.EqualTo(copyUid),
+                        $"tick {tick}: the local copy must not restart when the server event arrives");
+                    Assert.That(visible, Is.False, $"tick {tick}: the item became visible while the copy was flying");
+                }
+                else if (copySeen)
+                {
+                    finished = true;
+                    Assert.That(visible, Is.True, "the item should be visible after the copy finishes");
+                }
+            });
+        }
+
+        Assert.That(copySeen, Is.True, "the drop copy should have been seen");
+        Assert.That(finished, Is.True, "the transition should have finished");
+    }
+
+    [Test]
+    public async Task ReconciliationInsertDoesNotRevealDrop()
+    {
+        await CreateTestMap();
+
+        EntityUid item = default;
+        EntityUid player = default;
+
         await Server.WaitPost(() =>
         {
+            player = ServerSession!.AttachedEntity!.Value;
+            var xform = SComp<TransformComponent>(player);
+            item = SSpawnAtPosition("Crowbar", xform.Coordinates.Offset(new Vector2(0.5f, 0f)));
+            var hands = SComp<HandsComponent>(player);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, item, hands.ActiveHandId!), Is.True);
+        });
+
+        await RunTicksSync(20);
+
+        await Server.WaitPost(() =>
+        {
+            var target = SComp<TransformComponent>(player).Coordinates.Offset(new Vector2(1f, 0f));
             Assert.That(SEntMan.System<SharedHandsSystem>().TryDrop(player, item, target), Is.True);
         });
         await RunTicksSync(6);
 
-        // Directly stash and return the item without raising movement events. The resulting container
-        // change simulates a prediction rollback and must cancel the drop transition.
-        await Server.WaitPost(() =>
-        {
-            var containers = SEntMan.System<SharedContainerSystem>();
-            Assert.That(containers.Insert(item, SComp<StorageComponent>(backpack).Container), Is.True);
-        });
-        await RunTicksSync(2);
-
-        await Server.WaitPost(() =>
-        {
-            var containers = SEntMan.System<SharedContainerSystem>();
-            var coords = SComp<TransformComponent>(player).Coordinates;
-            Assert.That(containers.Remove(item, SComp<StorageComponent>(backpack).Container, destination: coords), Is.True);
-        });
-        await RunTicksSync(2);
-
+        // Reconciliation can insert the item back into its source hand after the drop was predicted.
+        // That must not cancel the copy or reveal the authoritative item.
         await Server.WaitPost(() =>
         {
             var containers = SEntMan.System<SharedContainerSystem>();
@@ -239,23 +310,27 @@ public sealed class ItemMoveDrawDepthTest : GameTest
         });
         await RunTicksSync(2);
 
-        // The second drop to the same target must animate even though the first one is still inside
-        // the duplicate-suppression window. A canceled transition must clear that entry.
-        await Server.WaitPost(() =>
-        {
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryDrop(player, item, target), Is.True);
-        });
-        await RunTicksSync(6);
-
         await Client.WaitAssertion(() =>
         {
             var clientItem = ToClientUid(item);
             Assert.Multiple(() =>
             {
                 Assert.That(CComp<SpriteComponent>(clientItem).Visible, Is.False,
-                    "the second drop should hide the item while its copy flies");
+                    "a reconciliation insert must not reveal the item early");
                 Assert.That(FindCopyOfDepth(out _), Is.True,
-                    "the server event must replay after the local transition was canceled");
+                    "the copy must survive the reconciliation insert");
+            });
+        });
+
+        await RunTicksSync(20);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(CComp<SpriteComponent>(ToClientUid(item)).Visible, Is.True,
+                    "the item should be revealed after the copy finishes");
+                Assert.That(HasCopy(), Is.False);
             });
         });
     }

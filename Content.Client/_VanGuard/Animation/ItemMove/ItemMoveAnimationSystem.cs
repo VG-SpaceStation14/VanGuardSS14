@@ -30,7 +30,7 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
     private const float SameTileArc = 0.2f;
     private const float SameTileDistance = 0.02f;
 
-    private static readonly TimeSpan DedupeWindow = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan DedupeWindow = TimeSpan.FromSeconds(1);
 
     [Dependency] private EntityPickupAnimationSystem _pickupAnimations = default!;
     [Dependency] private SpriteSystem _sprite = default!;
@@ -48,6 +48,7 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         base.Initialize();
 
         SubscribeNetworkEvent<ItemMoveAnimationEvent>(OnNetworkEvent);
+        SubscribeLocalEvent<AnimationCompletedEvent>(OnAnimationCompleted);
         SubscribeLocalEvent<EntGotInsertedIntoContainerMessage>(OnItemInserted);
         SubscribeLocalEvent<EntGotRemovedFromContainerMessage>(OnItemRemoved);
     }
@@ -100,15 +101,18 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         if (!_timing.IsFirstTimePredicted)
             return;
 
-        Handle(ev);
+        // A local prediction is a new action: it must always animate, even if the previous
+        // transition for the same item is still inside the dedupe window. The dedupe window is
+        // for suppressing the server's echo of this action, not for suppressing local actions.
+        Handle(ev, checkDuplicate: false);
     }
 
     private void OnNetworkEvent(ItemMoveAnimationEvent ev)
     {
-        Handle(ev);
+        Handle(ev, checkDuplicate: true);
     }
 
-    private void Handle(ItemMoveAnimationEvent ev)
+    private void Handle(ItemMoveAnimationEvent ev, bool checkDuplicate)
     {
         if (!_timing.IsFirstTimePredicted)
             return;
@@ -129,7 +133,7 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         if (fromMap.MapId != toMap.MapId)
             return;
 
-        if (IsDuplicate(item.Value, ev.Kind, ev.Destination))
+        if (checkDuplicate && IsDuplicate(item.Value, ev.Kind, ev.Destination))
             return;
 
         var toWorld = toMap.Position;
@@ -250,28 +254,51 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
             _recent.Remove(item);
     }
 
+    private void OnAnimationCompleted(AnimationCompletedEvent args)
+    {
+        // Finish at the exact moment the copy's animation ends so the authoritative item cannot be
+        // invisible for a frame between the animation player deleting the copy and Update noticing.
+        foreach (var (item, transition) in _transitions)
+        {
+            if (transition.Clone != args.Uid)
+                continue;
+
+            FinishTransition(item);
+            return;
+        }
+    }
+
     private void OnItemInserted(EntGotInsertedIntoContainerMessage args)
     {
         if (!_transitions.TryGetValue(args.Entity, out var transition))
             return;
 
-        // A drop ends in the world. Being inserted into a container means the move was rolled back
-        // or the item was picked up, so the copy must stop and the authoritative event must be able
-        // to replay the transition. A concealed move must only accept the container it was aimed at;
-        // an insertion anywhere else is a rollback as well.
-        if (!transition.VisibleDestination
-            && (transition.DestinationOwner == null || args.Container.Owner == transition.DestinationOwner))
-        {
+        // A visible drop is hidden for the whole flight. While the local prediction is being
+        // reconciled the client can apply a server state that predates the drop and inserts the item
+        // back into its source hand. Canceling the copy here would reveal the authoritative item at
+        // its destination before the server event starts another copy. Keep the copy; a duplicate
+        // server event is suppressed by the dedupe window. Concealed moves still cancel on an
+        // unexpected container, because their copy is expected to end in the container it aimed at.
+        if (transition.VisibleDestination)
             return;
-        }
+
+        if (transition.DestinationOwner == null || args.Container.Owner == transition.DestinationOwner)
+            return;
 
         CancelTransition(args.Entity, removeDedupe: true);
     }
 
     private void OnItemRemoved(EntGotRemovedFromContainerMessage args)
     {
-        if (_transitions.ContainsKey(args.Entity))
-            CancelTransition(args.Entity, removeDedupe: true);
+        if (!_transitions.TryGetValue(args.Entity, out var transition))
+            return;
+
+        // The removal from the source hand is part of the authoritative drop itself and must not
+        // cancel the copy that is already flying. A new move replaces the transition in PlayTransition.
+        if (transition.VisibleDestination)
+            return;
+
+        CancelTransition(args.Entity, removeDedupe: true);
     }
 
     private bool IsDuplicate(EntityUid item, ItemMoveAnimationKind kind, NetEntity? destination)
