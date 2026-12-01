@@ -193,6 +193,77 @@ public sealed class ItemMoveDrawDepthTest : GameTest
     }
 
     [Test]
+    public async Task PhysicalThrowDoesNotCreateItemMoveCopy()
+    {
+        await CreateTestMap();
+
+        EntityUid item = default;
+        EntityUid player = default;
+
+        await Server.WaitPost(() =>
+        {
+            player = ServerSession!.AttachedEntity!.Value;
+            var xform = SComp<TransformComponent>(player);
+            item = SSpawnAtPosition("Crowbar", xform.Coordinates.Offset(new Vector2(0.5f, 0f)));
+            var hands = SComp<HandsComponent>(player);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, item, hands.ActiveHandId!), Is.True);
+        });
+
+        await RunTicksSync(20);
+
+        await Client.WaitPost(() =>
+        {
+            var clientPlayer = ToClientUid(player);
+            var input = CEntMan.System<InputSystem>();
+            var functionId = Client.Resolve<IInputManager>().NetworkBindMap
+                .KeyFunctionID(ContentKeyFunctions.ThrowItemInHand);
+            var target = CComp<TransformComponent>(clientPlayer).Coordinates.Offset(new Vector2(2f, 0f));
+            var msg = new ClientFullInputCmdMessage(
+                Client.Timing.CurTick,
+                0,
+                functionId,
+                target,
+                default,
+                BoundKeyState.Down,
+                EntityUid.Invalid);
+
+            Assert.That(input.HandleInputCommand(Client.Session, ContentKeyFunctions.ThrowItemInHand, msg), Is.False);
+        });
+
+        await RunTicksSync(8);
+
+        await Server.WaitPost(() =>
+        {
+            Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(player, item), Is.False,
+                "the server should have thrown the item");
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientItem = ToClientUid(item);
+            Assert.Multiple(() =>
+            {
+                Assert.That(CEntMan.System<SharedHandsSystem>().IsHolding(ToClientUid(player), clientItem), Is.False,
+                    "the item should have been physically thrown");
+                Assert.That(HasCopy(), Is.False,
+                    "a physical throw must not create a ClientsideClone");
+                Assert.That(CComp<SpriteComponent>(clientItem).Visible, Is.True,
+                    "a physical throw must not hide the real item");
+            });
+        });
+
+        await RunTicksSync(5);
+        await Server.WaitPost(() =>
+        {
+            var transform = SEntMan.System<SharedTransformSystem>();
+            var itemPos = transform.GetWorldPosition(item);
+            var playerPos = transform.GetWorldPosition(player);
+            Assert.That((itemPos - playerPos).Length(), Is.GreaterThan(0.2f),
+                "the thrown item should be moved by standard physics");
+        });
+    }
+
+    [Test]
     public async Task ExtractionFromWornBackpackKeepsCopy()
     {
         await CreateTestMap();

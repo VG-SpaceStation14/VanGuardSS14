@@ -193,8 +193,12 @@ namespace Content.Server.Hands.Systems
                 return true;
 
             // This can grief the above event so we raise it afterwards
-            if (IsHolding((player, hands), throwEnt, out _) && !TryDrop(player, throwEnt.Value))
+            // VG-Tweak Start
+            // A physical throw is represented by the throw physics, not by the item movement
+            // overlay. Suppress the drop transition while keeping the actual removal unchanged.
+            if (IsHolding((player, hands), throwEnt, out _) && !TryDrop(player, throwEnt.Value, animate: false))
                 return false;
+            // VG-Tweak End
 
             _throwingSystem.TryThrow(ev.ItemUid, ev.Direction, ev.ThrowSpeed, ev.PlayerUid, compensateFriction: !HasComp<LandAtCursorComponent>(ev.ItemUid));
 
@@ -218,8 +222,11 @@ namespace Content.Server.Hands.Systems
                 if (throwAttempt.Cancelled)
                     continue;
 
-                if (!TryDrop(entity.AsNullable(), hand, checkActionBlocker: false))
+                // VG-Tweak Start
+                // Dropping held items when falling is a physical throw as well.
+                if (!TryDrop(entity.AsNullable(), hand, checkActionBlocker: false, animate: false))
                     continue;
+                // VG-Tweak End
 
                 // Rotate the item's throw vector a bit for each item
                 var angleOffset = _random.NextAngle(-spreadMaxAngle, spreadMaxAngle);
