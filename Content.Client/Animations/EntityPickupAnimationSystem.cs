@@ -131,8 +131,13 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
         {
             var midpoint = (initial.Position + final) / 2f + new Vector2(0f, arcHeight);
             position.KeyFrames.Add(new KeyFrame(initial.Position, 0f));
-            position.KeyFrames.Add(new KeyFrame(midpoint, duration * 0.5f, Easings.OutQuad));
-            position.KeyFrames.Add(new KeyFrame(final, duration, Easings.InQuad));
+            // Keep the time parameter linear across the apex. OutQuad on the incoming keyframe and
+            // InQuad on the outgoing one both have zero velocity at the apex, so the whole copy
+            // stopped there for several frames before accelerating again.
+            position.KeyFrames.Add(new KeyFrame(midpoint, duration * 0.5f));
+            // KeyTime is the duration of the segment ending at the keyframe, not an absolute time.
+            // Using the full duration here made the second half run at half speed and miss the end.
+            position.KeyFrames.Add(new KeyFrame(final, duration * 0.5f));
         }
         else
         {

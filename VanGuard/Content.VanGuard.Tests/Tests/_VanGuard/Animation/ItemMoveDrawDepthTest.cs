@@ -1,5 +1,8 @@
 #nullable enable
+using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using System.Numerics;
 using Content.Client.Animations;
 using Content.IntegrationTests.Fixtures;
@@ -10,6 +13,8 @@ using Content.Shared.Interaction;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Client.GameObjects;
+using Robust.Client.Animations;
+using AnimationClip = Robust.Client.Animations.Animation;
 using Robust.Shared.Containers;
 using Robust.Shared.Input;
 using Content.Shared.Input;
@@ -184,6 +189,117 @@ public sealed class ItemMoveDrawDepthTest : GameTest
 
         await RunTicksSync(6);
         await AssertCopyAndHiddenItem(item);
+    }
+
+    [Test]
+    public async Task DropArcProgressIsContinuous()
+    {
+        await CreateTestMap();
+
+        EntityUid item = default;
+        EntityUid player = default;
+
+        await Server.WaitPost(() =>
+        {
+            player = ServerSession!.AttachedEntity!.Value;
+            var xform = SComp<TransformComponent>(player);
+            item = SSpawnAtPosition("Crowbar", xform.Coordinates.Offset(new Vector2(0.5f, 0f)));
+            var hands = SComp<HandsComponent>(player);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, item, hands.ActiveHandId!), Is.True);
+        });
+
+        await RunTicksSync(20);
+
+        await Server.WaitPost(() =>
+        {
+            var target = SComp<TransformComponent>(player).Coordinates.Offset(new Vector2(2f, 0f));
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryDrop(player, item, target), Is.True);
+        });
+
+        EntityUid copy = default;
+        for (var i = 0; i < 10 && copy == default; i++)
+        {
+            await RunTicksSync(1);
+            await Client.WaitAssertion(() =>
+            {
+                if (FindCopy(out var found))
+                    copy = found;
+            });
+        }
+
+        Assert.That(copy, Is.Not.EqualTo(default(EntityUid)), "the drop copy was not found");
+
+        await Client.WaitAssertion(() =>
+        {
+            var animation = GetAnimation(copy);
+            var track = animation.AnimationTracks
+                .OfType<AnimationTrackComponentProperty>()
+                .Single(t => t.ComponentType == typeof(TransformComponent)
+                             && t.Property == nameof(TransformComponent.LocalPosition));
+
+            foreach (var dt in new[] { 1f / 30f, 1f / 60f, 1f / 120f })
+            {
+                var dummy = CEntMan.Spawn("Crowbar");
+                var keyFrame = -1;
+                var trackTime = 0f;
+                var elapsed = 0f;
+                var times = new List<float>();
+                var xs = new List<float>();
+
+                while (elapsed <= animation.Length.TotalSeconds + 0.0001f)
+                {
+                    (keyFrame, trackTime) = track.AdvancePlayback(dummy, keyFrame, trackTime, dt);
+                    elapsed += dt;
+                    times.Add(elapsed);
+                    xs.Add(CComp<TransformComponent>(dummy).LocalPosition.X);
+                }
+
+                var total = animation.Length.TotalSeconds;
+                var speed = new List<float>();
+                for (var i = 1; i < xs.Count; i++)
+                    speed.Add((xs[i] - xs[i - 1]) / dt);
+
+                var mid = new List<float>();
+                for (var i = 0; i < speed.Count; i++)
+                {
+                    if (times[i + 1] > total * 0.2f && times[i + 1] < total * 0.8f)
+                        mid.Add(speed[i]);
+                }
+
+                var average = mid.Average();
+                var minMid = mid.Min();
+                TestContext.Progress.WriteLine(
+                    $"arc dt={dt:F4} avg={average:F3} minMid={minMid:F3} samples={string.Join(',', speed.Select(v => v.ToString("F2")))}");
+
+                Assert.That(minMid, Is.GreaterThan(average * 0.8f),
+                    $"the copy must keep a uniform speed through the arc midpoint at dt={dt}");
+
+                CEntMan.DeleteEntity(dummy);
+            }
+        });
+
+        await RunTicksSync(20);
+    }
+
+    private AnimationClip GetAnimation(EntityUid copy)
+    {
+        var player = CComp<AnimationPlayerComponent>(copy);
+        var field = typeof(AnimationPlayerComponent).GetField(
+            "PlayingAnimations",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(field, Is.Not.Null, "AnimationPlayerComponent.PlayingAnimations changed");
+
+        var playing = (IDictionary) field!.GetValue(player)!;
+        foreach (var playback in playing.Values)
+        {
+            var animationField = playback.GetType().GetField(
+                "Animation",
+                BindingFlags.Instance | BindingFlags.Public);
+            Assert.That(animationField, Is.Not.Null, "AnimationPlayback.Animation changed");
+            return (AnimationClip) animationField!.GetValue(playback)!;
+        }
+
+        throw new InvalidOperationException("the copy has no playing animation");
     }
 
     [Test]
