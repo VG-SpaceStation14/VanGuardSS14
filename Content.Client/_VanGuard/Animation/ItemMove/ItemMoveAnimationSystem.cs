@@ -2,7 +2,6 @@ using System.Numerics;
 using Content.Client.Animations;
 using Content.Shared._VanGuard.Animation.ItemMove;
 using Robust.Client.GameObjects;
-using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 using ContentDrawDepth = Content.Shared.DrawDepth.DrawDepth;
@@ -29,6 +28,8 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
     private const float MaxArc = 0.3f;
     private const float SameTileArc = 0.2f;
     private const float SameTileDistance = 0.02f;
+    private const float ExternalSourceDistance = 0.75f;
+    private const float ExternalTargetDistance = 0.3f;
 
     private static readonly TimeSpan DedupeWindow = TimeSpan.FromSeconds(1);
 
@@ -49,8 +50,6 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
 
         SubscribeNetworkEvent<ItemMoveAnimationEvent>(OnNetworkEvent);
         SubscribeLocalEvent<AnimationCompletedEvent>(OnAnimationCompleted);
-        SubscribeLocalEvent<EntGotInsertedIntoContainerMessage>(OnItemInserted);
-        SubscribeLocalEvent<EntGotRemovedFromContainerMessage>(OnItemRemoved);
     }
 
     public override void Update(float frameTime)
@@ -134,13 +133,30 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
             return;
 
         if (checkDuplicate && IsDuplicate(item.Value, ev.Kind, ev.Destination))
+        {
+            // This is the server echo of the local prediction that already played. Consume it so
+            // that a later authoritative move with the same key is not mistaken for another echo.
+            _recent.Remove(item.Value);
             return;
+        }
 
+        var sourceDistance = (fromMap.Position - toMap.Position).Length();
         var toWorld = toMap.Position;
-        if (ev.VisualOffset != Vector2.Zero
-            && ev.Destination != null
-            && TryGetEntity(ev.Destination.Value, out var destination)
-            && destination != null)
+        var externalPickup = ev.Kind == ItemMoveAnimationKind.Pickup
+                             && sourceDistance > ExternalSourceDistance;
+
+        if (externalPickup)
+        {
+            // A container away from the character aims at the side of the body that faces it.
+            // This is independent of the receiving hand and of the character's facing.
+            var toSource = fromMap.Position - toMap.Position;
+            if (toSource.LengthSquared() > 0.0001f)
+                toWorld += Vector2.Normalize(toSource) * ExternalTargetDistance;
+        }
+        else if (ev.VisualOffset != Vector2.Zero
+                 && ev.Destination != null
+                 && TryGetEntity(ev.Destination.Value, out var destination)
+                 && destination != null)
         {
             toWorld += _transform.GetWorldRotation(destination.Value).RotateVec(ev.VisualOffset);
         }
@@ -155,19 +171,14 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
             ? (sameTile ? SameTileArc : Math.Clamp(distance * ArcPerMeter, 0.05f, MaxArc))
             : 0f;
 
-        EntityUid? destinationOwner = null;
-        if (ev.Destination != null
-            && ev.Destination.Value != NetEntity.Invalid
-            && TryGetEntity(ev.Destination.Value, out var destinationEntity)
-            && destinationEntity != null)
-        {
-            destinationOwner = destinationEntity.Value;
-        }
-
-        if (!PlayTransition(item.Value, from, toWorld, ev.Angle, sameTile, visible, duration, arc, destinationOwner))
+        if (!PlayTransition(item.Value, from, toWorld, ev.Angle, sameTile, visible, duration, arc))
             return;
 
-        _recent[item.Value] = new DedupeState(ev.Kind, ev.Destination, _timing.RealTime);
+        // Only local predictions need an entry to suppress their server echo. Server-authoritative
+        // moves (storage UI, machines) have no local copy and must always animate, even when the
+        // same item is moved again within the dedupe window.
+        if (!checkDuplicate)
+            _recent[item.Value] = new DedupeState(ev.Kind, ev.Destination, _timing.RealTime);
     }
 
     private bool PlayTransition(
@@ -178,8 +189,7 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         bool sameTile,
         bool visibleDestination,
         float duration,
-        float arc,
-        EntityUid? destinationOwner)
+        float arc)
     {
         if (!Exists(from.EntityId))
             return false;
@@ -215,7 +225,6 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
             VisibleDestination = visibleDestination,
             OriginalVisible = originalVisible,
             EndTime = _timing.RealTime + TimeSpan.FromSeconds(duration),
-            DestinationOwner = destinationOwner,
         };
 
         return true;
@@ -268,39 +277,6 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         }
     }
 
-    private void OnItemInserted(EntGotInsertedIntoContainerMessage args)
-    {
-        if (!_transitions.TryGetValue(args.Entity, out var transition))
-            return;
-
-        // A visible drop is hidden for the whole flight. While the local prediction is being
-        // reconciled the client can apply a server state that predates the drop and inserts the item
-        // back into its source hand. Canceling the copy here would reveal the authoritative item at
-        // its destination before the server event starts another copy. Keep the copy; a duplicate
-        // server event is suppressed by the dedupe window. Concealed moves still cancel on an
-        // unexpected container, because their copy is expected to end in the container it aimed at.
-        if (transition.VisibleDestination)
-            return;
-
-        if (transition.DestinationOwner == null || args.Container.Owner == transition.DestinationOwner)
-            return;
-
-        CancelTransition(args.Entity, removeDedupe: true);
-    }
-
-    private void OnItemRemoved(EntGotRemovedFromContainerMessage args)
-    {
-        if (!_transitions.TryGetValue(args.Entity, out var transition))
-            return;
-
-        // The removal from the source hand is part of the authoritative drop itself and must not
-        // cancel the copy that is already flying. A new move replaces the transition in PlayTransition.
-        if (transition.VisibleDestination)
-            return;
-
-        CancelTransition(args.Entity, removeDedupe: true);
-    }
-
     private bool IsDuplicate(EntityUid item, ItemMoveAnimationKind kind, NetEntity? destination)
     {
         return _recent.TryGetValue(item, out var previous)
@@ -315,7 +291,6 @@ public sealed partial class ItemMoveAnimationSystem : SharedItemMoveAnimationSys
         public bool VisibleDestination;
         public bool OriginalVisible;
         public TimeSpan EndTime;
-        public EntityUid? DestinationOwner;
     }
 
     private readonly record struct DedupeState(ItemMoveAnimationKind Kind, NetEntity? Destination, TimeSpan Time);
