@@ -10,6 +10,7 @@ using Content.Server.Storage.EntitySystems;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Inventory;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Client.GameObjects;
@@ -192,6 +193,445 @@ public sealed class ItemMoveDrawDepthTest : GameTest
     }
 
     [Test]
+    public async Task ExtractionFromWornBackpackKeepsCopy()
+    {
+        await CreateTestMap();
+
+        EntityUid item = default;
+        EntityUid backpack = default;
+        EntityUid player = default;
+
+        await Server.WaitPost(() =>
+        {
+            player = ServerSession!.AttachedEntity!.Value;
+            var coords = SComp<TransformComponent>(player).Coordinates;
+
+            Assert.That(SEntMan.System<InventorySystem>().TryGetSlotEntity(player, "back", out var backUid), Is.True,
+                "the test player should have a worn backpack");
+            backpack = backUid!.Value;
+            Assert.That(SEntMan.HasComponent<StorageComponent>(backpack), Is.True);
+
+            item = SSpawnAtPosition("Crowbar", coords);
+            Assert.That(SEntMan.System<SharedStorageSystem>().Insert(
+                backpack, item, out _, storageComp: SComp<StorageComponent>(backpack)), Is.True);
+        });
+
+        await RunTicksSync(5);
+
+        await Server.WaitPost(() =>
+        {
+            var hands = SComp<HandsComponent>(player);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, item, hands.ActiveHandId!), Is.True);
+        });
+
+        EntityUid copy = default;
+        for (var i = 0; i < 20 && copy == default; i++)
+        {
+            await RunTicksSync(1);
+            await Client.WaitAssertion(() =>
+            {
+                if (FindCopy(out var found))
+                    copy = found;
+            });
+        }
+
+        Assert.That(copy, Is.Not.EqualTo(default(EntityUid)), "the extraction copy was not found");
+
+        var duration = 0d;
+        await Client.WaitAssertion(() =>
+        {
+            duration = GetAnimation(copy).Length.TotalSeconds;
+        });
+
+        var survived = 0;
+        var expected = Math.Max(1, (int) Math.Ceiling(duration * 0.75f * 30f));
+        for (var tick = 0; tick < expected; tick++)
+        {
+            await RunTicksSync(1);
+            var alive = false;
+            await Client.WaitAssertion(() =>
+            {
+                alive = FindCopy(out var current) && current == copy;
+            });
+
+            if (!alive)
+                break;
+
+            survived++;
+        }
+
+        Assert.That(survived, Is.GreaterThanOrEqualTo(expected),
+            $"the extraction copy was interrupted after {survived}/{expected} ticks");
+
+        await RunTicksSync(20);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(HasCopy(), Is.False);
+                Assert.That(CComp<SpriteComponent>(ToClientUid(item)).Visible, Is.True,
+                    "the extracted item must still be visible in the hand");
+            });
+        });
+    }
+
+    [Test]
+    public async Task ExtractionSurvivesSourceContainerChurn()
+    {
+        await CreateTestMap();
+
+        EntityUid item = default;
+        EntityUid backpack = default;
+        EntityUid player = default;
+
+        await Server.WaitPost(() =>
+        {
+            player = ServerSession!.AttachedEntity!.Value;
+            Assert.That(SEntMan.System<InventorySystem>().TryGetSlotEntity(player, "back", out var backUid), Is.True);
+            backpack = backUid!.Value;
+            item = SSpawnAtPosition("Crowbar", SComp<TransformComponent>(player).Coordinates);
+            Assert.That(SEntMan.System<SharedStorageSystem>().Insert(
+                backpack, item, out _, storageComp: SComp<StorageComponent>(backpack)), Is.True);
+        });
+
+        await RunTicksSync(5);
+
+        await Server.WaitPost(() =>
+        {
+            var hands = SComp<HandsComponent>(player);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, item, hands.ActiveHandId!), Is.True);
+        });
+
+        EntityUid copy = default;
+        for (var i = 0; i < 20 && copy == default; i++)
+        {
+            await RunTicksSync(1);
+            await Client.WaitAssertion(() =>
+            {
+                if (FindCopy(out var found))
+                    copy = found;
+            });
+        }
+
+        Assert.That(copy, Is.Not.EqualTo(default(EntityUid)), "the extraction copy was not found");
+
+        // Putting the item back into its source container and taking it out again is exactly the
+        // container churn that reconciliation can produce. It must not kill the visible copy.
+        await Server.WaitPost(() =>
+        {
+            Assert.That(SEntMan.System<SharedContainerSystem>().Insert(
+                item, SComp<StorageComponent>(backpack).Container), Is.True);
+        });
+        await RunTicksSync(2);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(FindCopy(out var current) && current == copy, Is.True,
+                "inserting the item back into its source canceled the extraction copy");
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var containers = SEntMan.System<SharedContainerSystem>();
+            var coords = SComp<TransformComponent>(player).Coordinates;
+            Assert.That(containers.Remove(item, SComp<StorageComponent>(backpack).Container, destination: coords), Is.True);
+        });
+        await RunTicksSync(2);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(FindCopy(out var current) && current == copy, Is.True,
+                "removing the item from its source canceled the extraction copy");
+        });
+
+        await RunTicksSync(20);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(HasCopy(), Is.False);
+                Assert.That(CComp<SpriteComponent>(ToClientUid(item)).Visible, Is.True);
+            });
+        });
+    }
+
+    [Test]
+    public async Task ExternalContainerTargetsSourceSide()
+    {
+        await CreateTestMap();
+
+        EntityUid item = default;
+        EntityUid backpack = default;
+        EntityUid player = default;
+
+        await Server.WaitPost(() =>
+        {
+            player = ServerSession!.AttachedEntity!.Value;
+            var coords = SComp<TransformComponent>(player).Coordinates;
+            backpack = SSpawnAtPosition("ClothingBackpack", coords.Offset(new Vector2(1f, 0f)));
+            item = SSpawnAtPosition("Crowbar", coords.Offset(new Vector2(1f, 0f)));
+
+            Assert.That(SEntMan.System<SharedStorageSystem>().Insert(
+                backpack, item, out _, storageComp: SComp<StorageComponent>(backpack)), Is.True);
+
+            // The container is east of the player, but the player faces west. The extraction target
+            // must still be on the side facing the container, not follow the receiving hand.
+            SEntMan.System<SharedTransformSystem>().SetLocalRotation(player, Angle.FromDegrees(180));
+        });
+
+        await RunTicksSync(5);
+
+        await Server.WaitPost(() =>
+        {
+            var hands = SComp<HandsComponent>(player);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, item, hands.ActiveHandId!), Is.True);
+        });
+
+        EntityUid copy = default;
+        for (var i = 0; i < 20 && copy == default; i++)
+        {
+            await RunTicksSync(1);
+            await Client.WaitAssertion(() =>
+            {
+                if (FindCopy(out var found))
+                    copy = found;
+            });
+        }
+
+        Assert.That(copy, Is.Not.EqualTo(default(EntityUid)), "the external extraction copy was not found");
+
+        await Client.WaitAssertion(() =>
+        {
+            var target = GetFinalLocalPosition(copy);
+            var playerLocal = CComp<TransformComponent>(ToClientUid(player)).LocalPosition;
+            Assert.That(target.X, Is.GreaterThan(playerLocal.X + 0.1f),
+                "the external target must be on the side of the container, not the facing side");
+        });
+
+        await RunTicksSync(20);
+    }
+
+    [Test]
+    public async Task WornStorageTargetUsesReceivingHandAndFacing()
+    {
+        await CreateTestMap();
+
+        EntityUid item = default;
+        EntityUid backpack = default;
+        EntityUid player = default;
+        string left = string.Empty;
+        string right = string.Empty;
+
+        await Server.WaitPost(() =>
+        {
+            player = ServerSession!.AttachedEntity!.Value;
+            Assert.That(SEntMan.System<InventorySystem>().TryGetSlotEntity(player, "back", out var backUid), Is.True);
+            backpack = backUid!.Value;
+
+            var hands = SComp<HandsComponent>(player);
+            left = hands.Hands.First(kv => kv.Value.Location == HandLocation.Left).Key;
+            right = hands.Hands.First(kv => kv.Value.Location == HandLocation.Right).Key;
+
+            item = SSpawnAtPosition("Crowbar", SComp<TransformComponent>(player).Coordinates);
+            Assert.That(SEntMan.System<SharedStorageSystem>().Insert(
+                backpack, item, out _, storageComp: SComp<StorageComponent>(backpack)), Is.True);
+
+            // East + left hand: the left-hand target is on the positive local Y side.
+            SEntMan.System<SharedTransformSystem>().SetLocalRotation(player, Angle.Zero);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, item, left), Is.True);
+        });
+
+        await RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(FindCopy(out var copy), Is.True, "the left-hand extraction copy was not found");
+            var target = GetFinalLocalPosition(copy);
+            var playerLocal = CComp<TransformComponent>(ToClientUid(player)).LocalPosition;
+            Assert.That(target.Y, Is.GreaterThan(playerLocal.Y + 0.05f),
+                "the left-hand target must be on the left side of the body");
+        });
+
+        await RunTicksSync(20);
+
+        await Server.WaitPost(() =>
+        {
+            Assert.That(SEntMan.System<SharedContainerSystem>().Insert(
+                item, SComp<StorageComponent>(backpack).Container), Is.True);
+            SEntMan.System<SharedTransformSystem>().SetLocalRotation(player, Angle.FromDegrees(180));
+        });
+        await RunTicksSync(5);
+
+        await Server.WaitPost(() =>
+        {
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, item, right), Is.True);
+        });
+
+        await RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(FindCopy(out var copy), Is.True, "the right-hand extraction copy was not found");
+            var target = GetFinalLocalPosition(copy);
+            var playerLocal = CComp<TransformComponent>(ToClientUid(player)).LocalPosition;
+            Assert.That(target.Y, Is.GreaterThan(playerLocal.Y + 0.05f),
+                "the right hand must rotate with the character's west-facing body");
+        });
+
+        await RunTicksSync(20);
+    }
+
+    [Test]
+    public async Task WornBeltAndPocketExtractionAnimates()
+    {
+        await CreateTestMap();
+
+        EntityUid beltItem = default;
+        EntityUid belt = default;
+        EntityUid pocketItem = default;
+        EntityUid player = default;
+
+        await Server.WaitPost(() =>
+        {
+            player = ServerSession!.AttachedEntity!.Value;
+            var inventory = SEntMan.System<InventorySystem>();
+            var coords = SComp<TransformComponent>(player).Coordinates;
+
+            if (!inventory.TryGetSlotEntity(player, "belt", out var beltUid)
+                || !SEntMan.HasComponent<StorageComponent>(beltUid))
+            {
+                belt = SSpawnAtPosition("ClothingBeltUtility", coords);
+                Assert.That(inventory.TryEquip(player, belt, "belt", silent: true, force: true), Is.True,
+                    "the test belt could not be equipped");
+            }
+            else
+            {
+                belt = beltUid!.Value;
+            }
+
+            beltItem = SSpawnAtPosition("Crowbar", coords);
+            Assert.That(SEntMan.System<SharedStorageSystem>().Insert(
+                belt, beltItem, out _, storageComp: SComp<StorageComponent>(belt)), Is.True);
+
+            var hands = SComp<HandsComponent>(player);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, beltItem, hands.ActiveHandId!), Is.True);
+        });
+
+        EntityUid beltCopy = default;
+        for (var i = 0; i < 20 && beltCopy == default; i++)
+        {
+            await RunTicksSync(1);
+            await Client.WaitAssertion(() =>
+            {
+                if (FindCopy(out var found))
+                    beltCopy = found;
+            });
+        }
+
+        Assert.That(beltCopy, Is.Not.EqualTo(default(EntityUid)), "the belt extraction copy was not found");
+        await RunTicksSync(20);
+
+        await Server.WaitPost(() =>
+        {
+            var inventory = SEntMan.System<InventorySystem>();
+            var containers = SEntMan.System<SharedContainerSystem>();
+            var coords = SComp<TransformComponent>(player).Coordinates;
+
+            // Free the hand that received the belt item, then move the item that was in the pocket.
+            Assert.That(containers.Insert(beltItem, SComp<StorageComponent>(belt).Container), Is.True);
+            pocketItem = SSpawnAtPosition("Pen", coords);
+            Assert.That(inventory.TryEquip(player, pocketItem, "pocket1", silent: true, force: true), Is.True,
+                "the test pen could not be put in a pocket");
+
+            // The inventory UI path first unequips the pocket item to the world and then lets the
+            // hands system pick it up. Mirror that instead of calling TryPickup on a contained item.
+            Assert.That(inventory.TryUnequip(player, "pocket1", out var removed), Is.True);
+            Assert.That(removed, Is.Not.Null);
+            SEntMan.System<SharedHandsSystem>().PickupOrDrop(player, removed!.Value);
+
+            Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(player, removed.Value), Is.True);
+        });
+
+        EntityUid pocketCopy = default;
+        for (var i = 0; i < 20 && pocketCopy == default; i++)
+        {
+            await RunTicksSync(1);
+            await Client.WaitAssertion(() =>
+            {
+                if (FindCopy(out var found))
+                    pocketCopy = found;
+            });
+        }
+
+        Assert.That(pocketCopy, Is.Not.EqualTo(default(EntityUid)), "the pocket extraction copy was not found");
+        await RunTicksSync(20);
+    }
+
+    [Test]
+    public async Task ExtractionCopyDoesNotJumpWhenCharacterTurns()
+    {
+        await CreateTestMap();
+
+        EntityUid item = default;
+        EntityUid backpack = default;
+        EntityUid player = default;
+
+        await Server.WaitPost(() =>
+        {
+            player = ServerSession!.AttachedEntity!.Value;
+            Assert.That(SEntMan.System<InventorySystem>().TryGetSlotEntity(player, "back", out var backUid), Is.True);
+            backpack = backUid!.Value;
+            item = SSpawnAtPosition("Crowbar", SComp<TransformComponent>(player).Coordinates);
+            Assert.That(SEntMan.System<SharedStorageSystem>().Insert(
+                backpack, item, out _, storageComp: SComp<StorageComponent>(backpack)), Is.True);
+        });
+
+        await RunTicksSync(5);
+
+        await Server.WaitPost(() =>
+        {
+            var hands = SComp<HandsComponent>(player);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(player, item, hands.ActiveHandId!), Is.True);
+        });
+
+        EntityUid copy = default;
+        for (var i = 0; i < 20 && copy == default; i++)
+        {
+            await RunTicksSync(1);
+            await Client.WaitAssertion(() =>
+            {
+                if (FindCopy(out var found))
+                    copy = found;
+            });
+        }
+
+        Assert.That(copy, Is.Not.EqualTo(default(EntityUid)), "the extraction copy was not found");
+
+        Vector2 target = default;
+        await Client.WaitAssertion(() => target = GetFinalLocalPosition(copy));
+
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<SharedTransformSystem>().SetLocalRotation(player, Angle.FromDegrees(180));
+        });
+        await RunTicksSync(2);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(FindCopy(out var current) && current == copy, Is.True,
+                    "turning the character must not cancel or restart the extraction copy");
+                Assert.That(GetFinalLocalPosition(copy), Is.EqualTo(target),
+                    "turning the character must not recalculate the running copy's target");
+            });
+        });
+
+        await RunTicksSync(20);
+        await Client.WaitAssertion(() => Assert.That(HasCopy(), Is.False));
+    }
+
+    [Test]
     public async Task DropArcProgressIsContinuous()
     {
         await CreateTestMap();
@@ -300,6 +740,16 @@ public sealed class ItemMoveDrawDepthTest : GameTest
         }
 
         throw new InvalidOperationException("the copy has no playing animation");
+    }
+
+    private Vector2 GetFinalLocalPosition(EntityUid copy)
+    {
+        var animation = GetAnimation(copy);
+        var track = animation.AnimationTracks
+            .OfType<AnimationTrackComponentProperty>()
+            .Single(t => t.ComponentType == typeof(TransformComponent)
+                         && t.Property == nameof(TransformComponent.LocalPosition));
+        return (Vector2) track.KeyFrames[^1].Value;
     }
 
     [Test]
