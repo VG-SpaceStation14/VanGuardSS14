@@ -1,5 +1,6 @@
 using Content.Server._Corvax.Events;
 using Content.Server._VanGuard.Administration; // VG-Tweak
+using Content.Shared._VanGuard.CCVars; // VG-Tweak
 using System.Globalization; // VG-Tweak
 using Content.Corvax.Interfaces.Server;
 using Content.Server.Database;
@@ -97,34 +98,40 @@ namespace Content.Server.GameTicking
                         // call below: deferring the sound behind that call spawns
                         // entities long after the join (e.g. after test pair
                         // cleanup, which reports them as leaked entities).
-                        Timer.Spawn(0, () =>
+                        // The sound is also gated on a cvar: it spawns an audio
+                        // entity on every connection, which breaks tests and is
+                        // pointless on headless servers without admins.
+                        if (Cfg.GetCVar(VGCCVars.NewPlayerJoinSound))
                         {
-                            if (args.Session.Status == SessionStatus.Disconnected
-                                || !_playerManager.TryGetSessionById(args.Session.UserId, out var sessionNow)
-                                || sessionNow != args.Session)
+                            Timer.Spawn(0, () =>
                             {
-                                return;
-                            }
+                                if (args.Session.Status == SessionStatus.Disconnected
+                                    || !_playerManager.TryGetSessionById(args.Session.UserId, out var sessionNow)
+                                    || sessionNow != args.Session)
+                                {
+                                    return;
+                                }
 
-                            var clients = _adminManager.ActiveAdmins
-                                .Where(admin => _adminManager.GetAdminData(admin)?.Flags.HasFlag(AdminFlags.Adminchat) == true)
-                                .Select(p => p.Channel).ToList();
+                                var clients = _adminManager.ActiveAdmins
+                                    .Where(admin => _adminManager.GetAdminData(admin)?.Flags.HasFlag(AdminFlags.Adminchat) == true)
+                                    .Select(p => p.Channel).ToList();
 
-                            if (clients.Count == 0)
-                                return;
+                                if (clients.Count == 0)
+                                    return;
 
-                            var filter = Filter.Empty();
-                            foreach (var client in clients)
-                            {
-                                var sessionAdmin = _playerManager.GetSessionByChannel(client);
-                                filter.AddPlayer(sessionAdmin);
-                            }
+                                var filter = Filter.Empty();
+                                foreach (var client in clients)
+                                {
+                                    var sessionAdmin = _playerManager.GetSessionByChannel(client);
+                                    filter.AddPlayer(sessionAdmin);
+                                }
 
-                            // VG-Tweak: use the shared GameTicker audio system (upstream moved it there).
-                            var soundPath = new SoundPathSpecifier("/Audio/Misc/bluealert.ogg");
-                            var audioParams = AudioParams.Default.WithVolume(-8f);
-                            Audio.PlayGlobal(soundPath, filter, false, audioParams);
-                        });
+                                // VG-Tweak: use the shared GameTicker audio system (upstream moved it there).
+                                var soundPath = new SoundPathSpecifier("/Audio/Misc/bluealert.ogg");
+                                var audioParams = AudioParams.Default.WithVolume(-8f);
+                                Audio.PlayGlobal(soundPath, filter, false, audioParams);
+                            });
+                        }
 
                         var accountCreatedDate = await AuthApiHelper.GetAccountCreationDateAsync(
                             args.Session.UserId.ToString());

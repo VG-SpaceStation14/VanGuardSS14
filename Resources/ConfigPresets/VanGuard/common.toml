@@ -30,6 +30,9 @@ rules_file = "VanGuardRuleset"
 [admin]
 see_own_notes = true
 
+[vg.admin]
+new_player_join_sound = true
+
 [afk]
 time = 1800
 confirm_timeout = 300
