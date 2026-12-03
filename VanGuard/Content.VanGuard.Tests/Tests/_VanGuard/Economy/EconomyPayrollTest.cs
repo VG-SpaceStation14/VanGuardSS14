@@ -369,4 +369,3 @@ public sealed class EconomyPayrollTest : GameTest
         return (mindUid, body);
     }
 }
-

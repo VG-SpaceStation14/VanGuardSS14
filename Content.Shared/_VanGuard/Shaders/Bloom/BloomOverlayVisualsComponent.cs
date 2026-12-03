@@ -54,4 +54,3 @@ public sealed partial class BloomOverlayVisualsComponent : Component
     /// </summary>
     public const float PointFalloff = 0.05f;
 }
-

@@ -313,12 +313,12 @@ public sealed partial class InventoryUIController : UIController, IOnStateEntere
             case var _ when args.Function == ContentKeyFunctions.TryPullObject:
                 if (!_inventorySystem.TryGetSlotEntity(_playerUid.Value, slot, out var item))
                     return;
-            
+
                 if (!_entities.HasComponent<Shared.PDA.PdaComponent>(item.Value))
                     return;
 
                 _entities.RaisePredictiveEvent(new InteractInventorySlotEvent(
-                    _entities.GetNetEntity(item.Value), 
+                    _entities.GetNetEntity(item.Value),
                     ctrlInteract: true));
                 break;
             // VG-Tweak End

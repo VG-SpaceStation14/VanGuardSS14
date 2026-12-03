@@ -111,7 +111,7 @@ public sealed partial class StaticSpriteView : Control
         var scale = SpriteScale * UIScale * stretch;
 
         var position = PixelSize / 2
-                       - new Vector2(_spriteCenterOffset.X, -_spriteCenterOffset.Y) * scale 
+                       - new Vector2(_spriteCenterOffset.X, -_spriteCenterOffset.Y) * scale
                        + SpriteOffset * UIScale;
 
         renderHandle.DrawEntity(

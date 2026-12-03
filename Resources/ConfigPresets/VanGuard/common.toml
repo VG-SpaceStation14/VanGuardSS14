@@ -39,3 +39,6 @@ validate_prototype_upload = false
 
 [vg]
 lavaland_roundstart = true
+
+[vg.admin]
+new_player_join_sound = true

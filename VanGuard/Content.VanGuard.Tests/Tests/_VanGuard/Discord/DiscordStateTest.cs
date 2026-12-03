@@ -16,9 +16,9 @@ public sealed class DiscordStateTest
 
         Assert.Multiple(() =>
         {
-            Assert.That(DiscordSponsorManager.IsSubscriptionActive(untilExpired), Is.False, 
+            Assert.That(DiscordSponsorManager.IsSubscriptionActive(untilExpired), Is.False,
                 "An expired subscription must be treated as inactive.");
-            Assert.That(DiscordSponsorManager.IsSubscriptionActive(untilActive), Is.True, 
+            Assert.That(DiscordSponsorManager.IsSubscriptionActive(untilActive), Is.True,
                 "A valid subscription must be treated as active.");
         });
     }

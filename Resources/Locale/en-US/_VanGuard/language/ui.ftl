@@ -17,4 +17,3 @@ humanoid-profile-editor-no-languages = Nothing found.
 language-lobby-add-button = Add
 language-lobby-remove-button = Remove
 language-lobby-native = Native
-

@@ -59,5 +59,3 @@ public sealed partial class NanoChatMessageBubble : BoxContainer
         AddChild(panel);
     }
 }
-
-

@@ -52,4 +52,3 @@ public sealed partial class MiningShopSystem : SharedMiningShopSystem
         _ui.ServerSendUiMessage(vendor.Owner, args.UiKey, new MiningShopRefreshBuiMsg(), args.Actor);
     }
 }
-

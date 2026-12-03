@@ -57,7 +57,7 @@ public sealed partial class StickerSystem : EntitySystem
             {
                 var oldSticker = slot.Item.Value;
                 var user = args.User;
-                
+
                 _container.Remove(oldSticker, slot.ContainerSlot);
 
                 Timer.Spawn(TimeSpan.FromMilliseconds(50), () =>

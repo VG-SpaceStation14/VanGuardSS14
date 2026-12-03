@@ -110,4 +110,3 @@ experiment-order-material-desc = The production division requested a reference s
 
 experiment-scanner-perform = Perform Scan
 experiment-scanner-processing = Processing...
-

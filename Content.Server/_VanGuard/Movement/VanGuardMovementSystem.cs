@@ -19,9 +19,9 @@ public sealed partial class VanGuardMovementSystem : EntitySystem
 
         if (TryComp<MovementSpeedModifierComponent>(uid, out var moveComp))
         {
-            (moveComp.BaseSprintSpeed, moveComp.BaseWalkSpeed) = 
+            (moveComp.BaseSprintSpeed, moveComp.BaseWalkSpeed) =
                 (moveComp.BaseWalkSpeed, moveComp.BaseSprintSpeed);
-            
+
             Dirty(uid, moveComp);
         }
     }

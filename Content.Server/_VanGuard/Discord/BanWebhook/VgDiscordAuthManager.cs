@@ -79,7 +79,7 @@ public sealed partial class VgDiscordAuthManager
 
                 await using var pollConn = await _db.DataSource.OpenConnectionAsync();
                 await using var pollCmd = new NpgsqlCommand("""
-                    SELECT link_code FROM discord_link_requests 
+                    SELECT link_code FROM discord_link_requests
                     WHERE user_id = @uid AND status = 'ready' AND expires_at > now()
                     """, pollConn);
                 pollCmd.Parameters.AddWithValue("uid", session.UserId.UserId);
@@ -99,8 +99,8 @@ public sealed partial class VgDiscordAuthManager
 
         await using var conn = await _db.DataSource.OpenConnectionAsync();
         await using var cmd = new NpgsqlCommand("""
-            SELECT status, sponsor_tier, sponsor_until 
-            FROM discord_link_requests 
+            SELECT status, sponsor_tier, sponsor_until
+            FROM discord_link_requests
             WHERE user_id = @uid
             """, conn);
         cmd.Parameters.AddWithValue("uid", session.UserId.UserId);
@@ -123,7 +123,7 @@ public sealed partial class VgDiscordAuthManager
 
             _net.ServerSendMessage(new DiscordLinkStateMessage
             {
-                IsLinked = true, 
+                IsLinked = true,
                 Tier = isActive ? tier : 0,
                 TierName = isActive ? tierName : Loc.GetString("discord-tier-none"),
                 TimeLeft = timeLeft

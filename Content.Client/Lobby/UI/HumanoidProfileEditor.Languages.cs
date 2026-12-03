@@ -152,4 +152,3 @@ public sealed partial class HumanoidProfileEditor
             ("current", current), ("max", max));
     }
 }
-

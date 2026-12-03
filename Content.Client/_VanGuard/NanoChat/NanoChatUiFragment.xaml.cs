@@ -265,4 +265,3 @@ public sealed partial class NanoChatUiFragment : PanelContainer
         LookupView.SetListNumber(_listNumber);
     }
 }
-

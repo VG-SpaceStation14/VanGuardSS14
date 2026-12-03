@@ -125,4 +125,3 @@ public readonly record struct MesonVisionRenderEntry(
     Angle EyeRot,
     int Priority,
     float? Transparency);
-

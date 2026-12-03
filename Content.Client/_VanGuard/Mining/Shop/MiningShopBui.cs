@@ -278,4 +278,3 @@ public sealed partial class MiningShopBui : BoundUserInterface
         return section.Name ?? section.ID;
     }
 }
-

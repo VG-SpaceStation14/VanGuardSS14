@@ -9,7 +9,7 @@
     size: Small
   - type: Clothing
     slots: [mask]
-  # VG-Tweak Start 
+  # VG-Tweak Start
     equipSound:
       collection: GenericEquip
   - type: EmitSoundOnPickup

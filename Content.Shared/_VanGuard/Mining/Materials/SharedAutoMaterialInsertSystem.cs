@@ -48,4 +48,3 @@ public abstract partial class SharedAutoMaterialInsertSystem : EntitySystem
             _popup.PopupPredicted(Loc.GetString("machine-insert-all", ("user", args.User), ("machine", uid), ("item", used)), uid, args.User);
     }
 }
-

@@ -201,7 +201,7 @@ guidebook-vanguard-SOP-codes-purple-norms =
 # Tooltip
 
 
-guidebook-vanguard-SOP-codes-tooltip-neutralization = 
+guidebook-vanguard-SOP-codes-tooltip-neutralization =
     Подразумевается устранение угрозы, которая послужила причиной введения текущего кода.
 
     Примеры:

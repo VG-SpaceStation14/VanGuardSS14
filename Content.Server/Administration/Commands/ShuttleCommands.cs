@@ -21,7 +21,7 @@ namespace Content.Server.Administration.Commands
             {
                 if (args.Length >= 2 && !bool.TryParse(args[1], out cantRecall))
                     return;
-            
+
                 _roundEndSystem.RequestRoundEnd(timeSpan, shell.Player?.AttachedEntity, checkCooldown: false, cantRecall: cantRecall);
             }
 
@@ -33,7 +33,7 @@ namespace Content.Server.Administration.Commands
         }
 
         // Corvax-Start
-        public override CompletionResult GetCompletion(IConsoleShell shell, string[] args) 
+        public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
         {
             return args.Length switch
             {

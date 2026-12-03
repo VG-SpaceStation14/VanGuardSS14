@@ -87,7 +87,7 @@ public sealed partial class SharedEntityEffectsSystem : EntitySystem, IEntityEff
         }
 
         return success;
-    }  
+    }
 
     /// <summary>
     /// Applies a list of entity effects to a target entity. Works using <see cref="TryApplyEffects"/>

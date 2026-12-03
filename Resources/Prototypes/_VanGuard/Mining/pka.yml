@@ -70,7 +70,7 @@
 
 - type: entity
   id: WeaponProtoKineticPistol
-  parent: [WeaponProtoKineticPistolBase, BaseCargoContraband] 
+  parent: [WeaponProtoKineticPistolBase, BaseCargoContraband]
   components:
   - type: Sprite
     sprite: _VanGuard/Objects/Weapons/Guns/PKAs/kinetic_pistol.rsi
@@ -243,4 +243,3 @@
     slots:
     - suitStorage
     - Belt
-

@@ -200,4 +200,3 @@ public readonly record struct GlowSource(
     Matrix3x2 Matrix,
     Vector2 Position,
     Color Color);
-

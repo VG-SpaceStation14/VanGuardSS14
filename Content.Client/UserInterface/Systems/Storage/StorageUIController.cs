@@ -297,7 +297,7 @@ public sealed partial class StorageUIController : UIController, IOnSystemChanged
                 return;
 
             EntityManager.RaisePredictiveEvent(new InteractInventorySlotEvent(
-                EntityManager.GetNetEntity(control.Entity), 
+                EntityManager.GetNetEntity(control.Entity),
                 ctrlInteract: true));
             args.Handle();
         }

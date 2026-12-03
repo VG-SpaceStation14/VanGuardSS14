@@ -73,4 +73,3 @@ public sealed partial class MesonVisionSystem : SharedMesonVisionSystem
         _overlay.AddOverlay(_overlayInstance);
     }
 }
-

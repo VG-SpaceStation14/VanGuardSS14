@@ -257,4 +257,3 @@
     - type: QuirkDamageTypeResistance
       modifiers:
         Radiation: 1.3
-

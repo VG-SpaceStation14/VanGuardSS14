@@ -61,6 +61,18 @@ public sealed class VGCCVars
     public static readonly CVarDef<bool> LavalandRoundstart =
         CVarDef.Create("vg.lavaland_roundstart", false, CVar.SERVERONLY);
 
+    /*
+     * Administration
+     */
+
+    /// <summary>
+    ///     Should the server play an alert sound to the admins whenever a new player connects?
+    ///     Disabled by default so that headless/test servers don't spawn audio entities on
+    ///     every client connection (VanGuard's common config enables it).
+    /// </summary>
+    public static readonly CVarDef<bool> NewPlayerJoinSound =
+        CVarDef.Create("vg.admin.new_player_join_sound", false, CVar.SERVERONLY | CVar.ARCHIVE);
+
     /// <summary>
     /// Secret token for communication with the Python bot.
     /// </summary>
