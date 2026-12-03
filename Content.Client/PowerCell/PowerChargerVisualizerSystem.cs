@@ -59,7 +59,7 @@ public sealed partial class PowerChargerVisualizerSystem : VisualizerSystem<Powe
             lightState = comp.LightStates.GetValueOrDefault(CellChargerStatus.Empty, "light-empty");
         }
         else
-        {   
+        {
             // VG-Tweak Start
             if (AppearanceSystem.TryGetData<CellChargerStatus>(uid, CellVisual.Light, out var status, args.Component)
                 && comp.LightStates.TryGetValue(status, out var state))

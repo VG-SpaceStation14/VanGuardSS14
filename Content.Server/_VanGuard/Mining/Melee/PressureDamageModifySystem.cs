@@ -56,4 +56,3 @@ public sealed partial class PressureDamageModifySystem : EntitySystem
     private bool IsPressureInRange(float pressure, PressureDamageModifyComponent component)
         => pressure >= component.MinPressure && pressure <= component.MaxPressure;
 }
-

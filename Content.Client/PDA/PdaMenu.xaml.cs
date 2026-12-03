@@ -218,7 +218,7 @@ namespace Content.Client.PDA
         {
             WallpaperDropdown.SelectId(args.Id);
             var wallpaper = _wallpapers[args.Id];
-            
+
             // Если выбран none - отправляем null, чтобы отключить обои
             if (wallpaper.ID == "PdaWallpaperNone")
             {

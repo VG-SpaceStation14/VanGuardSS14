@@ -471,4 +471,3 @@ public sealed class PaperLanguageClientTest : GameTest
         return string.Concat(segments.Select(segment => segment.Text));
     }
 }
-

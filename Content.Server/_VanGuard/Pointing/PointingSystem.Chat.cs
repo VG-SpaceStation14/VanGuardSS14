@@ -41,7 +41,7 @@ public sealed partial class PointingSystem
 
         foreach (var viewer in viewers)
         {
-            if (viewer == session) 
+            if (viewer == session)
                 continue;
 
             var viewerEntity = viewer.AttachedEntity;

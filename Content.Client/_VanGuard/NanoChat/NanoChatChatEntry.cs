@@ -94,4 +94,3 @@ public sealed partial class NanoChatChatEntry : Button
         ModulateSelfOverride = selected ? SelectedColor : null;
     }
 }
-

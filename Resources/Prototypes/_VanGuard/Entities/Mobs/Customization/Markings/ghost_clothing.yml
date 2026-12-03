@@ -1,4 +1,4 @@
-﻿- type: marking
+- type: marking
   id: ClothingJumpsuitPhysician
   bodyPart: Chest
   groupWhitelist: [Ghost]

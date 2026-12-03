@@ -111,4 +111,3 @@ species-special-ipc-1 = Die upon taking 125 damage, with no crit
 species-special-ipc-2 = Charge from APCs instead of eating (Alt+LMB)
 species-special-ipc-3 = Insert encryption keys directly into their body
 species-special-ipc-4 = Repaired with welding (mechanical), wires (acid, electrical) and any kind of glass (burns)
-

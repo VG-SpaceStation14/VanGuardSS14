@@ -110,4 +110,3 @@ experiment-order-material-desc = Производственный отдел з�
 
 experiment-scanner-perform = Провести сканирование
 experiment-scanner-processing = Обработка...
-

@@ -320,7 +320,7 @@ namespace Content.Server.GameTicking
         }
 
         // Corvax-Changes-Start
-        private void OnGhostJoinLobbyRequest(GhostJoinLobbyRequestEvent ev) 
+        private void OnGhostJoinLobbyRequest(GhostJoinLobbyRequestEvent ev)
         {
             PlayerJoinLobby(ev.Session);
         }

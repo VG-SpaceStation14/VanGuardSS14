@@ -154,4 +154,3 @@ public sealed partial class ClearOverallPlaytimeCommand : IConsoleCommand
         return CompletionResult.Empty;
     }
 }
-

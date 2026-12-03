@@ -88,4 +88,3 @@ public abstract partial class SharedMiningShopSystem : EntitySystem
         Dirty(vendor, comp);
     }
 }
-

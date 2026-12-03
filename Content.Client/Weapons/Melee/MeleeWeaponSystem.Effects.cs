@@ -161,7 +161,7 @@ public sealed partial class MeleeWeaponSystem
         var endOffset = sprite.Comp.Rotation.RotateVec(new Vector2(0f, -offset * 1.3f));
         var backOffset = sprite.Comp.Rotation.RotateVec(new Vector2(0f, -offset * 0.5f));
         // VG-Reanimation End
-        
+
         _sprite.SetRotation(sprite.AsNullable(), sprite.Comp.Rotation + spriteRotation);
 
         return new Animation()

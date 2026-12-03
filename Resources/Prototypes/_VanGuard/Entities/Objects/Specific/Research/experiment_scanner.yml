@@ -79,4 +79,3 @@
         type: ExperimentFloorScannerBoundUserInterface
       enum.ResearchClientUiKey.Key:
         type: ResearchClientBoundUserInterface
-

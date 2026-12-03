@@ -17,7 +17,7 @@ public sealed partial class PowerChargerVisualsComponent : Component
     /// </summary>
     [DataField]
     public string OccupiedState = "full";
-    
+
     // VG-Tweak Start
     [DataField("cellStates")]
     [ViewVariables(VVAccess.ReadWrite)]

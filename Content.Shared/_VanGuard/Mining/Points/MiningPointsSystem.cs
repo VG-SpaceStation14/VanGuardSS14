@@ -110,4 +110,3 @@ public sealed partial class MiningPointsSystem : EntitySystem
         return _query.Resolve(src, ref src.Comp) && Transfer(src, dest, src.Comp.Points);
     }
 }
-

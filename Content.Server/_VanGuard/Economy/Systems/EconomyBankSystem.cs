@@ -283,4 +283,3 @@ public sealed partial class EconomyBankSystem : EntitySystem
         account.Comp.History.RemoveRange(0, account.Comp.History.Count - account.Comp.MaxHistory);
     }
 }
-

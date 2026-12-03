@@ -131,5 +131,3 @@ public sealed partial class LanguageUIController : UIController, IOnStateChanged
         _entMan.System<LanguageSystem>().RequestLanguageSwitch(languageId);
     }
 }
-
-
