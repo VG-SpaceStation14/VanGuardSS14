@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Server.Atmos.Components;
 using Content.Server.Gravity;
 using Content.Shared._VanGuard.Footprints;
+using Content.Shared.Chasm;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Components.SolutionManager;
 using Content.Shared.Chemistry.EntitySystems;
@@ -12,6 +13,7 @@ using Content.Shared.Inventory;
 using Content.Shared.Standing;
 using Robust.Server.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Random;
 
@@ -40,7 +42,9 @@ public sealed partial class FootprintSystem : EntitySystem
     private EntityQuery<StandingStateComponent> _standing;
     private EntityQuery<FootprintComponent> _prints;
     private EntityQuery<PressureProtectionComponent> _pressure;
+    private EntityQuery<ChasmComponent> _chasms;
     private readonly HashSet<Entity<FootprintComponent>> _nearbyPrints = new();
+    private readonly List<EntityUid> _printsToRemove = new();
 
     public override void Initialize()
     {
@@ -51,11 +55,13 @@ public sealed partial class FootprintSystem : EntitySystem
         _standing = GetEntityQuery<StandingStateComponent>();
         _prints = GetEntityQuery<FootprintComponent>();
         _pressure = GetEntityQuery<PressureProtectionComponent>();
+        _chasms = GetEntityQuery<ChasmComponent>();
 
         SubscribeLocalEvent<FootprintEmitterComponent, ComponentStartup>(OnEmitterStarted);
         SubscribeLocalEvent<FootprintEmitterComponent, MapInitEvent>(OnEmitterMapInit);
         SubscribeLocalEvent<FootprintEmitterComponent, MoveEvent>(OnEmitterMoved);
         SubscribeLocalEvent<FootprintComponent, SolutionChangedEvent>(OnFootprintSolutionChanged);
+        SubscribeLocalEvent<ChasmComponent, ComponentStartup>(OnChasmStarted);
     }
 
     private void OnFootprintSolutionChanged(Entity<FootprintComponent> ent, ref SolutionChangedEvent args)
@@ -115,6 +121,9 @@ public sealed partial class FootprintSystem : EntitySystem
             return;
 
         var tile = _maps.GetTileRef((gridUid, grid), xform.Coordinates);
+        if (IsChasmTile(gridUid, tile.GridIndices))
+            return;
+
         if (!HasRoomForAnotherPrint(gridUid, tile.GridIndices, standing))
             return;
 
@@ -122,6 +131,65 @@ public sealed partial class FootprintSystem : EntitySystem
         var print = CreatePrint(gridUid, ent, solution, xform, standing);
         ConfigurePrint(print, ent, solution, solutionEnt, xform, standing);
         ent.Comp.LastStepPosition = xform.LocalPosition;
+    }
+
+    /// <summary>
+    /// A tile that becomes a chasm swallows everything on it, including any foot
+    /// or drag marks left there earlier, so they must be removed immediately.
+    /// </summary>
+    private void OnChasmStarted(Entity<ChasmComponent> ent, ref ComponentStartup args)
+    {
+        RemovePrintsOnChasmTile(ent);
+    }
+
+    private void RemovePrintsOnChasmTile(Entity<ChasmComponent> chasm)
+    {
+        var xform = Transform(chasm);
+        if (xform.GridUid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var grid))
+            return;
+
+        var indices = _maps.GetTileRef((gridUid, grid), xform.Coordinates).GridIndices;
+
+        // Enumerate all prints and keep only those whose own tile is the chasm
+        // tile: the enlarged/eroded tile lookup can miss prints that sit exactly
+        // on a tile border, and neighbouring tiles' prints must be kept.
+        _printsToRemove.Clear();
+        var query = EntityQueryEnumerator<FootprintComponent>();
+        while (query.MoveNext(out var uid, out _))
+        {
+            var printXform = Transform(uid);
+            if (printXform.GridUid != gridUid)
+                continue;
+
+            if (_maps.GetTileRef((gridUid, grid), printXform.Coordinates).GridIndices != indices)
+                continue;
+
+            _printsToRemove.Add(uid);
+        }
+
+        foreach (var print in _printsToRemove)
+        {
+            QueueDel(print);
+        }
+    }
+
+    /// <summary>
+    /// Whether the tile holds an anchored chasm entity (<see cref="ChasmComponent"/>).
+    /// Nothing may be tracked onto a chasm tile.
+    /// </summary>
+    private bool IsChasmTile(EntityUid grid, Vector2i indices)
+    {
+        if (!TryComp<MapGridComponent>(grid, out var gridComp))
+            return false;
+
+        var anchored = _maps.GetAnchoredEntities(grid, gridComp, indices);
+        while (anchored.MoveNext(out var ent))
+        {
+            if (_chasms.HasComponent(ent.Value))
+                return true;
+        }
+
+        return false;
     }
 
     private bool TryResolveEmitterSolution(
