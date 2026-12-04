@@ -49,6 +49,10 @@
     stateBaseClosed: n2
     stateDoorOpen: n2_open
     stateDoorClosed: n2_door
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    stateDoorBack: emergency_back
+  # VG-Tweak End
 
 # Fire safety closet
 - type: entity
@@ -89,6 +93,10 @@
     stateBaseClosed: janitor_bomb
     stateDoorOpen: janitor_bomb_open
     stateDoorClosed: janitor_bomb_door
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    stateDoorBack: bomb_back
+  # VG-Tweak End
 
 # Biohazard
 

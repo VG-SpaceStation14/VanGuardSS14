@@ -132,6 +132,10 @@ public sealed partial class VanGuardContainerAnimationSystem : EntitySystem
         if (!TryComp<SpriteComponent>(uid, out var sprite))
             return;
 
+        // Full-size closets with a real door animation must not also scale-pop.
+        if (TryComp<ClosetDoorAnimationComponent>(uid, out var doorAnimation) && doorAnimation.Enabled)
+            return;
+
         if (_animation.HasRunningAnimation(uid, Track))
             return;
 

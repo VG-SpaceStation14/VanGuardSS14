@@ -18,6 +18,10 @@
       path: /Audio/Effects/woodenclosetopen.ogg
   - type: Paintable
     group: null # not shaped like other lockers
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    enabled: false
+  # VG-Tweak End
 
 # Basic
 - type: entity
@@ -183,6 +187,13 @@
     stateBaseClosed: freezer
     stateDoorOpen: freezer_open
     stateDoorClosed: freezer_door
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    openAngle: 123
+    squish: 0.22
+    duration: 0.4
+    stateDoorBack: freezer_back
+  # VG-Tweak End
   - type: ExplosionResistance
     damageCoefficient: 0.50
   - type: AntiRottingContainer
@@ -257,6 +268,10 @@
     stateBaseClosed: paramed
     stateDoorOpen: paramed_open
     stateDoorClosed: paramed_door
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    stateDoorBack: paramed_secure_back
+  # VG-Tweak End
   - type: AccessReader
     access: [ [ "Medical" ] ]
 
@@ -354,6 +369,10 @@
     stateBaseClosed: brigmedic
     stateDoorOpen: armory_open
     stateDoorClosed: brigmedic_door
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    stateDoorBack: med_secure_back
+  # VG-Tweak End
   - type: AccessReader
     access: [["Medical"]]
 
@@ -381,6 +400,10 @@
     stateBaseClosed: shotguncase
     stateDoorOpen: shotguncase_open
     stateDoorClosed: shotguncase_door
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    enabled: false
+  # VG-Tweak End
   - type: AccessReader
   - type: Damageable
     damageModifierSet: PlasteelMod
@@ -433,6 +456,10 @@
   description: It's a secure locker for an inmate's personal belongings during their time in prison.
   suffix: 1
   components:
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    stateDoorBack: generic_back
+  # VG-Tweak End
   - type: Fixtures
     fixtures:
       fix1:
@@ -521,6 +548,10 @@
   components:
   - type: AccessReader
     access: [["Detective"]]
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    enabled: false
+  # VG-Tweak End
 
 - type: entity
   parent: LockerSecurity
@@ -592,6 +623,10 @@
     stateBaseClosed: clown
     stateDoorOpen: clown_open
     stateDoorClosed: clown_door
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    stateDoorBack: generic_back
+  # VG-Tweak End
 
 # Mime
 - type: entity
@@ -606,6 +641,10 @@
     stateBaseClosed: mime
     stateDoorOpen: mime_open
     stateDoorClosed: mime_door
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation
+    stateDoorBack: generic_back
+  # VG-Tweak End
 
 # Representative
 - type: entity
