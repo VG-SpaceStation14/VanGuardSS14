@@ -4,7 +4,7 @@
         "x": 32,
         "y": 48
     },
-    "copyright": "Taken from TGstation, brigmedic locker is a resprited CMO locker, n2 sprites based on fire and emergency sprites, genpop lockers, sci bio locker is a resprited bio viro locker and Evac lockers by PuroSlavKing (GitHub)",
+    "copyright": "Taken from TGstation, brigmedic locker is a resprited CMO locker, n2 sprites based on fire and emergency sprites, genpop lockers, sci bio locker is a resprited bio viro locker and Evac lockers by PuroSlavKing (GitHub). Back door states taken from BandaStation at https://github.com/ss220club/BandaStation/commit/bc9c609b958756eae1722c422496337334711923 (TGstation-derived).",
     "license": "CC-BY-SA-3.0",
     "states": [
         {
@@ -678,6 +678,123 @@
         },
         {
             "name": "representative_door"
+        },
+        {
+            "name": "alien_back"
+        },
+        {
+            "name": "armory_back"
+        },
+        {
+            "name": "atmos_back"
+        },
+        {
+            "name": "bio_back"
+        },
+        {
+            "name": "bio_jan_back"
+        },
+        {
+            "name": "bio_sci_back"
+        },
+        {
+            "name": "bio_sec_back"
+        },
+        {
+            "name": "bio_viro_back"
+        },
+        {
+            "name": "bomb_back"
+        },
+        {
+            "name": "cap_back"
+        },
+        {
+            "name": "cargo_back"
+        },
+        {
+            "name": "ce_back"
+        },
+        {
+            "name": "chem_secure_back"
+        },
+        {
+            "name": "cmo_back"
+        },
+        {
+            "name": "cursed_back"
+        },
+        {
+            "name": "decursed_back"
+        },
+        {
+            "name": "emergency_back"
+        },
+        {
+            "name": "eng_back"
+        },
+        {
+            "name": "eng_secure_back"
+        },
+        {
+            "name": "fire_back"
+        },
+        {
+            "name": "freezer_back"
+        },
+        {
+            "name": "generic_back"
+        },
+        {
+            "name": "hop_back"
+        },
+        {
+            "name": "hos_back"
+        },
+        {
+            "name": "hydro_back"
+        },
+        {
+            "name": "med_back"
+        },
+        {
+            "name": "med_secure_back"
+        },
+        {
+            "name": "mining_back"
+        },
+        {
+            "name": "paramed_secure_back"
+        },
+        {
+            "name": "qm_back"
+        },
+        {
+            "name": "rack_back"
+        },
+        {
+            "name": "rd_back"
+        },
+        {
+            "name": "science_back"
+        },
+        {
+            "name": "sec_back"
+        },
+        {
+            "name": "secure_back"
+        },
+        {
+            "name": "shelves_back"
+        },
+        {
+            "name": "syndicate_back"
+        },
+        {
+            "name": "tac_back"
+        },
+        {
+            "name": "warden_back"
         }
     ]
 }

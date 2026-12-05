@@ -84,6 +84,9 @@
   - type: StaticPrice
     price: 75
   - type: ClosetInteractionAnimation # VG-ReAnimate
+  # VG-Tweak Start
+  - type: ClosetDoorAnimation # VG-ReAnimate
+  # VG-Tweak End
 
 # steel closet base (that can be constructed/deconstructed)
 - type: entity
