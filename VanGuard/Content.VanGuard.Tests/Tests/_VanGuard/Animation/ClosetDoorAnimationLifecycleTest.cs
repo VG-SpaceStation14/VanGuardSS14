@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Content.Client._VanGuard.Animation.Storage;
 using Content.Client.Storage.Visualizers;
 using Content.Server.Storage.EntitySystems;
 using Content.Shared._VanGuard.Animation.Storage;
@@ -10,6 +11,7 @@ using NUnit.Framework;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Animation;
 
@@ -53,8 +55,12 @@ public sealed class ClosetDoorAnimationLifecycleTest : GameTest
                     Assert.That(overlaySprite.Visible, Is.True, "the overlay must be visible");
                     Assert.That(CEntMan.System<SpriteSystem>().TryGetLayer(
                         (overlay, overlaySprite), 0, out var layer, false), Is.True);
-                    Assert.That(layer!.LocalMatrix.M12, Is.LessThanOrEqualTo(0f),
-                        "the first overlay frame must not swing backwards");
+                    Assert.That(layer!.LocalMatrix.M11, Is.EqualTo(1f).Within(0.01f),
+                        "the first frame must be the closed pose");
+                    Assert.That(layer.LocalMatrix.M12, Is.EqualTo(0f).Within(0.01f),
+                        "the first frame must be unsheared");
+                    Assert.That(layer.LocalMatrix.M31, Is.EqualTo(0f).Within(0.001f));
+                    Assert.That(layer.LocalMatrix.M32, Is.EqualTo(0f).Within(0.001f));
                 });
             });
         }
@@ -284,5 +290,64 @@ public sealed class ClosetDoorAnimationLifecycleTest : GameTest
 
         overlay = default;
         return false;
+    }
+}
+
+/// <summary>
+/// Pure tests for the absolute-time math used by <see cref="ClosetDoorAnimationSystem"/>.
+/// </summary>
+[TestFixture]
+public sealed class ClosetDoorAnimationTimingTest
+{
+    private static readonly TimeSpan Start = TimeSpan.FromSeconds(5);
+
+    [Test]
+    public void ProgressDependsOnlyOnAbsoluteTime()
+    {
+        const float duration = 0.2f;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ClosetDoorAnimationSystem.ComputeProgress(duration, Start, Start), Is.EqualTo(0f));
+            Assert.That(ClosetDoorAnimationSystem.ComputeProgress(
+                duration, Start, Start + TimeSpan.FromMilliseconds(100)), Is.EqualTo(0.5f).Within(0.0001f));
+            Assert.That(ClosetDoorAnimationSystem.ComputeProgress(
+                duration, Start, Start + TimeSpan.FromMilliseconds(200)), Is.EqualTo(1f));
+            Assert.That(ClosetDoorAnimationSystem.ComputeProgress(
+                duration, Start, Start + TimeSpan.FromSeconds(10)), Is.EqualTo(1f));
+            Assert.That(ClosetDoorAnimationSystem.ComputeProgress(
+                duration, Start, Start - TimeSpan.FromSeconds(1)), Is.EqualTo(0f));
+        });
+    }
+
+    [Test]
+    public void AngleIsSmoothAndClamped()
+    {
+        const float duration = 0.2f;
+
+        // The same absolute instant gives the same pose no matter how many frames were rendered before it.
+        var sampleTime = Start + TimeSpan.FromMilliseconds(130);
+        var sample = ClosetDoorAnimationSystem.ComputeAngle(0f, 140f, duration, Start, sampleTime);
+        for (var i = 0; i < 20; i++)
+        {
+            Assert.That(
+                ClosetDoorAnimationSystem.ComputeAngle(0f, 140f, duration, Start, sampleTime),
+                Is.EqualTo(sample).Within(0.0001f));
+        }
+
+        // Monotonic for a monotonic time source.
+        var previous = -1f;
+        for (var ms = 0; ms <= 260; ms += 10)
+        {
+            var angle = ClosetDoorAnimationSystem.ComputeAngle(
+                0f, 140f, duration, Start, Start + TimeSpan.FromMilliseconds(ms));
+            Assert.That(angle, Is.GreaterThanOrEqualTo(previous));
+            previous = angle;
+        }
+
+        Assert.That(ClosetDoorAnimationSystem.ComputeAngle(
+            0f, 140f, duration, Start, Start + TimeSpan.FromSeconds(5)), Is.EqualTo(140f));
+        Assert.That(ClosetDoorAnimationSystem.ComputeAngle(
+            140f, 0f, duration, Start, Start + TimeSpan.FromSeconds(5)), Is.EqualTo(0f));
     }
 }

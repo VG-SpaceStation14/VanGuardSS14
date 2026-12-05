@@ -7,6 +7,7 @@ using Content.Shared.Storage.Components;
 using Robust.Client.ComponentTrees;
 using Robust.Client.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using ContentDrawDepth = Content.Shared.DrawDepth.DrawDepth;
 
@@ -19,7 +20,8 @@ namespace Content.Client._VanGuard.Animation.Storage;
 /// State changes are handled in <see cref="FrameUpdate"/> after <see cref="AppearanceSystem"/> so the storage
 /// visualizer has already applied the new static door state before we hide it. That makes the hand-off from the
 /// static door to the overlay happen inside a single frame, without a frame where both (or the wrong one) are seen.
-/// The swing is advanced once per rendered frame, so it is smooth at any frame rate.
+/// The swing is advanced once per rendered frame from absolute game time, so it is smooth at any frame rate and
+/// dropped frames do not accumulate error.
 /// </remarks>
 public sealed partial class ClosetDoorAnimationSystem : EntitySystem
 {
@@ -31,6 +33,7 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SpriteTreeSystem _spriteTree = default!;
+    [Dependency] private IGameTiming _timing = default!;
 
     private readonly Dictionary<EntityUid, bool> _lastOpen = new();
     private readonly Dictionary<EntityUid, DoorAnimation> _animations = new();
@@ -90,8 +93,7 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
             // Keep it hidden for as long as the overlay is alive.
             HideStaticDoor(uid, closetSprite, animation);
 
-            animation.Elapsed += frameTime;
-            var t = Math.Clamp(animation.Elapsed / animation.Duration, 0f, 1f);
+            var t = ComputeProgress(animation.Duration, animation.StartTime, _timing.CurTime);
             var angle = MathHelper.Lerp(animation.FromAngle, animation.ToAngle, t);
 
             if (!Apply(animation, door, angle))
@@ -106,6 +108,36 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
 
         foreach (var uid in _finished)
             Finish(uid);
+    }
+
+    /// <summary>
+    /// Normalized progress of an animation at <paramref name="now"/>.
+    /// </summary>
+    /// <remarks>
+    /// This is a pure function of absolute time. It does not accumulate frame deltas, so a long frame moves the
+    /// door to the pose it should have at that instant instead of restarting or lagging behind, and the result
+    /// keeps monotonically growing with the time source.
+    /// </remarks>
+    public static float ComputeProgress(float duration, TimeSpan startTime, TimeSpan now)
+    {
+        if (duration <= 0f)
+            return 1f;
+
+        var elapsed = (float)(now - startTime).TotalSeconds;
+        return Math.Clamp(elapsed / duration, 0f, 1f);
+    }
+
+    /// <summary>
+    /// Door angle for an animation at <paramref name="now"/>, in degrees.
+    /// </summary>
+    public static float ComputeAngle(
+        float fromAngle,
+        float toAngle,
+        float duration,
+        TimeSpan startTime,
+        TimeSpan now)
+    {
+        return MathHelper.Lerp(fromAngle, toAngle, ComputeProgress(duration, startTime, now));
     }
 
     private void OnState(EntityUid uid, bool open)
@@ -156,7 +188,7 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
             animation.FromAngle = fromAngle;
             animation.ToAngle = toAngle;
             animation.TargetOpen = toAngle > 0f;
-            animation.Elapsed = 0f;
+            animation.StartTime = _timing.CurTime;
             animation.Duration = door.Duration;
             animation.LastAngle = float.NaN;
             animation.LastState = null;
@@ -218,7 +250,7 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
             Overlay = overlay,
             FromAngle = fromAngle,
             ToAngle = toAngle,
-            Elapsed = 0f,
+            StartTime = _timing.CurTime,
             Duration = door.Duration,
             TargetOpen = toAngle > 0f,
             FrontState = visuals.StateDoorClosed,
@@ -316,7 +348,7 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         public EntityUid Overlay;
         public float FromAngle;
         public float ToAngle;
-        public float Elapsed;
+        public TimeSpan StartTime;
         public float Duration;
         public string FrontState = string.Empty;
         public string BackState = string.Empty;
