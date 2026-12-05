@@ -59,7 +59,12 @@ public sealed class ClosetDoorAnimationTest : GameTest
             {
                 Assert.That(FindOverlay(out var overlay), Is.True, "the swinging door overlay should exist");
                 var overlaySprite = CComp<SpriteComponent>(overlay);
-                Assert.That(overlaySprite.DrawDepth, Is.GreaterThan((int) ContentDrawDepth.Mobs));
+                Assert.That(overlaySprite.DrawDepth, Is.EqualTo(sprite.DrawDepth),
+                    "the animated door must draw at the closet's draw depth");
+                Assert.That(overlaySprite.RenderOrder, Is.EqualTo(sprite.RenderOrder),
+                    "the animated door must y-sort together with the closet");
+                Assert.That(overlaySprite.DrawDepth, Is.LessThan((int) ContentDrawDepth.Mobs),
+                    "the animated door must be drawn below mobs");
                 Assert.That(CEntMan.System<SpriteSystem>().TryGetLayer(
                     (overlay, overlaySprite), 0, out var overlayLayer, false), Is.True);
                 Assert.That(overlayLayer!.LocalMatrix.M22, Is.EqualTo(1f).Within(0.001f),

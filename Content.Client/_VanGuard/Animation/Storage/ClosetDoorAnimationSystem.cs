@@ -1,7 +1,6 @@
 using System.Numerics;
 using Content.Client.Storage.Visualizers;
 using Content.Shared._VanGuard.Animation.Storage;
-using Content.Shared.DrawDepth;
 using Content.Shared.Storage;
 using Content.Shared.Storage.Components;
 using Robust.Client.ComponentTrees;
@@ -9,7 +8,6 @@ using Robust.Client.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
-using ContentDrawDepth = Content.Shared.DrawDepth.DrawDepth;
 
 namespace Content.Client._VanGuard.Animation.Storage;
 
@@ -96,7 +94,7 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
             var t = ComputeProgress(animation.Duration, animation.StartTime, _timing.CurTime);
             var angle = MathHelper.Lerp(animation.FromAngle, animation.ToAngle, t);
 
-            if (!Apply(animation, door, angle))
+            if (!Apply(animation, door, closetSprite, angle))
             {
                 _finished.Add(uid);
                 continue;
@@ -194,7 +192,7 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
             animation.LastState = null;
 
             HideStaticDoor(uid, closetSprite, animation);
-            Apply(animation, door, fromAngle);
+            Apply(animation, door, closetSprite, fromAngle);
             return;
         }
 
@@ -241,8 +239,6 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         _sprite.AddLayer((overlay, overlaySprite), new SpriteSpecifier.Rsi(rsi.Path, startState));
         _sprite.SetVisible((overlay, overlaySprite), true);
         _sprite.SetColor((overlay, overlaySprite), closetSprite.Color);
-        _sprite.SetDrawDepth((overlay, overlaySprite), (int) ContentDrawDepth.OverMobs);
-        overlaySprite.RenderOrder = closetSprite.RenderOrder + 1;
         overlaySprite.NoRotation = closetSprite.NoRotation;
 
         animation = new DoorAnimation
@@ -263,14 +259,14 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         _animations[uid] = animation;
 
         HideStaticDoor(uid, closetSprite, animation);
-        Apply(animation, door, fromAngle);
+        Apply(animation, door, closetSprite, fromAngle);
 
         // The overlay was just queued for the sprite tree. Flush the queue now so it is drawn in the same frame
         // the static door is hidden; otherwise it would be missing for one frame.
         _spriteTree.UpdateTreePositions();
     }
 
-    private bool Apply(DoorAnimation animation, ClosetDoorAnimationComponent door, float angle)
+    private bool Apply(DoorAnimation animation, ClosetDoorAnimationComponent door, SpriteComponent closetSprite, float angle)
     {
         if (!Exists(animation.Overlay)
             || !TryComp<SpriteComponent>(animation.Overlay, out var sprite))
@@ -280,6 +276,13 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
 
         if (!_sprite.TryGetLayer((animation.Overlay, sprite), 0, out var layer, false))
             return false;
+
+        // Draw the animated door where the closet itself is drawn. It must participate in the normal
+        // y-sorting with other objects (another closet in front is drawn above it) and stay below mobs,
+        // exactly like the static door layer. Matching RenderOrder is important: the engine compares it
+        // before y-sorting, so a larger value would put the door above every ordinary object again.
+        _sprite.SetDrawDepth((animation.Overlay, sprite), closetSprite.DrawDepth);
+        sprite.RenderOrder = closetSprite.RenderOrder;
 
         var state = angle >= 90f ? animation.BackState : animation.FrontState;
         if (animation.LastAngle.Equals(angle) && animation.LastState == state)
