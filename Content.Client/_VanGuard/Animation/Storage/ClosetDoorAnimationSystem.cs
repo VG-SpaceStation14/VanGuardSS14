@@ -4,6 +4,7 @@ using Content.Shared._VanGuard.Animation.Storage;
 using Content.Shared.DrawDepth;
 using Content.Shared.Storage;
 using Content.Shared.Storage.Components;
+using Robust.Client.ComponentTrees;
 using Robust.Client.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Utility;
@@ -14,6 +15,12 @@ namespace Content.Client._VanGuard.Animation.Storage;
 /// <summary>
 /// Swinging door overlay for full-size closets, replacing their whole-sprite pulse.
 /// </summary>
+/// <remarks>
+/// State changes are handled in <see cref="FrameUpdate"/> after <see cref="AppearanceSystem"/> so the storage
+/// visualizer has already applied the new static door state before we hide it. That makes the hand-off from the
+/// static door to the overlay happen inside a single frame, without a frame where both (or the wrong one) are seen.
+/// The swing is advanced once per rendered frame, so it is smooth at any frame rate.
+/// </remarks>
 public sealed partial class ClosetDoorAnimationSystem : EntitySystem
 {
     private const string OverlayPrototype = "ClientsideClone";
@@ -23,14 +30,27 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SpriteTreeSystem _spriteTree = default!;
 
     private readonly Dictionary<EntityUid, bool> _lastOpen = new();
     private readonly Dictionary<EntityUid, DoorAnimation> _animations = new();
     private readonly List<EntityUid> _finished = new();
 
-    public override void Update(float frameTime)
+    public override void Initialize()
     {
-        base.Update(frameTime);
+        base.Initialize();
+
+        // EntityStorageVisualizerSystem reacts to AppearanceChangeEvent from inside AppearanceSystem.FrameUpdate.
+        // Running after it lets us hide the static door after the visualizer has shown the new state, still before
+        // the frame is rendered.
+        UpdatesAfter.Add(typeof(AppearanceSystem));
+
+        SubscribeLocalEvent<ClosetDoorAnimationComponent, ComponentShutdown>(OnShutdown);
+    }
+
+    public override void FrameUpdate(float frameTime)
+    {
+        base.FrameUpdate(frameTime);
 
         var closets = EntityQueryEnumerator<ClosetDoorAnimationComponent, AppearanceComponent>();
         while (closets.MoveNext(out var uid, out var door, out var appearance))
@@ -60,18 +80,25 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
                 continue;
             }
 
-            if (TryComp<SpriteComponent>(uid, out var closetSprite))
+            if (!TryComp<SpriteComponent>(uid, out var closetSprite))
             {
-                _sprite.LayerSetVisible((uid, closetSprite), StorageVisualLayers.Door, false);
-                _sprite.LayerSetColor((uid, closetSprite), StorageVisualLayers.Door,
-                    animation.OriginalDoorColor.WithAlpha(0f));
+                _finished.Add(uid);
+                continue;
             }
+
+            // The visualizer may have re-enabled the static door this frame (or on a previous appearance change).
+            // Keep it hidden for as long as the overlay is alive.
+            HideStaticDoor(uid, closetSprite, animation);
 
             animation.Elapsed += frameTime;
             var t = Math.Clamp(animation.Elapsed / animation.Duration, 0f, 1f);
             var angle = MathHelper.Lerp(animation.FromAngle, animation.ToAngle, t);
 
-            Apply(animation, door, angle);
+            if (!Apply(animation, door, angle))
+            {
+                _finished.Add(uid);
+                continue;
+            }
 
             if (t >= 1f)
                 _finished.Add(uid);
@@ -124,11 +151,17 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
     {
         if (_animations.TryGetValue(uid, out var animation) && Exists(animation.Overlay))
         {
+            // Retarget the existing overlay. The start pose is intentional: the source animation reverses from
+            // the closed/open end pose instead of continuing from an arbitrary mid-swing angle.
             animation.FromAngle = fromAngle;
             animation.ToAngle = toAngle;
             animation.TargetOpen = toAngle > 0f;
             animation.Elapsed = 0f;
             animation.Duration = door.Duration;
+            animation.LastAngle = float.NaN;
+            animation.LastState = null;
+
+            HideStaticDoor(uid, closetSprite, animation);
             Apply(animation, door, fromAngle);
             return;
         }
@@ -171,53 +204,57 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         // Put the same offset on the overlay's sprite so both layers use the same coordinate space.
         _sprite.SetOffset((overlay, overlaySprite), closetSprite.Offset + doorLayer.Offset);
 
-        // Add the layer in the opposite state so the first Apply is a real state change,
-        // not an early-returning assignment to the state it was created with.
-        var initialLayerState = fromAngle >= 90f ? visuals.StateDoorClosed : backState;
-        _sprite.AddLayer((overlay, overlaySprite), new SpriteSpecifier.Rsi(rsi.Path, initialLayerState));
+        // Create the layer directly in the pose the first frame needs. There is no intermediate state to flash.
+        var startState = fromAngle >= 90f ? backState : visuals.StateDoorClosed;
+        _sprite.AddLayer((overlay, overlaySprite), new SpriteSpecifier.Rsi(rsi.Path, startState));
         _sprite.SetVisible((overlay, overlaySprite), true);
         _sprite.SetColor((overlay, overlaySprite), closetSprite.Color);
         _sprite.SetDrawDepth((overlay, overlaySprite), (int) ContentDrawDepth.OverMobs);
         overlaySprite.RenderOrder = closetSprite.RenderOrder + 1;
         overlaySprite.NoRotation = closetSprite.NoRotation;
 
-        _sprite.LayerSetVisible((uid, closetSprite), StorageVisualLayers.Door, false);
-
         animation = new DoorAnimation
         {
             Overlay = overlay,
             FromAngle = fromAngle,
             ToAngle = toAngle,
-            TargetOpen = toAngle > 0f,
+            Elapsed = 0f,
             Duration = door.Duration,
+            TargetOpen = toAngle > 0f,
             FrontState = visuals.StateDoorClosed,
             BackState = backState,
             OriginalDoorColor = doorLayer.Color,
+            HiddenDoorColor = doorLayer.Color.WithAlpha(0f),
+            LastAngle = float.NaN,
+            LastState = null,
         };
         _animations[uid] = animation;
 
+        HideStaticDoor(uid, closetSprite, animation);
         Apply(animation, door, fromAngle);
 
-        if (_sprite.TryGetLayer((overlay, overlaySprite), 0, out var initialLayer, false))
-        {
-            var initialState = fromAngle >= 90f ? animation.BackState : animation.FrontState;
-            _sprite.LayerSetRsiState(initialLayer, initialState, refresh: true);
-        }
+        // The overlay was just queued for the sprite tree. Flush the queue now so it is drawn in the same frame
+        // the static door is hidden; otherwise it would be missing for one frame.
+        _spriteTree.UpdateTreePositions();
     }
 
-    private void Apply(DoorAnimation animation, ClosetDoorAnimationComponent door, float angle)
+    private bool Apply(DoorAnimation animation, ClosetDoorAnimationComponent door, float angle)
     {
         if (!Exists(animation.Overlay)
             || !TryComp<SpriteComponent>(animation.Overlay, out var sprite))
         {
-            return;
+            return false;
         }
 
-        var state = angle >= 90f ? animation.BackState : animation.FrontState;
-        _sprite.SetDrawDepth((animation.Overlay, sprite), (int) ContentDrawDepth.OverMobs);
-
         if (!_sprite.TryGetLayer((animation.Overlay, sprite), 0, out var layer, false))
-            return;
+            return false;
+
+        var state = angle >= 90f ? animation.BackState : animation.FrontState;
+        if (animation.LastAngle.Equals(angle) && animation.LastState == state)
+            return true;
+
+        animation.LastAngle = angle;
+        animation.LastState = state;
 
         _sprite.LayerSetRsiState(layer, state);
 
@@ -227,32 +264,51 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         var sin = MathF.Sin(radians);
 
         var shear = new Matrix3x2(cos, -sin * door.Squish, 0f, 1f, 0f, 0f);
-        var matrix = Matrix3x2.CreateTranslation(-hinge, 0f)
-                     * shear
-                     * Matrix3x2.CreateTranslation(hinge, 0f);
+        layer.LocalMatrix = Matrix3x2.CreateTranslation(-hinge, 0f)
+                            * shear
+                            * Matrix3x2.CreateTranslation(hinge, 0f);
 
-        layer.LocalMatrix = matrix;
+        return true;
+    }
+
+    private void HideStaticDoor(EntityUid uid, SpriteComponent sprite, DoorAnimation animation)
+    {
+        _sprite.LayerSetVisible((uid, sprite), StorageVisualLayers.Door, false);
+        _sprite.LayerSetColor((uid, sprite), StorageVisualLayers.Door, animation.HiddenDoorColor);
     }
 
     private void Finish(EntityUid uid)
     {
-        if (_animations.Remove(uid, out var animation) && Exists(animation.Overlay))
+        if (!_animations.Remove(uid, out var animation))
+            return;
+
+        if (Exists(animation.Overlay))
             Del(animation.Overlay);
 
-        if (TryComp<SpriteComponent>(uid, out var sprite))
-        {
-            var visible = true;
-            if (animation != null && TryComp<EntityStorageVisualsComponent>(uid, out var visuals))
-            {
-                visible = animation.TargetOpen
-                    ? visuals.StateDoorOpen != null
-                    : visuals.StateDoorClosed != null;
-            }
+        if (!TryComp<SpriteComponent>(uid, out var sprite))
+            return;
 
-            _sprite.LayerSetVisible((uid, sprite), StorageVisualLayers.Door, visible);
-            if (animation != null)
-                _sprite.LayerSetColor((uid, sprite), StorageVisualLayers.Door, animation.OriginalDoorColor);
+        var visible = true;
+        if (TryComp<EntityStorageVisualsComponent>(uid, out var visuals))
+        {
+            var state = animation.TargetOpen ? visuals.StateDoorOpen : visuals.StateDoorClosed;
+            visible = state != null;
+
+            if (state != null
+                && _sprite.TryGetLayer((uid, sprite), StorageVisualLayers.Door, out var doorLayer, false))
+            {
+                _sprite.LayerSetRsiState(doorLayer, state);
+            }
         }
+
+        _sprite.LayerSetVisible((uid, sprite), StorageVisualLayers.Door, visible);
+        _sprite.LayerSetColor((uid, sprite), StorageVisualLayers.Door, animation.OriginalDoorColor);
+    }
+
+    private void OnShutdown(EntityUid uid, ClosetDoorAnimationComponent component, ComponentShutdown args)
+    {
+        Finish(uid);
+        _lastOpen.Remove(uid);
     }
 
     private sealed class DoorAnimation
@@ -266,5 +322,8 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         public string BackState = string.Empty;
         public bool TargetOpen;
         public Color OriginalDoorColor;
+        public Color HiddenDoorColor;
+        public float LastAngle = float.NaN;
+        public string? LastState;
     }
 }

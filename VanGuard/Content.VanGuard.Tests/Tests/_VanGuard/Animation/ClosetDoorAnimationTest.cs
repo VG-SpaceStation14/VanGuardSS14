@@ -48,7 +48,7 @@ public sealed class ClosetDoorAnimationTest : GameTest
             SEntMan.System<EntityStorageSystem>().OpenStorage((closet, storage));
         });
 
-        await RunTicksSync(3);
+        await RunTicksSync(5);
 
         await Client.WaitAssertion(() =>
         {
@@ -103,7 +103,7 @@ public sealed class ClosetDoorAnimationTest : GameTest
             SEntMan.System<EntityStorageSystem>().CloseStorage((closet, storage));
         });
 
-        await RunTicksSync(3);
+        await RunTicksSync(5);
         await Client.WaitAssertion(() =>
         {
             var sprite = CComp<SpriteComponent>(ToClientUid(closet));
