@@ -77,6 +77,9 @@ public sealed class ClosetDoorAnimationLifecycleTest : GameTest
             Assert.That(layer!.LocalMatrix.M12, Is.LessThan(0f),
                 "the swing should advance after the first frame");
         });
+
+        // Let the swing finish so the test does not hand a pair with a live client-side overlay back to the pool.
+        await RunTicksSync(30);
     }
 
     [Test]
@@ -109,6 +112,8 @@ public sealed class ClosetDoorAnimationLifecycleTest : GameTest
                 Assert.That(FindOverlay(out _), Is.True, "the overlay must still be alive");
             });
         });
+
+        await RunTicksSync(30);
     }
 
     [Test]

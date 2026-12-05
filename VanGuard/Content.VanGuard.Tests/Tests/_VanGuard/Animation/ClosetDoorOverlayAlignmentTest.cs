@@ -50,6 +50,9 @@ public sealed class ClosetDoorOverlayAlignmentTest : GameTest
 
             AssertOverlayMatchesStaticDoor(clientCloset, overlay, rotationDegrees);
         });
+
+        // Let the swing finish so the test does not hand a pair with a live client-side overlay back to the pool.
+        await RunTicksSync(30);
     }
 
     [TestCase(180f)]
@@ -81,6 +84,9 @@ public sealed class ClosetDoorOverlayAlignmentTest : GameTest
 
             AssertOverlayMatchesStaticDoor(clientCloset, overlay, rotationDegrees);
         });
+
+        // Let the closing swing finish before the pair is returned to the pool.
+        await RunTicksSync(30);
     }
 
     private async Task<EntityUid> SpawnRotatedCloset(string prototype, float rotationDegrees)
