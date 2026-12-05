@@ -253,7 +253,7 @@ public sealed class ClosetDoorAnimationLifecycleTest : GameTest
 
             Assert.That(rsi!.TryGetState(visuals.StateDoorClosed!, out var front), Is.True);
             Assert.That(rsi.TryGetState(backState, out var back), Is.True);
-            Assert.That(back.Size, Is.EqualTo(front.Size),
+            Assert.That(back!.Size, Is.EqualTo(front!.Size),
                 "the front and back door states must share a canvas or the 90 degree switch would jump");
         });
     }
