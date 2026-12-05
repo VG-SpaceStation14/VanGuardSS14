@@ -160,10 +160,16 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         var overlay = Spawn(OverlayPrototype, Transform(uid).Coordinates);
         EnsureComp<ClosetDoorOverlayComponent>(overlay);
         _transform.SetParent(overlay, uid);
-        _transform.SetLocalPosition(overlay, closetSprite.Offset + doorLayer.Offset);
+        _transform.SetLocalPosition(overlay, Vector2.Zero);
         _transform.SetLocalRotation(overlay, Angle.Zero);
 
         var overlaySprite = Comp<SpriteComponent>(overlay);
+
+        // The static door layer is drawn at (Sprite.Offset + Layer.Offset). For NoRotation sprites that
+        // offset is applied in screen space, while Transform.LocalPosition would be applied in the parent's
+        // rotated space. On rotated grids the two positions then diverge (the offset loses its Y component).
+        // Put the same offset on the overlay's sprite so both layers use the same coordinate space.
+        _sprite.SetOffset((overlay, overlaySprite), closetSprite.Offset + doorLayer.Offset);
 
         // Add the layer in the opposite state so the first Apply is a real state change,
         // not an early-returning assignment to the state it was created with.
