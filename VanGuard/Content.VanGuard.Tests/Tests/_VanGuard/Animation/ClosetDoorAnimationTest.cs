@@ -65,6 +65,18 @@ public sealed class ClosetDoorAnimationTest : GameTest
                     "the animated door must y-sort together with the closet");
                 Assert.That(overlaySprite.DrawDepth, Is.LessThan((int) ContentDrawDepth.Mobs),
                     "the animated door must be drawn below mobs");
+
+                // The overlay must take the same screen-space offset as the static door layer, not a
+                // transform offset. A transform-local offset is rotated by the closet's (grid) rotation and
+                // makes the door slide on rotated grids; the sprite offset is applied in NoRotation space for
+                // both layers, which is the invariant that keeps them aligned at any world rotation.
+                var overlayXform = CComp<TransformComponent>(overlay);
+                Assert.That(overlayXform.LocalPosition, Is.EqualTo(Vector2.Zero),
+                    "the overlay must not offset itself through the transform");
+                Assert.That(CEntMan.System<SpriteSystem>().TryGetLayer(
+                    (clientCloset, sprite), (int) StorageVisualLayers.Door, out var closetDoorLayer, false), Is.True);
+                Assert.That(overlaySprite.Offset, Is.EqualTo(sprite.Offset + closetDoorLayer!.Offset),
+                    "the overlay must use the static door's sprite/layer offset");
                 Assert.That(CEntMan.System<SpriteSystem>().TryGetLayer(
                     (overlay, overlaySprite), 0, out var overlayLayer, false), Is.True);
                 Assert.That(overlayLayer!.LocalMatrix.M22, Is.EqualTo(1f).Within(0.001f),
