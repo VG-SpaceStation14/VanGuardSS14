@@ -1,10 +1,13 @@
 #nullable enable
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Shared._VanGuard.CCVars;
 using Content.Shared._VanGuard.Softcrit;
 using Content.Shared.ActionBlocker;
+using Content.Shared.CCVar;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
+using Content.Shared.Damage.ForceSay;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
@@ -15,9 +18,12 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
+using Content.Shared.Pulling.Events;
+using Content.Shared.Speech;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
 using Content.Shared.Throwing;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -55,6 +61,8 @@ public sealed class SoftcritHardcritTest : GameTest
     [SidedDependency(Side.Server)] private DamageableSystem _sDamageable = null!;
     [SidedDependency(Side.Server)] private ActionBlockerSystem _sBlocker = null!;
     [SidedDependency(Side.Server)] private SharedSoftcritHardcritSystem _sSoftcrit = null!;
+    [SidedDependency(Side.Server)] private SharedStunSystem _sStun = default!;
+    [SidedDependency(Side.Server)] private IConfigurationManager _sCfg = default!;
 
     private EntityUid SpawnCritDummy() => SSpawn(CritDummy);
 
@@ -66,33 +74,23 @@ public sealed class SoftcritHardcritTest : GameTest
     private bool Has<T>(EntityUid uid) where T : IComponent
         => SEntMan.HasComponent<T>(uid);
 
-    /// <summary>
-    ///     Forces the immediate softcrit → hardcrit promotion on the next
-    ///     <see cref="SharedSoftcritHardcritSystem.Update"/> tick.
-    /// </summary>
     private void ForceHardcritTick(EntityUid uid)
     {
         Assert.That(_sSoftcrit.ForceHardcritTick(uid), Is.True);
         Server.RunTicks(1);
     }
-
     [Test]
     [RunOnSide(Side.Server)]
     public void AliveToCritEntersSoftcritImmediately()
     {
         var human = SpawnCritDummy();
-
         Assert.That(_sMobState.IsAlive(human), Is.True);
-
         DoDamage(human, 200);
-
         Assert.That(_sMobState.IsCritical(human), Is.True);
         Assert.That(Has<SoftcritComponent>(human), Is.True);
         Assert.That(Has<HardcritComponent>(human), Is.False);
-
         Assert.That(Has<KnockedDownComponent>(human), Is.True);
         Assert.That(Has<CrawlerComponent>(human), Is.True);
-
         var standing = SEntMan.GetComponent<StandingStateComponent>(human);
         Assert.That(standing.Standing, Is.False);
     }
@@ -103,15 +101,12 @@ public sealed class SoftcritHardcritTest : GameTest
     {
         var human = SpawnCritDummy();
         DoDamage(human, 200);
-
         var move = new UpdateCanMoveEvent(human);
         SEntMan.EventBus.RaiseLocalEvent(human, move);
         Assert.That(move.Cancelled, Is.False);
-
         var useEv = new UseAttemptEvent(human, human);
         SEntMan.EventBus.RaiseLocalEvent(human, useEv);
         Assert.That(useEv.Cancelled, Is.True);
-
         var attackEv = new AttackAttemptEvent(human, null);
         SEntMan.EventBus.RaiseLocalEvent(human, attackEv);
         Assert.That(attackEv.Cancelled, Is.True);
@@ -123,10 +118,11 @@ public sealed class SoftcritHardcritTest : GameTest
     {
         var human = SpawnCritDummy();
         DoDamage(human, 200);
-
-        var con = new ConsciousAttemptEvent(human);
-        SEntMan.EventBus.RaiseLocalEvent(human, ref con);
-        Assert.That(con.Cancelled, Is.False);
+        Assert.That(_sBlocker.CanConsciouslyPerformAction(human), Is.False,
+            "ActionBlockerSystem must keep denying conscious actions in softcrit.");
+        Assert.That(_sSoftcrit.IsConscious(human), Is.True,
+            "Softcrit mob must be reported as conscious by IsConscious().");
+        Assert.That(_sSoftcrit.IsInSoftcrit(human), Is.True);
     }
 
     [Test]
@@ -137,14 +133,10 @@ public sealed class SoftcritHardcritTest : GameTest
         DoDamage(baseline, 0);
         var ev1 = new RefreshMovementSpeedModifiersEvent();
         SEntMan.EventBus.RaiseLocalEvent(baseline, ev1);
-
         var human = SpawnCritDummy();
         DoDamage(human, 200);
         var ev2 = new RefreshMovementSpeedModifiersEvent();
         SEntMan.EventBus.RaiseLocalEvent(human, ev2);
-
-        // With default 0.25 multiplier softcrit walking is intentionally slower
-        // than ordinary crawling.
         Assert.That(ev2.WalkSpeedModifier, Is.LessThan(ev1.WalkSpeedModifier));
     }
 
@@ -155,19 +147,15 @@ public sealed class SoftcritHardcritTest : GameTest
         var human = SpawnCritDummy();
         DoDamage(human, 200);
         Assert.That(Has<SoftcritComponent>(human), Is.True);
-
         ForceHardcritTick(human);
-
         Assert.That(Has<SoftcritComponent>(human), Is.False);
         Assert.That(Has<HardcritComponent>(human), Is.True);
-
         var move = new UpdateCanMoveEvent(human);
         SEntMan.EventBus.RaiseLocalEvent(human, move);
         Assert.That(move.Cancelled, Is.True);
-
-        var con = new ConsciousAttemptEvent(human);
-        SEntMan.EventBus.RaiseLocalEvent(human, ref con);
-        Assert.That(con.Cancelled, Is.True);
+        Assert.That(_sBlocker.CanConsciouslyPerformAction(human), Is.False);
+        Assert.That(_sSoftcrit.IsConscious(human), Is.False);
+        Assert.That(_sSoftcrit.IsInHardcrit(human), Is.True);
     }
 
     [Test]
@@ -178,18 +166,15 @@ public sealed class SoftcritHardcritTest : GameTest
         DoDamage(human, 200);
         ForceHardcritTick(human);
         Assert.That(Has<HardcritComponent>(human), Is.True);
-
         DoDamage(human, -200);
-
         Assert.That(_sMobState.IsAlive(human), Is.True);
         Assert.That(Has<SoftcritComponent>(human), Is.False);
         Assert.That(Has<HardcritComponent>(human), Is.False);
         Assert.That(Has<KnockedDownComponent>(human), Is.False);
         Assert.That(Has<CrawlerComponent>(human), Is.False);
-
         var standing = SEntMan.GetComponent<StandingStateComponent>(human);
         Assert.That(standing.Standing, Is.True);
-
+        Assert.That(_sSoftcrit.IsConscious(human), Is.True);
         var move = new UpdateCanMoveEvent(human);
         SEntMan.EventBus.RaiseLocalEvent(human, move);
         Assert.That(move.Cancelled, Is.False);
@@ -203,15 +188,14 @@ public sealed class SoftcritHardcritTest : GameTest
         DoDamage(human, 200);
         ForceHardcritTick(human);
         Assert.That(Has<HardcritComponent>(human), Is.True);
-
         DoDamage(human, 400);
         Assert.That(_sMobState.IsDead(human), Is.True);
         Assert.That(Has<SoftcritComponent>(human), Is.False);
         Assert.That(Has<HardcritComponent>(human), Is.False);
-        // KnockedDownComponent is preserved so the corpse stays lying down.
         Assert.That(Has<KnockedDownComponent>(human), Is.True);
         var standing = SEntMan.GetComponent<StandingStateComponent>(human);
         Assert.That(standing.Standing, Is.False);
+        Assert.That(_sSoftcrit.IsConscious(human), Is.False);
     }
 
     [Test]
@@ -222,7 +206,6 @@ public sealed class SoftcritHardcritTest : GameTest
         DoDamage(human, 200);
         ForceHardcritTick(human);
         Assert.That(Has<HardcritComponent>(human), Is.True);
-
         Assert.That(_sBlocker.CanMove(human), Is.False);
     }
 
@@ -234,11 +217,154 @@ public sealed class SoftcritHardcritTest : GameTest
         DoDamage(human, 200);
         ForceHardcritTick(human);
         Assert.That(Has<HardcritComponent>(human), Is.True);
-
-        // More damage keeps the mob in hardcrit until death.
         DoDamage(human, 50);
         Assert.That(_sMobState.IsCritical(human), Is.True);
         Assert.That(Has<HardcritComponent>(human), Is.True);
         Assert.That(Has<SoftcritComponent>(human), Is.False);
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public async Task SoftcritSuppressesAutoStandupFromPreviousKnockdown()
+    {
+        var human = SpawnCritDummy();
+        _sStun.TryKnockdown(human, TimeSpan.FromSeconds(1), autoStand: true);
+        var knocked = SEntMan.GetComponent<KnockedDownComponent>(human);
+        Assert.That(knocked.AutoStand, Is.True);
+        Assert.That(knocked.NextUpdate > SGameTiming.CurTime);
+        DoDamage(human, 200);
+        Assert.That(_sMobState.IsCritical(human), Is.True);
+        Assert.That(Has<SoftcritComponent>(human), Is.True);
+        var knocked2 = SEntMan.GetComponent<KnockedDownComponent>(human);
+        Assert.That(knocked2.AutoStand, Is.False);
+        await Server.WaitRunTicks(120);
+        var standing = SEntMan.GetComponent<StandingStateComponent>(human);
+        Assert.That(standing.Standing, Is.False);
+        Assert.That(_sMobState.IsCritical(human), Is.True);
+        Assert.That(Has<SoftcritComponent>(human), Is.True);
+        DoDamage(human, -200);
+        await Server.WaitRunTicks(5);
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+        Assert.That(Has<SoftcritComponent>(human), Is.False);
+        Assert.That(Has<KnockedDownComponent>(human), Is.False);
+        Assert.That(Has<CrawlerComponent>(human), Is.False);
+        standing = SEntMan.GetComponent<StandingStateComponent>(human);
+        Assert.That(standing.Standing, Is.True);
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritRespectsDefaultDelay()
+    {
+        var delay = _sCfg.GetCVar(VGCCVars.MobStateSoftcritHardcritDelay);
+        Assert.That(delay, Is.GreaterThan(0f));
+        Assert.That(delay, Is.EqualTo(10f));
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(Has<SoftcritComponent>(human), Is.True);
+        Assert.That(Has<HardcritComponent>(human), Is.False);
+        var soft = SEntMan.GetComponent<SoftcritComponent>(human);
+        Assert.That(soft.HardcritAt, Is.GreaterThan(SGameTiming.CurTime));
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritPromotesToHardcritAfterDelay()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(Has<SoftcritComponent>(human), Is.True);
+        ForceHardcritTick(human);
+        Assert.That(Has<SoftcritComponent>(human), Is.False);
+        Assert.That(Has<HardcritComponent>(human), Is.True);
+        Assert.That(_sMobState.IsCritical(human), Is.True);
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritDelayZeroSkipsToHardcritImmediately()
+    {
+        _sCfg.SetCVar(VGCCVars.MobStateSoftcritHardcritDelay, 0f);
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Server.RunTicks(1);
+        Assert.That(_sSoftcrit.IsInHardcrit(human), Is.True);
+        Assert.That(_sSoftcrit.IsInSoftcrit(human), Is.False);
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public async Task RecoveryBeforeDelayStaysAlive()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(Has<SoftcritComponent>(human), Is.True);
+        DoDamage(human, -200);
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+        Assert.That(Has<SoftcritComponent>(human), Is.False);
+        Assert.That(Has<HardcritComponent>(human), Is.False);
+        await Server.WaitRunTicks(800);
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+        Assert.That(Has<SoftcritComponent>(human), Is.False);
+        Assert.That(Has<HardcritComponent>(human), Is.False);
+        Assert.That(_sSoftcrit.IsConscious(human), Is.True);
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public async Task DeathBeforeDelayClearsPhases()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(Has<SoftcritComponent>(human), Is.True);
+        DoDamage(human, 400);
+        Assert.That(_sMobState.IsDead(human), Is.True);
+        Assert.That(Has<SoftcritComponent>(human), Is.False);
+        Assert.That(Has<HardcritComponent>(human), Is.False);
+        await Server.WaitRunTicks(800);
+        Assert.That(_sMobState.IsDead(human), Is.True);
+        Assert.That(Has<SoftcritComponent>(human), Is.False);
+        Assert.That(Has<HardcritComponent>(human), Is.False);
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritPlusStunStillBlocksMovement()
+    {
+        var human = SpawnCritDummy();
+        _sStun.TryAddStunDuration(human, TimeSpan.FromSeconds(5));
+        DoDamage(human, 200);
+        Assert.That(Has<StunnedComponent>(human), Is.True);
+        Assert.That(Has<SoftcritComponent>(human), Is.True);
+        Assert.That(_sBlocker.CanMove(human), Is.False);
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritDisallowsPulling()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        var pullEv = new StartPullAttemptEvent(human, human);
+        SEntMan.EventBus.RaiseLocalEvent(human, pullEv);
+        Assert.That(pullEv.Cancelled, Is.True);
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void HardcritRejectsSpeechWithoutDeathgaspBypass()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        ForceHardcritTick(human);
+        Assert.That(Has<HardcritComponent>(human), Is.True);
+        var speakEv = new SpeakAttemptEvent(human);
+        SEntMan.EventBus.RaiseLocalEvent(human, speakEv);
+        Assert.That(speakEv.Cancelled, Is.True);
+        SEntMan.AddComponent<AllowNextCritSpeechComponent>(human);
+        var bypassEv = new SpeakAttemptEvent(human);
+        SEntMan.EventBus.RaiseLocalEvent(human, bypassEv);
+        Assert.That(bypassEv.Cancelled, Is.False);
+        Assert.That(Has<AllowNextCritSpeechComponent>(human), Is.False);
     }
 }
