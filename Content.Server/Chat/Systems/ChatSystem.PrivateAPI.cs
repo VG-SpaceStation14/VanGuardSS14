@@ -102,21 +102,33 @@ public sealed partial class ChatSystem
         bool ignoreActionBlocker = false
         )
     {
-        if (!_actionBlocker.CanSpeak(source) && !ignoreActionBlocker)
-            return;
-
-        // VG-Tweak Start: VanGuard softcrit whisper gating. The upstream
-        // MobStateSystem.OnSpeakAttempt cancels SpeakAttemptEvent for the
-        // whole MobState.Critical state, which would also block whispers.
-        // We surface a separate WhisperAttemptEvent so the softcrit system
-        // can answer "yes" for conscious softcrit mobs and "no" for
-        // unconscious hardcrit ones, leaving other Critical mob types
-        // (e.g. brain-dead critters without a SoftcritComponent) blocked.
+        // VG-Tweak Start: VanGuard softcrit whisper gating.
+        //
+        // The upstream ActionBlockerSystem.CanSpeak raises SpeakAttemptEvent,
+        // and the upstream MobStateSystem.OnSpeakAttempt cancels that event
+        // for the entire MobState.Critical state. If we let CanSpeak gate
+        // first, the softcrit / hardcrit WhisperAttemptEvent below would
+        // never run for any softcrit mob, so the whispered message would
+        // always be silently dropped.
+        //
+        // Order of checks:
+        //  1. ignoreActionBlocker (deathgasp path) skips both gates.
+        //  2. Raise WhisperAttemptEvent first - this is the VanGuard-only
+        //     gate; hardcrit cancels, softcrit lets it through, anything
+        //     else (Alive, Dead, brain-dead critters) passes through.
+        //  3. For non-softcrit mobs we still call ActionBlocker.CanSpeak,
+        //     which preserves the existing upstream behaviour for Dead,
+        //     Sleeping, Muted, Cuffed, etc. Softcrit mobs skip the
+        //     CanSpeak check because the upstream gate cancels
+        //     SpeakAttemptEvent for the entire Critical state.
         if (!ignoreActionBlocker)
         {
             var whisperEv = new WhisperAttemptEvent(source);
             RaiseLocalEvent(source, whisperEv);
             if (whisperEv.Cancelled)
+                return;
+
+            if (!HasComp<SoftcritComponent>(source) && !_actionBlocker.CanSpeak(source))
                 return;
         }
         // VG-Tweak End
