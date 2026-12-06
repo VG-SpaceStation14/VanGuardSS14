@@ -144,14 +144,15 @@ public sealed class VGCCVars
      */
 
     /// <summary>
-    ///     Time (in seconds) a mob stays in softcrit phase after entering
-    ///     <see cref="Content.Shared.Mobs.MobState.Critical"/> before the
-    ///     unconscious hardcrit phase is applied. 0 (default) means the mob
-    ///     enters hardcrit immediately on crit, matching the legacy single-
-    ///     phase behaviour.
+    ///     Time (in seconds) a mob stays in the conscious softcrit phase
+    ///     after entering <see cref="Content.Shared.Mobs.MobState.Critical"/>
+    ///     before the unconscious hardcrit phase is applied.
+    ///     0 means the mob enters hardcrit immediately on crit. Default 10
+    ///     keeps the mob in the conscious phase long enough for players to
+    ///     notice their state and reposition via crawl.
     /// </summary>
     public static readonly CVarDef<float> MobStateSoftcritHardcritDelay =
-        CVarDef.Create("mobstate.softcrit_hardcrit_delay", 0f, CVar.SERVER | CVar.REPLICATED);
+        CVarDef.Create("mobstate.softcrit_hardcrit_delay", 10f, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>
     ///     Speed multiplier applied to a mob in softcrit phase relative to

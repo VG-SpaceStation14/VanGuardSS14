@@ -43,6 +43,7 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private ActionBlockerSystem _blocker = default!;
+    [Dependency] private SharedStunSystem _stun = default!;
     [Dependency] private EntityQuery<SoftcritComponent> _softcritQuery = default!;
     [Dependency] private EntityQuery<HardcritComponent> _hardcritQuery = default!;
 
@@ -217,10 +218,18 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
         // faster softcrit-crawl on the entry frame than on subsequent
         // frames.
         EnsureComp<CrawlerComponent>(uid);
-        EnsureComp<KnockedDownComponent>(uid);
+        EnsureComp<KnockedDownComponent>(uid, out var knocked);
 
         soft.Applied = true;
         Dirty(uid, soft);
+
+        // Disable automatic standing. The mob may have already been
+        // knocked down before entering softcrit (e.g. from a slip), and
+        // SharedStunSystem.Update() will call TryStanding on any
+        // KnockedDownComponent whose NextUpdate timer has elapsed. Without
+        // this, the mob would pop back to its feet mid-softcrit, breaking
+        // the "lying down" expectation.
+        _stun.SetAutoStand((uid, knocked), false);
 
         // Force the move blocker to re-evaluate; the upstream state change
         // had it locked, but softcrit wants the player to be able to crawl.
@@ -275,6 +284,34 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
     public bool IsInHardcrit(EntityUid uid)
     {
         return _hardcritQuery.HasComponent(uid);
+    }
+
+    /// <summary>
+    ///     Semantic consciousness check that does not collide with upstream
+    ///     <see cref="MobStateSystem.CheckConcious"/>. Softcrit is conscious,
+    ///     hardcrit is unconscious. Mobs that are not in any soft/hard
+    ///     phase (Alive, Dead) inherit the upstream behaviour: Alive is
+    ///     conscious, Dead is unconscious.
+    ///
+    ///     This API intentionally diverges from
+    ///     <see cref="ActionBlockerSystem.CanConsciouslyPerformAction"/>:
+    ///     that upstream API cancels conscious actions for the entire
+    ///     <see cref="MobState.Critical"/> state, which is required by
+    ///     the existing Vehicle, Action, Inventory and Interaction
+    ///     systems that legitimately need to deny heavy interaction to a
+    ///     downed mob. Consumers that want to know "is the mob awake"
+    ///     should use this method instead.
+    /// </summary>
+    public bool IsConscious(EntityUid uid)
+    {
+        if (_softcritQuery.HasComponent(uid))
+            return true;
+        if (_hardcritQuery.HasComponent(uid))
+            return false;
+        // No soft/hard phase: delegate to the upstream MobState.
+        if (!TryComp<MobStateComponent>(uid, out var mob))
+            return true;
+        return mob.CurrentState == MobState.Alive;
     }
 
     /// <summary>
