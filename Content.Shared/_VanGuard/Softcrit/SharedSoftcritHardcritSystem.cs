@@ -1,4 +1,5 @@
 using Content.Shared.ActionBlocker;
+using Content.Shared.Eye.Blinking;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
@@ -44,6 +45,7 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private ActionBlockerSystem _blocker = default!;
     [Dependency] private SharedStunSystem _stun = default!;
+    [Dependency] private EyeBlinkingSystem _eyeBlinking = default!;
     [Dependency] private EntityQuery<SoftcritComponent> _softcritQuery = default!;
     [Dependency] private EntityQuery<HardcritComponent> _hardcritQuery = default!;
 
@@ -82,6 +84,14 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
         // and RespawnRuleSystem already do. Broadcast and directed are
         // different subscription tables and do not collide.
         SubscribeLocalEvent<MobStateChangedEvent>(OnMobStateChangedBroadcast);
+
+        // Whisper gating. The upstream MobStateSystem.OnSpeakAttempt
+        // cancels SpeakAttemptEvent for the whole MobState.Critical state,
+        // which would also block whispers. We expose a separate
+        // WhisperAttemptEvent so ChatSystem.SendEntityWhisper can ask
+        // again: softcrit is allowed to whisper, hardcrit is not.
+        SubscribeLocalEvent<SoftcritComponent, WhisperAttemptEvent>(OnSoftcritWhisperAttempt);
+        SubscribeLocalEvent<HardcritComponent, WhisperAttemptEvent>(OnHardcritWhisperAttempt);
     }
 
     public override void Update(float frameTime)
@@ -166,6 +176,19 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
         // Hardcrit re-asserts the movement block now that the upstream
         // MobStateSystem blocker has been bypassed for the softcrit window.
         _blocker.UpdateCanMove(ent.Owner);
+
+        // An unconscious hardcrit mob should have its eyes closed. The
+        // upstream EyeBlinkingSystem.OnMobStateChanged only flips the
+        // Dead flag for the MobState.Dead transition; we drive the
+        // EyesClosed flag here. We remember whether the mob already had
+        // its eyes closed via the toggle action so we don't fight the
+        // player's choice on recovery.
+        if (TryComp<EyeBlinkingComponent>(ent.Owner, out var eyes)
+            && (eyes.Status & BlinkStatus.EyesClosed) == BlinkStatus.Normal)
+        {
+            _eyeBlinking.SetEyesClosed(ent.Owner, true);
+            ent.Comp.ClosedEyesOnEntry = true;
+        }
     }
 
     private void OnHardcritShutdown(Entity<HardcritComponent> ent, ref ComponentShutdown args)
@@ -173,11 +196,29 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
         // Restore normal movement evaluation when the mob leaves hardcrit
         // (recovery to Alive or transition to Dead handled by the caller).
         _blocker.UpdateCanMove(ent.Owner);
+
+        // Reopen the eyes only if we closed them ourselves on entry. If
+        // the player closed them voluntarily before entering hardcrit,
+        // their ClosedEyesOnEntry would be false (the EyesClosed flag was
+        // already set) and we leave the choice alone. For the Dead
+        // transition the eye flag is also reset by EyeBlinkingSystem.
+        if (ent.Comp.ClosedEyesOnEntry)
+            _eyeBlinking.SetEyesClosed(ent.Owner, false);
     }
 
     private void OnHardcritCanMove(Entity<HardcritComponent> ent, ref UpdateCanMoveEvent args)
     {
-        args.Cancel();
+        // Block movement while the mob is still in MobState.Critical
+        // (real hardcrit) or MobState.Dead (corpse). Do not block during
+        // the Critical → Alive transition frame, where
+        // MobStateSystem.OnStateEnteredSubscribers calls UpdateCanMove
+        // BEFORE our MobStateChangedEvent broadcast handler gets to
+        // remove HardcritComponent via RemCompDeferred. Without this
+        // check the gate would also fire on the recovery frame and the
+        // freshly healed mob would not be able to walk until the next
+        // tick even though every other recovery path was correct.
+        if (!TryComp<MobStateComponent>(ent, out var mob) || mob.CurrentState != MobState.Alive)
+            args.Cancel();
     }
 
     private void OnSoftcritSpeedModifier(Entity<SoftcritComponent> ent, ref KnockedDownRefreshEvent args)
@@ -187,6 +228,25 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
         // softcrit crawling is intentionally slower than normal crawling.
         var mult = Math.Max(0f, _cfg.GetCVar(VGCCVars.MobStateSoftcritCrawlMultiplier));
         args.SpeedModifier *= mult;
+    }
+
+    // Softcrit mobs are conscious. They cannot speak normally because
+    // upstream MobStateSystem.OnSpeakAttempt cancels SpeakAttemptEvent for
+    // the entire Critical state, but a conscious wounded character can
+    // plausibly still whisper, so the WhisperAttemptEvent passes by
+    // default and we leave it un-cancelled.
+    private void OnSoftcritWhisperAttempt(Entity<SoftcritComponent> ent, ref WhisperAttemptEvent args)
+    {
+        // Intentionally empty: the event defaults to "not cancelled".
+    }
+
+    // Hardcrit mobs are unconscious. The upstream SpeakAttemptEvent gate
+    // would already block normal speech; we re-cancel WhisperAttemptEvent
+    // here so ChatSystem.SendEntityWhisper cannot bypass the gate through
+    // its ignoreActionBlocker flag.
+    private void OnHardcritWhisperAttempt(Entity<HardcritComponent> ent, ref WhisperAttemptEvent args)
+    {
+        args.Cancel();
     }
 
     // SoftcritComponent handles its own state through the source-generator
