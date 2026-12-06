@@ -138,4 +138,21 @@ public sealed class VGCCVars
     /// </summary>
     public static readonly CVarDef<float> ArrivalsReturnTime =
         CVarDef.Create("vg.arrivals.return_time", 5f, CVar.SERVERONLY);
+
+    /*
+     * Mob critical state phases
+     */
+
+    /// <summary>
+    ///     Seconds a mob stays conscious in softcrit before entering hardcrit.
+    ///     Zero applies hardcrit on the next tick.
+    /// </summary>
+    public static readonly CVarDef<float> MobStateSoftcritHardcritDelay =
+        CVarDef.Create("vg.mobstate.softcrit_hardcrit_delay", 10f, CVar.SERVER);
+
+    /// <summary>
+    ///     Speed multiplier applied on top of normal crawling speed while in softcrit.
+    /// </summary>
+    public static readonly CVarDef<float> MobStateSoftcritCrawlMultiplier =
+        CVarDef.Create("vg.mobstate.softcrit_crawl_multiplier", 0.5f, CVar.SERVER);
 }

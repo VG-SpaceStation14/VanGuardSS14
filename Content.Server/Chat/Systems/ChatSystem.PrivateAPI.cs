@@ -3,6 +3,9 @@ using Content.Shared.Chat;
 using Content.Shared.Database;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Radio;
+// VG-Tweak Start: softcrit auto-whisper.
+using Content.Shared._VanGuard.Softcrit;
+// VG-Tweak End
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Random;
@@ -21,6 +24,14 @@ public sealed partial class ChatSystem
         bool ignoreActionBlocker = false
         )
     {
+        // VG-Tweak Start: conscious softcrit mobs speak only in whispers.
+        if (TryComp<SoftcritComponent>(source, out var softcrit) && !softcrit.Hardcrit)
+        {
+            SendEntityWhisper(source, originalMessage, range, null, nameOverride, hideLog, ignoreActionBlocker);
+            return;
+        }
+        // VG-Tweak End
+
         if (!_actionBlocker.CanSpeak(source) && !ignoreActionBlocker)
             return;
 

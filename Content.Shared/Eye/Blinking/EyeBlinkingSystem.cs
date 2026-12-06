@@ -319,6 +319,14 @@ public abstract partial class EyeBlinkingSystem : EntitySystem
         Dirty(ent);
     }
 
+    // VG-Tweak Start: public helper for systems that force the eyes closed.
+    public void SetEyesClosed(EntityUid uid, bool closed)
+    {
+        if (EyeBlinkingQuery.TryComp(uid, out var comp))
+            SetStatusFlag((uid, comp), BlinkStatus.EyesClosed, closed);
+    }
+    // VG-Tweak End
+
     // VG-Tweak Start: synchronize the blink status with the actual mob state.
     // This covers entities that are spawned directly in the Dead state and
     // therefore never receive a MobStateChangedEvent.

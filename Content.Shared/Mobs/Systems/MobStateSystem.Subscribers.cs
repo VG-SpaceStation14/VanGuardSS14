@@ -22,6 +22,9 @@ using Content.Shared.Throwing;
 using Content.Shared.Tools.Systems;
 using System.Linq;
 using Content.Shared.Popups;
+// VG-Tweak Start: VanGuard softcrit / hardcrit phase split.
+using Content.Shared._VanGuard.Softcrit;
+// VG-Tweak End
 
 namespace Content.Shared.Mobs.Systems;
 
@@ -40,7 +43,9 @@ public partial class MobStateSystem
         // VG-Tweak Start: dead/critical mobs can still be pulled as corpses.
         SubscribeLocalEvent<MobStateComponent, StartPullAttemptEvent>(OnStartPullAttempt);
         // VG-Tweak End
-        SubscribeLocalEvent<MobStateComponent, UpdateCanMoveEvent>(CheckAct);
+        // VG-Tweak Start: softcrit mobs may crawl while in critical state.
+        SubscribeLocalEvent<MobStateComponent, UpdateCanMoveEvent>(OnUpdateCanMoveAttempt);
+        // VG-Tweak End
         SubscribeLocalEvent<MobStateComponent, StandAttemptEvent>(CheckAct);
         SubscribeLocalEvent<MobStateComponent, PointAttemptEvent>(OnPointAttempt);
     }
@@ -181,6 +186,16 @@ public partial class MobStateSystem
             return;
         }
 
+        // VG-Tweak Start: conscious softcrit mobs can whisper.
+        if (component.CurrentState == MobState.Critical
+            && TryComp<SoftcritComponent>(uid, out var softcrit)
+            && !softcrit.Hardcrit
+            && softcrit.LifeStage <= ComponentLifeStage.Running)
+        {
+            return;
+        }
+        // VG-Tweak End
+
         CheckAct(uid, component, args);
     }
 
@@ -194,6 +209,20 @@ public partial class MobStateSystem
                 break;
         }
     }
+
+    // VG-Tweak Start: softcrit mobs may crawl, hardcrit mobs may not.
+    private void OnUpdateCanMoveAttempt(EntityUid uid, MobStateComponent component, UpdateCanMoveEvent args)
+    {
+        if (component.CurrentState == MobState.Dead
+            || (component.CurrentState == MobState.Critical
+                && (!TryComp<SoftcritComponent>(uid, out var softcrit)
+                    || softcrit.Hardcrit
+                    || softcrit.LifeStage > ComponentLifeStage.Running)))
+        {
+            args.Cancel();
+        }
+    }
+    // VG-Tweak End
 
     private void OnPointAttempt(Entity<MobStateComponent> ent, ref PointAttemptEvent args)
     {
