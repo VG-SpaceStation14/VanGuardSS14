@@ -1,10 +1,15 @@
 #nullable enable
+using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server.Chat.Systems;
 using Content.Shared._VanGuard.CCVars;
 using Content.Shared._VanGuard.Softcrit;
 using Content.Shared.ActionBlocker;
+using Content.Shared.Administration.Systems;
 using Content.Shared.CCVar;
+using Content.Shared.Chat;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.ForceSay;
@@ -64,7 +69,29 @@ public sealed class SoftcritHardcritTest : GameTest
     [SidedDependency(Side.Server)] private ActionBlockerSystem _sBlocker = null!;
     [SidedDependency(Side.Server)] private SharedSoftcritHardcritSystem _sSoftcrit = null!;
     [SidedDependency(Side.Server)] private SharedStunSystem _sStun = default!;
-    [SidedDependency(Side.Server)] private IConfigurationManager _sCfg = default!;
+    [SidedDependency(Side.Server)] private IConfigurationManager _sCfg = null!;
+    [SidedDependency(Side.Server)] private RejuvenateSystem _sRejuvenate = null!;
+    [SidedDependency(Side.Server)] private ChatSystem _sChat = null!;
+    [SidedDependency(Side.Server)] private MovementSpeedModifierSystem _sMoveMod = null!;
+
+    // Inline listener system. TestListenerSystem<TEvent> only subscribes
+    // to directed events (via SubscribeLocalEvent<TestListenerComponent,
+    // TEvent>), but EntitySpokeEvent is raised broadcast from
+    // ChatSystem.SendEntityWhisper. We need a custom listener that
+    // subscribes via SubscribeAllEvent so we can observe it.
+    private sealed class WhisperListenerSystem : EntitySystem
+    {
+        public List<EntitySpokeEvent> Events = new();
+        public override void Initialize()
+        {
+            base.Initialize();
+            SubscribeAllEvent<EntitySpokeEvent>(OnSpoke);
+        }
+        private void OnSpoke(EntitySpokeEvent ev)
+        {
+            Events.Add(ev);
+        }
+    }
 
     private EntityUid SpawnCritDummy() => SSpawn(CritDummy);
 
@@ -472,5 +499,176 @@ public sealed class SoftcritHardcritTest : GameTest
         var afterEyes = SEntMan.GetComponent<EyeBlinkingComponent>(human);
         Assert.That((afterEyes.Status & BlinkStatus.EyesClosed) == BlinkStatus.Normal,
             "Eyes must reopen when the mob recovers from hardcrit.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritWhisperReachesEntitySpokeEvent()
+    {
+        // Verifies the REAL chat path: TrySendInGameICMessage with
+        // InGameICChatType.Whisper -> SendEntityWhisper -> our VG-Tweak
+        // WhisperAttemptEvent -> EntitySpokeEvent. This catches the
+        // regression where ActionBlocker.CanSpeak (which cancels
+        // SpeakAttemptEvent for the entire Critical state) would run
+        // BEFORE WhisperAttemptEvent, silently dropping softcrit whispers.
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(_sSoftcrit.IsInSoftcrit(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "psst", InGameICChatType.Whisper, ChatTransmitRange.Normal);
+
+        var fromThisMob = listener.Events.Where(e => e.Source == human).ToList();
+        Assert.That(fromThisMob, Is.Not.Empty,
+            "Softcrit whisper must reach EntitySpokeEvent through the real chat path.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void HardcritWhisperDoesNotReachEntitySpokeEvent()
+    {
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        ForceHardcritTick(human);
+        Assert.That(_sSoftcrit.IsInHardcrit(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "psst", InGameICChatType.Whisper, ChatTransmitRange.Normal);
+
+        var fromThisMob = listener.Events.Where(e => e.Source == human).ToList();
+        Assert.That(fromThisMob, Is.Empty,
+            "Hardcrit whisper must not reach EntitySpokeEvent.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void AliveWhisperAndSpeakBothWork()
+    {
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "hi", InGameICChatType.Whisper, ChatTransmitRange.Normal);
+        _sChat.TrySendInGameICMessage(human, "hi", InGameICChatType.Speak, ChatTransmitRange.Normal);
+
+        var fromThisMob = listener.Events.Where(e => e.Source == human).ToList();
+        Assert.That(fromThisMob.Count, Is.EqualTo(2),
+            "Alive mob must produce EntitySpokeEvent for both whisper and speak.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public async Task RejuvenateDuringSoftcritRestoresMovement()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(_sSoftcrit.IsInSoftcrit(human), Is.True);
+
+        _sRejuvenate.PerformRejuvenate(human);
+        await Server.WaitRunTicks(5);
+
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+        Assert.That(Has<SoftcritComponent>(human), Is.False);
+        Assert.That(Has<KnockedDownComponent>(human), Is.False);
+        Assert.That(Has<CrawlerComponent>(human), Is.False);
+        Assert.That(_sBlocker.CanMove(human), Is.True,
+            "Rejuvenate from softcrit must restore movement.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public async Task RejuvenateDuringHardcritRestoresMovement()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        ForceHardcritTick(human);
+        Assert.That(_sSoftcrit.IsInHardcrit(human), Is.True);
+
+        _sRejuvenate.PerformRejuvenate(human);
+        await Server.WaitRunTicks(5);
+
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+        Assert.That(Has<HardcritComponent>(human), Is.False);
+        Assert.That(Has<KnockedDownComponent>(human), Is.False);
+        Assert.That(Has<CrawlerComponent>(human), Is.False);
+        Assert.That(_sBlocker.CanMove(human), Is.True,
+            "Rejuvenate from hardcrit must restore movement.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public async Task NoDeferredRegressionAfterSoftcritHeal()
+    {
+        // Catches the bug where the OnHardcritCanMove gate fires on the
+        // Critical -> Alive transition frame because HardcritComponent
+        // is still present (RemCompDeferred runs after UpdateCanMove).
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        ForceHardcritTick(human);
+        DoDamage(human, -200);
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+
+        // Wait several ticks to make sure no deferred event handler
+        // flips InputMoverComponent.CanMove back to false later.
+        for (var i = 0; i < 5; i++)
+            await Server.WaitRunTicks(1);
+
+        Assert.That(_sBlocker.CanMove(human), Is.True,
+            "Movement must remain restored across multiple ticks after heal.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public async Task SoftcritAppliedCrawlMultiplierIsCrawlerTimesSoftcritMultiplier()
+    {
+        // Verifies the actual applied speed modifier, not just the
+        // CVar default. SS13 BandaStation uses additive_slowdown=2 for
+        // softcrit on top of additive_slowdown=4 for crawling. VanGuard
+        // uses CrawlerComponent.SpeedModifier=0.4 (the default) and the
+        // softcrit multiplier, so the expected combined value is
+        // 0.4 * MobStateSoftcritCrawlMultiplier (= 0.4 * 0.5 = 0.2).
+        const float CrawlerDefaultModifier = 0.4f;
+        var expected = CrawlerDefaultModifier * _sCfg.GetCVar(VGCCVars.MobStateSoftcritCrawlMultiplier);
+        Assert.That(expected, Is.EqualTo(0.2f).Within(0.001f));
+
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(Has<SoftcritComponent>(human), Is.True);
+        Assert.That(Has<CrawlerComponent>(human), Is.True);
+
+        _sMoveMod.RefreshMovementSpeedModifiers(human);
+        await Server.WaitRunTicks(1);
+        var mod = SEntMan.GetComponent<MovementSpeedModifierComponent>(human);
+        Assert.That(mod.WalkSpeedModifier, Is.EqualTo(expected).Within(0.001f),
+            $"Softcrit walk modifier must be {expected} (0.4 crawler * 0.5 softcrit).");
+        Assert.That(mod.SprintSpeedModifier, Is.EqualTo(expected).Within(0.001f),
+            $"Softcrit sprint modifier must be {expected} (0.4 crawler * 0.5 softcrit).");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public async Task AliveCrawlModifierUnchangedBySoftcritCVar()
+    {
+        // Verifies the MobStateSoftcritCrawlMultiplier does not leak
+        // into normal crawl: an alive mob without SoftcritComponent must
+        // not have the softcrit penalty applied even when CrawlerComponent
+        // is present.
+        var expected = 1f;
+
+        var human = SpawnCritDummy();
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+        Assert.That(Has<SoftcritComponent>(human), Is.False);
+
+        _sMoveMod.RefreshMovementSpeedModifiers(human);
+        await Server.WaitRunTicks(1);
+        var mod = SEntMan.GetComponent<MovementSpeedModifierComponent>(human);
+        Assert.That(mod.WalkSpeedModifier, Is.EqualTo(expected).Within(0.001f),
+            "Alive mob without SoftcritComponent must have walk modifier 1.0.");
     }
 }
