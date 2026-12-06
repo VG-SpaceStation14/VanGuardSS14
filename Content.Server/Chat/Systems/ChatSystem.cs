@@ -13,6 +13,10 @@ using Content.Shared.Ghost.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Players.RateLimiting;
 using Content.Shared.Speech.EntitySystems;
+// VG-Tweak Start: VanGuard softcrit auto-whisper
+using Content.Shared._VanGuard.Softcrit;
+using Content.Shared.Speech.Muting;
+// VG-Tweak End
 using Robust.Server.Player;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Configuration;
@@ -223,6 +227,46 @@ public sealed partial class ChatSystem : SharedChatSystem
                 return;
             }
         }
+
+        // VG-Tweak Start: VanGuard softcrit auto-whisper.
+        //
+        // A conscious softcrit mob cannot speak normally because
+        // upstream MobStateSystem.OnSpeakAttempt cancels
+        // SpeakAttemptEvent for the entire MobState.Critical state.
+        // That means a softcrit mob who explicitly types "say hello"
+        // would have their message silently dropped. We re-dispatch
+        // those attempts through the whisper path, which already
+        // has a softcrit-aware bypass (c7b6c8ae5c).
+        //
+        // Placement: after the radio-prefix handling so radio-prefixed
+        // speech still routes through the radio-whisper path. Emote is
+        // left alone - upstream Critical blocks EmoteAttemptEvent
+        // separately and the user asked specifically about Speak.
+        //
+        // ignoreActionBlocker == true is the deathgasp / force-say
+        // path used by DamageForceSaySystem and CritMobActionsSystem.
+        // Those callers already pick InGameICChatType.Whisper when they
+        // need it, so we leave them alone. We also do not touch
+        // Hardcrit so the WhisperAttemptEvent cancel still blocks
+        // speech for unconscious mobs.
+        //
+        // Mute pre-check: SendEntityWhisper skips ActionBlocker.CanSpeak
+        // for softcrit mobs (to bypass the Critical cancellation),
+        // which means MutedStatusEffectSystem's SpeakAttemptEvent
+        // subscriber is never reached on this path. We must therefore
+        // gate the auto-conversion on !HasComp<MutedStatusEffectComponent>
+        // so muted softcrit mobs do not get an unintended bypass and
+        // their message is rejected through the upstream Speak path
+        // (which still shows the standard muted popup).
+        if (!ignoreActionBlocker
+            && desiredType == InGameICChatType.Speak
+            && HasComp<SoftcritComponent>(source)
+            && !HasComp<HardcritComponent>(source)
+            && !HasComp<MutedStatusEffectComponent>(source))
+        {
+            desiredType = InGameICChatType.Whisper;
+        }
+        // VG-Tweak End
 
         // Otherwise, send whatever type.
         switch (desiredType)

@@ -27,6 +27,7 @@ using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Pulling.Events;
 using Content.Shared.Speech;
+using Content.Shared.Speech.Muting;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
 using Content.Shared.Throwing;
@@ -670,5 +671,192 @@ public sealed class SoftcritHardcritTest : GameTest
         var mod = SEntMan.GetComponent<MovementSpeedModifierComponent>(human);
         Assert.That(mod.WalkSpeedModifier, Is.EqualTo(expected).Within(0.001f),
             "Alive mob without SoftcritComponent must have walk modifier 1.0.");
+    }
+
+    // Helper for the auto-whisper tests below. EntitySpokeEvent carries
+    // ObfuscatedMessage set for whisper and null for speak; the receiving
+    // listener can therefore distinguish the two paths without inspecting
+    // any private ChatSystem state.
+    private EntitySpokeEvent? SpokeFrom(EntityUid src, List<EntitySpokeEvent> events)
+        => events.LastOrDefault(e => e.Source == src);
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void AliveSpeakGoesThroughSpeakPath()
+    {
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "hello", InGameICChatType.Speak, ChatTransmitRange.Normal);
+
+        var ev = SpokeFrom(human, listener.Events);
+        Assert.That(ev, Is.Not.Null, "Alive Speak must reach EntitySpokeEvent.");
+        Assert.That(ev!.ObfuscatedMessage, Is.Null,
+            "Alive Speak must NOT carry an ObfuscatedMessage (that field is whisper-only).");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void AliveWhisperGoesThroughWhisperPath()
+    {
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "psst", InGameICChatType.Whisper, ChatTransmitRange.Normal);
+
+        var ev = SpokeFrom(human, listener.Events);
+        Assert.That(ev, Is.Not.Null, "Alive Whisper must reach EntitySpokeEvent.");
+        Assert.That(ev!.ObfuscatedMessage, Is.Not.Null,
+            "Alive Whisper must carry an ObfuscatedMessage.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritSpeakAutoConvertsToWhisper()
+    {
+        // Core of this change: a conscious softcrit mob who picks the
+        // "say" chat channel on the client must have their message routed
+        // through SendEntityWhisper, not silently dropped.
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(_sSoftcrit.IsInSoftcrit(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "hello", InGameICChatType.Speak, ChatTransmitRange.Normal);
+
+        var ev = SpokeFrom(human, listener.Events);
+        Assert.That(ev, Is.Not.Null,
+            "Softcrit Speak must reach EntitySpokeEvent via the auto-whisper path.");
+        Assert.That(ev!.ObfuscatedMessage, Is.Not.Null,
+            "Softcrit Speak must produce an ObfuscatedMessage, like a normal whisper.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritWhisperStillWorks()
+    {
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(_sSoftcrit.IsInSoftcrit(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "psst", InGameICChatType.Whisper, ChatTransmitRange.Normal);
+
+        var ev = SpokeFrom(human, listener.Events);
+        Assert.That(ev, Is.Not.Null, "Softcrit Whisper must still reach EntitySpokeEvent.");
+        Assert.That(ev!.ObfuscatedMessage, Is.Not.Null,
+            "Softcrit Whisper must still produce an ObfuscatedMessage.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritWhisperNotDoubleConverted()
+    {
+        // Make sure the auto-conversion does not run twice on the
+        // already-whisper path: only one EntitySpokeEvent must fire.
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(_sSoftcrit.IsInSoftcrit(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "psst", InGameICChatType.Whisper, ChatTransmitRange.Normal);
+
+        var ev = SpokeFrom(human, listener.Events);
+        Assert.That(ev, Is.Not.Null);
+        Assert.That(listener.Events.Count(e => e.Source == human), Is.EqualTo(1),
+            "Softcrit Whisper must produce exactly one EntitySpokeEvent (no double conversion).");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void HardcritSpeakBlocked()
+    {
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        ForceHardcritTick(human);
+        Assert.That(_sSoftcrit.IsInHardcrit(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "hello", InGameICChatType.Speak, ChatTransmitRange.Normal);
+
+        Assert.That(listener.Events.Any(e => e.Source == human), Is.False,
+            "Hardcrit Speak must NOT reach EntitySpokeEvent.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void HardcritWhisperBlocked()
+    {
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        ForceHardcritTick(human);
+        Assert.That(_sSoftcrit.IsInHardcrit(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "psst", InGameICChatType.Whisper, ChatTransmitRange.Normal);
+
+        Assert.That(listener.Events.Any(e => e.Source == human), Is.False,
+            "Hardcrit Whisper must NOT reach EntitySpokeEvent.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritMutedSpeakStillBlocked()
+    {
+        // The auto-conversion must NOT bypass MutedStatusEffectComponent:
+        // SendEntityWhisper skips ActionBlocker.CanSpeak for softcrit
+        // mobs, so a muted softcrit mob typing "say hello" must still
+        // be rejected through the upstream Speak path (which will be
+        // blocked by MutedStatusEffectSystem's SpeakAttemptEvent hook).
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(_sSoftcrit.IsInSoftcrit(human), Is.True);
+        SEntMan.AddComponent<MutedStatusEffectComponent>(human);
+
+        _sChat.TrySendInGameICMessage(human, "hello", InGameICChatType.Speak, ChatTransmitRange.Normal);
+
+        Assert.That(listener.Events.Any(e => e.Source == human), Is.False,
+            "Softcrit + Muted Speak must NOT auto-convert to a working whisper.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void DeadSpeakPathUnchanged()
+    {
+        // Sanity check that the auto-conversion does not affect the
+        // upstream Dead path. Dead mobs cannot speak in upstream SS14;
+        // this test must continue to pass exactly as it did before
+        // the auto-whisper change.
+        var listener = SEntMan.System<WhisperListenerSystem>();
+        listener.Events.Clear();
+
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        DoDamage(human, 400);
+        Assert.That(_sMobState.IsDead(human), Is.True);
+
+        _sChat.TrySendInGameICMessage(human, "hello", InGameICChatType.Speak, ChatTransmitRange.Normal);
+
+        Assert.That(listener.Events.Any(e => e.Source == human), Is.False,
+            "Dead Speak must continue to be blocked (upstream behaviour).");
     }
 }
