@@ -22,6 +22,9 @@ using Content.Shared.Throwing;
 using Content.Shared.Tools.Systems;
 using System.Linq;
 using Content.Shared.Popups;
+// VG-Tweak Start: VanGuard softcrit / hardcrit phase split.
+using Content.Shared._VanGuard.Softcrit;
+// VG-Tweak End
 
 namespace Content.Shared.Mobs.Systems;
 
@@ -40,7 +43,15 @@ public partial class MobStateSystem
         // VG-Tweak Start: dead/critical mobs can still be pulled as corpses.
         SubscribeLocalEvent<MobStateComponent, StartPullAttemptEvent>(OnStartPullAttempt);
         // VG-Tweak End
-        SubscribeLocalEvent<MobStateComponent, UpdateCanMoveEvent>(CheckAct);
+        // VG-Tweak Start: VanGuard softcrit / hardcrit phase split. The
+        // generic CheckAct handler would cancel UpdateCanMoveEvent for any
+        // MobState.Critical entity, including conscious mobs that should
+        // be allowed to crawl. Use the softcrit-aware variant below; the
+        // hardcrit phase still ends up cancelling via HardcritComponent
+        // subscribing to UpdateCanMoveEvent directly.
+        // SubscribeLocalEvent<MobStateComponent, UpdateCanMoveEvent>(CheckAct);
+        SubscribeLocalEvent<MobStateComponent, UpdateCanMoveEvent>(OnUpdateCanMoveAttempt);
+        // VG-Tweak End
         SubscribeLocalEvent<MobStateComponent, StandAttemptEvent>(CheckAct);
         SubscribeLocalEvent<MobStateComponent, PointAttemptEvent>(OnPointAttempt);
     }
@@ -194,6 +205,30 @@ public partial class MobStateSystem
                 break;
         }
     }
+
+    // VG-Tweak Start: VanGuard softcrit / hardcrit phase split. The softcrit
+    // phase keeps the mob in MobState.Critical but should not block movement;
+    // the upstream CheckAct handler cancels UpdateCanMoveEvent for any
+    // Critical entity, including conscious softcrit ones. Allow movement
+    // when the mob carries a SoftcritComponent; the HardcritComponent
+    // handler in the softcrit system re-asserts the cancel for unconscious
+    // mobs. Dead mobs are still denied movement here.
+    private void OnUpdateCanMoveAttempt(EntityUid uid, MobStateComponent component, UpdateCanMoveEvent args)
+    {
+        switch (component.CurrentState)
+        {
+            case MobState.Dead:
+                args.Cancel();
+                break;
+            case MobState.Critical:
+                // Softcrit allows crawling; only cancel if the mob is in the
+                // unconscious hardcrit phase.
+                if (!HasComp<SoftcritComponent>(uid))
+                    args.Cancel();
+                break;
+        }
+    }
+    // VG-Tweak End
 
     private void OnPointAttempt(Entity<MobStateComponent> ent, ref PointAttemptEvent args)
     {
