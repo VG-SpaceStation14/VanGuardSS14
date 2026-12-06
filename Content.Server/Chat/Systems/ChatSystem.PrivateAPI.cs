@@ -3,6 +3,9 @@ using Content.Shared.Chat;
 using Content.Shared.Database;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Radio;
+// VG-Tweak Start: VanGuard softcrit whisper gating
+using Content.Shared._VanGuard.Softcrit;
+// VG-Tweak End
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Random;
@@ -101,6 +104,22 @@ public sealed partial class ChatSystem
     {
         if (!_actionBlocker.CanSpeak(source) && !ignoreActionBlocker)
             return;
+
+        // VG-Tweak Start: VanGuard softcrit whisper gating. The upstream
+        // MobStateSystem.OnSpeakAttempt cancels SpeakAttemptEvent for the
+        // whole MobState.Critical state, which would also block whispers.
+        // We surface a separate WhisperAttemptEvent so the softcrit system
+        // can answer "yes" for conscious softcrit mobs and "no" for
+        // unconscious hardcrit ones, leaving other Critical mob types
+        // (e.g. brain-dead critters without a SoftcritComponent) blocked.
+        if (!ignoreActionBlocker)
+        {
+            var whisperEv = new WhisperAttemptEvent(source);
+            RaiseLocalEvent(source, whisperEv);
+            if (whisperEv.Cancelled)
+                return;
+        }
+        // VG-Tweak End
 
         var message = TransformSpeech(source, FormattedMessage.RemoveMarkupOrThrow(originalMessage));
         if (message.Length == 0)
