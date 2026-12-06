@@ -20,4 +20,14 @@ namespace Content.Shared._VanGuard.Softcrit;
 [Access(typeof(SharedSoftcritHardcritSystem))]
 public sealed partial class HardcritComponent : Component
 {
+    /// <summary>
+    ///     Tracks whether the eyes-closed flag was set by the softcrit /
+    ///     hardcrit system on entry. Used so that recovery back to Alive
+    ///     only opens the eyes if the softcrit / hardcrit system actually
+    ///     closed them; if the player closed their own eyes via the eye
+    ///     toggle action before entering hardcrit, we leave their choice
+    ///     alone on recovery.
+    /// </summary>
+    [DataField]
+    public bool ClosedEyesOnEntry;
 }
