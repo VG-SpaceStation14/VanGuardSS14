@@ -21,6 +21,7 @@
       color: "#E8E8E8"
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
+      shader: "unshaded"
     - state: light_overlay
       map: [ "enum.PdaVisualLayers.Flashlight" ]
       shader: unshaded
