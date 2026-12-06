@@ -51,7 +51,14 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
     {
         base.Initialize();
 
-        SubscribeLocalEvent<SoftcritComponent, ComponentGetState>(OnSoftcritGetState);
+        // SoftcritComponent has [AutoGenerateComponentState], so the Robust
+        // source generator emits a `SoftcritComponent_AutoNetworkSystem` that
+        // already subscribes to ComponentGetState for us. Registering a manual
+        // handler here would collide with that auto-generated subscription
+        // ("Duplicate Subscriptions" thrown from EntityEventBus.Directed).
+        // HardcritComponent has no [AutoGenerateComponentState] (it carries
+        // no stateful fields) so there is no auto-generated handler for it,
+        // and we keep our manual subscription below.
         SubscribeLocalEvent<HardcritComponent, ComponentGetState>(OnHardcritGetState);
         SubscribeLocalEvent<SoftcritComponent, ComponentInit>(OnSoftcritInit);
         SubscribeLocalEvent<HardcritComponent, ComponentInit>(OnHardcritInit);
@@ -66,8 +73,15 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
         SubscribeLocalEvent<SoftcritComponent, KnockedDownRefreshEvent>(OnSoftcritSpeedModifier,
             after: new[] { typeof(SharedStunSystem) });
 
-        SubscribeLocalEvent<MobStateComponent, MobStateChangedEvent>(OnMobStateChanged,
-            after: new[] { typeof(MobStateSystem) });
+        // MobStateChangedEvent is raised by MobStateSystem.StateMachine.
+        // SharedStunSystem subscribes to the directed flavour
+        // (<MobStateComponent, MobStateChangedEvent>), so we cannot also
+        // subscribe to that pair: EntityEventBus throws "Duplicate
+        // Subscriptions". Use the broadcast flavour
+        // (<MobStateChangedEvent>) instead, which is what XATDeathSystem
+        // and RespawnRuleSystem already do. Broadcast and directed are
+        // different subscription tables and do not collide.
+        SubscribeLocalEvent<MobStateChangedEvent>(OnMobStateChangedBroadcast);
     }
 
     public override void Update(float frameTime)
@@ -100,20 +114,25 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
         }
     }
 
-    private void OnMobStateChanged(Entity<MobStateComponent> ent, ref MobStateChangedEvent args)
+    // Broadcast handler. MobStateSystem raises MobStateChangedEvent through
+    // both broadcast (RaiseLocalEvent(ref ev)) and directed (ComponentEvent
+    // machinery) channels; we only need the broadcast side here because the
+    // directed pair (MobStateComponent, MobStateChangedEvent) is already
+    // taken by SharedStunSystem.
+    private void OnMobStateChangedBroadcast(MobStateChangedEvent args)
     {
         switch (args.NewMobState)
         {
             case MobState.Critical:
-                EnsureSoftcrit(ent.Owner);
+                EnsureSoftcrit(args.Target);
                 break;
 
             case MobState.Alive:
-                ClearPhases(ent.Owner, MobState.Alive);
+                ClearPhases(args.Target, MobState.Alive);
                 break;
 
             case MobState.Dead:
-                ClearPhases(ent.Owner, MobState.Dead);
+                ClearPhases(args.Target, MobState.Dead);
                 break;
 
             case MobState.Invalid:
@@ -170,11 +189,12 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
         args.SpeedModifier *= mult;
     }
 
-    private void OnSoftcritGetState(Entity<SoftcritComponent> ent, ref ComponentGetState args)
-    {
-        args.State = new SoftcritComponentState(ent.Comp.HardcritAt, ent.Comp.Applied);
-    }
-
+    // SoftcritComponent handles its own state through the source-generator
+    // emitted SoftcritComponent_AutoNetworkSystem (see [AutoGenerateComponentState]
+    // on the component); we used to own a manual handler here, but it collided
+    // with that auto-generated subscription on EntitySystemManager.Initialize.
+    // HardcritComponent has no [AutoGenerateComponentState] because it carries
+    // no stateful fields, so we still subscribe manually below.
     private void OnHardcritGetState(Entity<HardcritComponent> ent, ref ComponentGetState args)
     {
         // HardcritComponent carries no stateful data; an empty state class
@@ -328,19 +348,6 @@ public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
         soft.HardcritAt = _timing.CurTime;
         Dirty(uid, soft);
         return true;
-    }
-}
-
-[Serializable, NetSerializable]
-public sealed class SoftcritComponentState : ComponentState
-{
-    public TimeSpan HardcritAt;
-    public bool Applied;
-
-    public SoftcritComponentState(TimeSpan hardcritAt, bool applied)
-    {
-        HardcritAt = hardcritAt;
-        Applied = applied;
     }
 }
 
