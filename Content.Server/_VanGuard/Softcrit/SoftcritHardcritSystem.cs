@@ -59,8 +59,10 @@ public sealed partial class SoftcritHardcritSystem : EntitySystem
             if (!softcrit.Hardcrit && _timing.CurTime >= softcrit.HardcritAt)
                 (toHardcrit ??= new()).Add((uid, softcrit));
 
-            if (!HasComp<KnockedDownComponent>(uid))
+            if (!TryComp<KnockedDownComponent>(uid, out var knocked))
                 (toKnockDown ??= new()).Add((uid, softcrit));
+            else if (knocked.AutoStand)
+                _stun.SetAutoStand((uid, knocked), false);
         }
 
         if (toHardcrit != null)
