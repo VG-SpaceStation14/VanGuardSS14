@@ -10,12 +10,14 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.ForceSay;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Eye.Blinking;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Pulling.Events;
@@ -366,5 +368,109 @@ public sealed class SoftcritHardcritTest : GameTest
         SEntMan.EventBus.RaiseLocalEvent(human, bypassEv);
         Assert.That(bypassEv.Cancelled, Is.False);
         Assert.That(Has<AllowNextCritSpeechComponent>(human), Is.False);
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritAllowsWhisper()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        Assert.That(_sSoftcrit.IsInSoftcrit(human), Is.True);
+        var whisperEv = new WhisperAttemptEvent(human);
+        SEntMan.EventBus.RaiseLocalEvent(human, whisperEv);
+        Assert.That(whisperEv.Cancelled, Is.False,
+            "Softcrit mob must be allowed to whisper.");
+        var speakEv = new SpeakAttemptEvent(human);
+        SEntMan.EventBus.RaiseLocalEvent(human, speakEv);
+        Assert.That(speakEv.Cancelled, Is.True,
+            "Normal speech must still be blocked for softcrit mobs.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void HardcritBlocksWhisper()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        ForceHardcritTick(human);
+        Assert.That(_sSoftcrit.IsInHardcrit(human), Is.True);
+        var whisperEv = new WhisperAttemptEvent(human);
+        SEntMan.EventBus.RaiseLocalEvent(human, whisperEv);
+        Assert.That(whisperEv.Cancelled, Is.True,
+            "Hardcrit mob must not be allowed to whisper.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void SoftcritCrawlMultiplierDefaultIsHalfOfNormalCrawl()
+    {
+        var mult = _sCfg.GetCVar(VGCCVars.MobStateSoftcritCrawlMultiplier);
+        Assert.That(mult, Is.EqualTo(0.5f),
+            "Play testing found 0.25 to feel too slow. The default should be half of normal crawl speed.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void HardcritMovementRestoresOnHeal()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        ForceHardcritTick(human);
+        Assert.That(_sSoftcrit.IsInHardcrit(human), Is.True);
+        Assert.That(_sBlocker.CanMove(human), Is.False);
+
+        DoDamage(human, -200);
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+        Assert.That(_sBlocker.CanMove(human), Is.True,
+            "After healing out of hardcrit the mob must be able to move.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void RepeatedCritHealCyclesRestoreMovement()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            var human = SpawnCritDummy();
+            DoDamage(human, 200);
+            ForceHardcritTick(human);
+            Assert.That(_sSoftcrit.IsInHardcrit(human), Is.True);
+            DoDamage(human, -200);
+            Assert.That(_sMobState.IsAlive(human), Is.True);
+            Assert.That(_sBlocker.CanMove(human), Is.True,
+                $"Cycle {i}: mob must walk after heal.");
+            Assert.That(Has<KnockedDownComponent>(human), Is.False);
+            Assert.That(Has<CrawlerComponent>(human), Is.False);
+        }
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void HardcritClosesEyes()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        ForceHardcritTick(human);
+        Assert.That(_sSoftcrit.IsInHardcrit(human), Is.True);
+        var eyes = SEntMan.GetComponent<EyeBlinkingComponent>(human);
+        Assert.That((eyes.Status & BlinkStatus.EyesClosed) != BlinkStatus.Normal,
+            "Hardcrit mob must have its eyes closed.");
+    }
+
+    [Test]
+    [RunOnSide(Side.Server)]
+    public void HardcritEyesReopenOnHeal()
+    {
+        var human = SpawnCritDummy();
+        DoDamage(human, 200);
+        ForceHardcritTick(human);
+        var beforeEyes = SEntMan.GetComponent<EyeBlinkingComponent>(human);
+        Assert.That((beforeEyes.Status & BlinkStatus.EyesClosed) != BlinkStatus.Normal);
+        DoDamage(human, -200);
+        Assert.That(_sMobState.IsAlive(human), Is.True);
+        var afterEyes = SEntMan.GetComponent<EyeBlinkingComponent>(human);
+        Assert.That((afterEyes.Status & BlinkStatus.EyesClosed) == BlinkStatus.Normal,
+            "Eyes must reopen when the mob recovers from hardcrit.");
     }
 }
