@@ -43,31 +43,40 @@ public sealed partial class SoftcritHardcritSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        var toRemove = new List<EntityUid>();
-        var toHardcrit = new List<(EntityUid Uid, SoftcritComponent Softcrit)>();
-        var toKnockDown = new List<(EntityUid Uid, SoftcritComponent Softcrit)>();
+        List<EntityUid>? toRemove = null;
+        List<(EntityUid Uid, SoftcritComponent Softcrit)>? toHardcrit = null;
+        List<(EntityUid Uid, SoftcritComponent Softcrit)>? toKnockDown = null;
         var query = EntityQueryEnumerator<SoftcritComponent, MobStateComponent>();
 
         while (query.MoveNext(out var uid, out var softcrit, out var mob))
         {
             if (mob.CurrentState != MobState.Critical)
             {
-                toRemove.Add(uid);
+                (toRemove ??= new()).Add(uid);
                 continue;
             }
 
             if (!softcrit.Hardcrit && _timing.CurTime >= softcrit.HardcritAt)
-                toHardcrit.Add((uid, softcrit));
+                (toHardcrit ??= new()).Add((uid, softcrit));
 
             if (!HasComp<KnockedDownComponent>(uid))
-                toKnockDown.Add((uid, softcrit));
+                (toKnockDown ??= new()).Add((uid, softcrit));
         }
 
-        foreach (var (uid, softcrit) in toHardcrit)
-            EnterHardcrit(uid, softcrit);
+        if (toHardcrit != null)
+        {
+            foreach (var (uid, softcrit) in toHardcrit)
+                EnterHardcrit(uid, softcrit);
+        }
 
-        foreach (var (uid, softcrit) in toKnockDown)
-            KnockDown(uid, softcrit);
+        if (toKnockDown != null)
+        {
+            foreach (var (uid, softcrit) in toKnockDown)
+                KnockDown(uid, softcrit);
+        }
+
+        if (toRemove == null)
+            return;
 
         foreach (var uid in toRemove)
         {
