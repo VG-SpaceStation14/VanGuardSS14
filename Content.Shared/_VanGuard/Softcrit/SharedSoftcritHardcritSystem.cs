@@ -1,0 +1,313 @@
+using Content.Shared.ActionBlocker;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Events;
+using Content.Shared.Stunnable;
+using Content.Shared._VanGuard.CCVars;
+using Robust.Shared.Configuration;
+using Robust.Shared.GameStates;
+using Robust.Shared.Serialization;
+using Robust.Shared.Timing;
+
+namespace Content.Shared._VanGuard.Softcrit;
+
+/// <summary>
+///     Drives the softcrit → hardcrit phase split inside
+///     <see cref="MobState.Critical"/>.
+///
+///     Softcrit is the conscious, crawling phase: the mob lays down, drops
+///     the action blocker for movement so the existing crawl pipeline
+///     (<see cref="KnockedDownComponent"/> + <see cref="CrawlerComponent"/>)
+///     becomes the only way to move, and applies an extra slowdown via the
+///     <see cref="KnockedDownRefreshEvent"/> chain so softcrit crawling is
+///     noticeably slower than ordinary crawling.
+///
+///     Hardcrit is the unconscious phase: in addition to everything upstream
+///     <see cref="MobStateSystem"/> already blocks, this system adds
+///     <see cref="HardcritComponent"/> which subscribes to
+///     <see cref="UpdateCanMoveEvent"/> to deny movement completely. Speech,
+///     attacks, item usage, equipping and similar actions are already denied
+///     by upstream's <see cref="MobStateSystem"/> while in
+///     <see cref="MobState.Critical"/>; we only need to re-assert the
+///     movement block here.
+///
+///     The transition from softcrit to hardcrit happens
+///     <see cref="VGCCVars.MobStateSoftcritHardcritDelay"/> seconds after the
+///     mob first entered <see cref="MobState.Critical"/>. A delay of 0
+///     (the default) means the mob enters hardcrit immediately on crit,
+///     matching the legacy single-phase behaviour.
+/// </summary>
+public abstract partial class SharedSoftcritHardcritSystem : EntitySystem
+{
+    [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private ActionBlockerSystem _blocker = default!;
+    [Dependency] private EntityQuery<SoftcritComponent> _softcritQuery = default!;
+    [Dependency] private EntityQuery<HardcritComponent> _hardcritQuery = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<SoftcritComponent, ComponentGetState>(OnSoftcritGetState);
+        SubscribeLocalEvent<HardcritComponent, ComponentGetState>(OnHardcritGetState);
+        SubscribeLocalEvent<SoftcritComponent, ComponentInit>(OnSoftcritInit);
+        SubscribeLocalEvent<HardcritComponent, ComponentInit>(OnHardcritInit);
+        SubscribeLocalEvent<HardcritComponent, ComponentShutdown>(OnHardcritShutdown);
+
+        // Movement denial for hardcrit. Softcrit intentionally does NOT
+        // subscribe here so the existing crawl pipeline can drive movement.
+        SubscribeLocalEvent<HardcritComponent, UpdateCanMoveEvent>(OnHardcritCanMove);
+
+        // Extra softcrit crawl slowdown, applied after the upstream Crawler
+        // modifier so crawling becomes noticeably slower than usual.
+        SubscribeLocalEvent<SoftcritComponent, KnockedDownRefreshEvent>(OnSoftcritSpeedModifier,
+            after: new[] { typeof(SharedStunSystem) });
+
+        SubscribeLocalEvent<MobStateComponent, MobStateChangedEvent>(OnMobStateChanged,
+            after: new[] { typeof(MobStateSystem) });
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        // Walk every softcrit and promote the ones whose timer has elapsed
+        // to the unconscious hardcrit phase.
+        var query = EntityQueryEnumerator<SoftcritComponent>();
+        while (query.MoveNext(out var uid, out var soft))
+        {
+            if (!soft.Applied)
+            {
+                // Apply() ran as part of OnMobStateChanged; if a freshly-
+                // networked component lands without our entry handler having
+                // fired yet, finish the setup here.
+                ApplySoftcritEffects(uid, soft);
+            }
+
+            // HardcritAt == TimeSpan.MinValue means the mob should promote
+            // immediately (delay was set to 0 at EnsureSoftcrit time).
+            // Otherwise wait until the timer elapses.
+            if (soft.HardcritAt != TimeSpan.MinValue && _timing.CurTime < soft.HardcritAt)
+                continue;
+
+            // Promote to hardcrit. RemComp is deferred to avoid tearing
+            // SoftcritComponent out from under the enumerator.
+            RemCompDeferred<SoftcritComponent>(uid);
+            EnsureComp<HardcritComponent>(uid);
+        }
+    }
+
+    private void OnMobStateChanged(Entity<MobStateComponent> ent, ref MobStateChangedEvent args)
+    {
+        switch (args.NewMobState)
+        {
+            case MobState.Critical:
+                EnsureSoftcrit(ent.Owner);
+                break;
+
+            case MobState.Alive:
+                ClearPhases(ent.Owner, MobState.Alive);
+                break;
+
+            case MobState.Dead:
+                ClearPhases(ent.Owner, MobState.Dead);
+                break;
+
+            case MobState.Invalid:
+            default:
+                break;
+        }
+    }
+
+    private void OnSoftcritInit(Entity<SoftcritComponent> ent, ref ComponentInit args)
+    {
+        ApplySoftcritEffects(ent.Owner, ent.Comp);
+    }
+
+    private void OnHardcritInit(Entity<HardcritComponent> ent, ref ComponentInit args)
+    {
+        // Hardcrit is a strict superset of softcrit's effects: drop the
+        // softcrit phase so we no longer try to keep the crawling pipeline
+        // alive. Use immediate RemComp here (rather than the deferred one
+        // used elsewhere) so the UpdateCanMove re-evaluation below sees a
+        // consistent component set: with SoftcritComponent still present,
+        // the MobStateSystem.OnUpdateCanMoveAttempt would not cancel
+        // UpdateCanMoveEvent because SoftcritComponent would mask the
+        // Critical state. HardcritComponent.OnHardcritCanMove still cancels
+        // the event, but doing the immediate removal here keeps the contract
+        // visible to every other subscriber that runs after this one.
+        RemComp<SoftcritComponent>(ent.Owner);
+
+        // StandingState is already down from the upstream
+        // OnStateEnteredSubscribers call when the mob first entered Critical.
+
+        // Hardcrit re-asserts the movement block now that the upstream
+        // MobStateSystem blocker has been bypassed for the softcrit window.
+        _blocker.UpdateCanMove(ent.Owner);
+    }
+
+    private void OnHardcritShutdown(Entity<HardcritComponent> ent, ref ComponentShutdown args)
+    {
+        // Restore normal movement evaluation when the mob leaves hardcrit
+        // (recovery to Alive or transition to Dead handled by the caller).
+        _blocker.UpdateCanMove(ent.Owner);
+    }
+
+    private void OnHardcritCanMove(Entity<HardcritComponent> ent, ref UpdateCanMoveEvent args)
+    {
+        args.Cancel();
+    }
+
+    private void OnSoftcritSpeedModifier(Entity<SoftcritComponent> ent, ref KnockedDownRefreshEvent args)
+    {
+        // CrawlerComponent handler already multiplied CrawlerComponent.SpeedModifier
+        // into args.SpeedModifier; we apply the softcrit penalty on top so
+        // softcrit crawling is intentionally slower than normal crawling.
+        var mult = Math.Max(0f, _cfg.GetCVar(VGCCVars.MobStateSoftcritCrawlMultiplier));
+        args.SpeedModifier *= mult;
+    }
+
+    private void OnSoftcritGetState(Entity<SoftcritComponent> ent, ref ComponentGetState args)
+    {
+        args.State = new SoftcritComponentState(ent.Comp.HardcritAt, ent.Comp.Applied);
+    }
+
+    private void OnHardcritGetState(Entity<HardcritComponent> ent, ref ComponentGetState args)
+    {
+        // HardcritComponent carries no stateful data; an empty state class
+        // keeps the networker happy and lets the client remove the component
+        // when the server drops it.
+        args.State = new HardcritComponentState();
+    }
+
+    private void EnsureSoftcrit(EntityUid uid)
+    {
+        // Both phases are mutually exclusive: clear hardcrit first so the
+        // mob is in a known clean state before the softcrit phase starts.
+        RemCompDeferred<HardcritComponent>(uid);
+
+        if (_softcritQuery.HasComponent(uid))
+            return;
+
+        var comp = EnsureComp<SoftcritComponent>(uid);
+        var delay = Math.Max(0f, _cfg.GetCVar(VGCCVars.MobStateSoftcritHardcritDelay));
+        comp.HardcritAt = delay > 0f
+            ? _timing.CurTime + TimeSpan.FromSeconds(delay)
+            : TimeSpan.MinValue;
+        Dirty(uid, comp);
+
+        // ApplySoftcritEffects will be invoked from OnSoftcritInit/Update
+        // once the component is initialised; calling it here would race the
+        // ComponentInit handler.
+    }
+
+    private void ApplySoftcritEffects(EntityUid uid, SoftcritComponent soft)
+    {
+        if (soft.Applied)
+            return;
+
+        // Add CrawlerComponent BEFORE KnockedDownComponent: when the latter's
+        // ComponentInit handler fires RefreshKnockedMovement and raises
+        // KnockedDownRefreshEvent, the CrawlerComponent handler must already
+        // be present so the base crawl speed multiplier (0.4) is included in
+        // the modifier. Adding them in the opposite order would skip the
+        // crawler modifier on the first refresh, producing a noticeably
+        // faster softcrit-crawl on the entry frame than on subsequent
+        // frames.
+        EnsureComp<CrawlerComponent>(uid);
+        EnsureComp<KnockedDownComponent>(uid);
+
+        soft.Applied = true;
+        Dirty(uid, soft);
+
+        // Force the move blocker to re-evaluate; the upstream state change
+        // had it locked, but softcrit wants the player to be able to crawl.
+        _blocker.UpdateCanMove(uid);
+    }
+
+    private void ClearPhases(EntityUid uid, MobState newState)
+    {
+        // RemCompDeferred so we don't tear the phase tracker components
+        // out from under handlers that may still be reading them on this
+        // tick.
+        RemCompDeferred<SoftcritComponent>(uid);
+        RemCompDeferred<HardcritComponent>(uid);
+
+        // Crawl pipeline cleanup is only relevant for recovery back to Alive.
+        // For the Dead transition we leave both KnockedDownComponent and
+        // CrawlerComponent in place so the corpse stays lying down:
+        //   - SharedStunSystem.OnCrawlerShutdown unconditionally calls
+        //     ForceStandUp, which would stand the corpse up.
+        //   - Removing KnockedDownComponent triggers OnKnockShutdown →
+        //     StandingStateSystem.Stand, which would also stand the corpse.
+        // Both component removals happen naturally during entity teardown.
+        if (newState != MobState.Alive)
+            return;
+
+        // The upstream MobStateSystem.OnStateExitSubscribers calls
+        // _standing.Stand when leaving Critical, but the KnockedDownComponent
+        // handler cancels that StandAttemptEvent. Drop the KnockedDownComponent
+        // first so its ComponentShutdown handler calls _standingState.Stand
+        // in this same stack frame.
+        RemComp<KnockedDownComponent>(uid);
+
+        // CrawlerComponent has no visual or movement effect on its own; we
+        // just need it gone so the shared stun system stops reapplying the
+        // crawl modifier on the next RefreshMovementSpeedModifiersEvent.
+        // KnockedDownComponent was already removed above so OnCrawlerShutdown
+        // short-circuits via the `Resolve` check in ForceStandUp.
+        RemComp<CrawlerComponent>(uid);
+    }
+
+    /// <summary>
+    ///     Returns true if the entity is currently in the softcrit phase.
+    /// </summary>
+    public bool IsInSoftcrit(EntityUid uid)
+    {
+        return _softcritQuery.HasComponent(uid);
+    }
+
+    /// <summary>
+    ///     Returns true if the entity is currently in the hardcrit phase.
+    /// </summary>
+    public bool IsInHardcrit(EntityUid uid)
+    {
+        return _hardcritQuery.HasComponent(uid);
+    }
+
+    /// <summary>
+    ///     Forces the softcrit → hardcrit transition to fire on the next
+    ///     <see cref="Update"/> tick by setting
+    ///     <see cref="SoftcritComponent.HardcritAt"/> to the current game time.
+    ///     Returns false if the entity is not currently in the softcrit phase.
+    /// </summary>
+    public bool ForceHardcritTick(EntityUid uid)
+    {
+        if (!_softcritQuery.TryComp(uid, out var soft))
+            return false;
+
+        soft.HardcritAt = _timing.CurTime;
+        Dirty(uid, soft);
+        return true;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class SoftcritComponentState : ComponentState
+{
+    public TimeSpan HardcritAt;
+    public bool Applied;
+
+    public SoftcritComponentState(TimeSpan hardcritAt, bool applied)
+    {
+        HardcritAt = hardcritAt;
+        Applied = applied;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class HardcritComponentState : ComponentState
+{
+}
