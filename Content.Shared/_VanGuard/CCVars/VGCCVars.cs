@@ -158,9 +158,13 @@ public sealed class VGCCVars
     ///     Speed multiplier applied to a mob in softcrit phase relative to
     ///     its normal crawling speed. Softcrit crawling is intentionally
     ///     slower than ordinary crawling: 1.0 = same as normal crawling,
-    ///     0.5 = twice slower, etc. The default 0.25 produces a noticeable
-    ///     fourfold slowdown compared to normal crawling.
+    ///     0.5 = twice slower, etc. The default 0.5 was chosen after play
+    ///     testing: SS13 (BandaStation) produces a roughly 3-3.5x slowdown
+    ///     for softcrit relative to walking, and VanGuard's normal crawl
+    ///     is already 0.4x of walking, so 0.5 of crawl (~20% of walking)
+    ///     matches that perceived pace while staying noticeably slower than
+    ///     ordinary crawl.
     /// </summary>
     public static readonly CVarDef<float> MobStateSoftcritCrawlMultiplier =
-        CVarDef.Create("mobstate.softcrit_crawl_multiplier", 0.25f, CVar.SERVER | CVar.REPLICATED);
+        CVarDef.Create("mobstate.softcrit_crawl_multiplier", 0.5f, CVar.SERVER | CVar.REPLICATED);
 }
