@@ -319,13 +319,7 @@ public abstract partial class EyeBlinkingSystem : EntitySystem
         Dirty(ent);
     }
 
-    // VG-Tweak Start: VanGuard softcrit / hardcrit eye-closing helper.
-    // Exposes a public wrapper around SetStatusFlag so external systems
-    // (specifically Content.Shared._VanGuard.Softcrit) can force the
-    // EyesClosed flag on / off without re-implementing StatusChanged
-    // bookkeeping. EyeBlinkingComponent is typically on the body itself
-    // (the OnTrySee handler covers organs via BodyRelayedEvent), so a
-    // direct call is sufficient.
+    // VG-Tweak Start: public helper for systems that force the eyes closed.
     public void SetEyesClosed(EntityUid uid, bool closed)
     {
         if (EyeBlinkingQuery.TryComp(uid, out var comp))

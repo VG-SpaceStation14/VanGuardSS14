@@ -3,38 +3,43 @@ using Robust.Shared.GameStates;
 namespace Content.Shared._VanGuard.Softcrit;
 
 /// <summary>
-///     Marks an entity as being in the softcrit (conscious but incapacitated)
-///     phase of <see cref="Content.Shared.Mobs.MobState.Critical"/>.
-///
-///     The owning system keeps this component in place until either:
-///     <list type="bullet">
-///         <item>the hardcrit delay elapses and <see cref="HardcritComponent"/> is added,</item>
-///         <item>the mob heals back to <see cref="Content.Shared.Mobs.MobState.Alive"/>.</item>
-///     </list>
-///
-///     While present the mob is forced to lay down and can only move via
-///     crawling through the existing <see cref="Stunnable.KnockedDownComponent"/>
-///     and <see cref="Stunnable.CrawlerComponent"/> pipeline.
+///     Tracks a mob's phase while it is in <see cref="Mobs.MobState.Critical"/>.
 /// </summary>
+/// <remarks>
+///     The component is added when the mob enters critical and removed when it recovers or dies. While
+///     <see cref="Hardcrit"/> is false the mob is conscious and may crawl; once the timer expires the flag is set and
+///     the mob becomes an unconscious, immobile hardcrit mob.
+/// </remarks>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
-[Access(typeof(SharedSoftcritHardcritSystem))]
 public sealed partial class SoftcritComponent : Component
 {
     /// <summary>
-    ///     Game time at which the softcrit phase ends and the mob is expected
-    ///     to enter the unconscious hardcrit phase. <see cref="System.DateTime.MinValue"/>
-    ///     means no transition is scheduled.
+    ///     Whether the mob has progressed from softcrit to hardcrit.
     /// </summary>
     [DataField, AutoNetworkedField]
+    public bool Hardcrit;
+
+    /// <summary>
+    ///     Game time at which the mob stops being conscious and enters hardcrit.
+    /// </summary>
+    [DataField]
     public TimeSpan HardcritAt;
 
     /// <summary>
-    ///     Whether the entry logic has already applied the down/crawl side
-    ///     effects (knocked down, crawler, lying down). Acts as a safety net
-    ///     to keep <see cref="SharedSoftcritHardcritSystem.OnCritEntered"/>
-    ///     idempotent even when the component is somehow present before the
-    ///     state-change handler runs.
+    ///     Whether the knocked-down state was added by this system and therefore has to be removed on recovery.
     /// </summary>
-    [DataField, AutoNetworkedField]
-    public bool Applied;
+    [DataField]
+    public bool AddedKnockdown;
+
+    /// <summary>
+    ///     Auto-stand value of a pre-existing knockdown, restored when the critical phase ends.
+    /// </summary>
+    [DataField]
+    public bool PreviousAutoStand;
+
+    /// <summary>
+    ///     Eyes closed by this system on entering hardcrit, so they can be opened again on recovery.
+    /// </summary>
+    [ViewVariables]
+    public List<EntityUid> ClosedEyes = new();
 }

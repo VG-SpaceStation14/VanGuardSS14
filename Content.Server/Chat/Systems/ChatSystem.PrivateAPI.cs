@@ -3,7 +3,7 @@ using Content.Shared.Chat;
 using Content.Shared.Database;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Radio;
-// VG-Tweak Start: VanGuard softcrit whisper gating
+// VG-Tweak Start: softcrit auto-whisper.
 using Content.Shared._VanGuard.Softcrit;
 // VG-Tweak End
 using Robust.Shared.Network;
@@ -24,6 +24,14 @@ public sealed partial class ChatSystem
         bool ignoreActionBlocker = false
         )
     {
+        // VG-Tweak Start: conscious softcrit mobs speak only in whispers.
+        if (TryComp<SoftcritComponent>(source, out var softcrit) && !softcrit.Hardcrit)
+        {
+            SendEntityWhisper(source, originalMessage, range, null, nameOverride, hideLog, ignoreActionBlocker);
+            return;
+        }
+        // VG-Tweak End
+
         if (!_actionBlocker.CanSpeak(source) && !ignoreActionBlocker)
             return;
 
@@ -102,36 +110,8 @@ public sealed partial class ChatSystem
         bool ignoreActionBlocker = false
         )
     {
-        // VG-Tweak Start: VanGuard softcrit whisper gating.
-        //
-        // The upstream ActionBlockerSystem.CanSpeak raises SpeakAttemptEvent,
-        // and the upstream MobStateSystem.OnSpeakAttempt cancels that event
-        // for the entire MobState.Critical state. If we let CanSpeak gate
-        // first, the softcrit / hardcrit WhisperAttemptEvent below would
-        // never run for any softcrit mob, so the whispered message would
-        // always be silently dropped.
-        //
-        // Order of checks:
-        //  1. ignoreActionBlocker (deathgasp path) skips both gates.
-        //  2. Raise WhisperAttemptEvent first - this is the VanGuard-only
-        //     gate; hardcrit cancels, softcrit lets it through, anything
-        //     else (Alive, Dead, brain-dead critters) passes through.
-        //  3. For non-softcrit mobs we still call ActionBlocker.CanSpeak,
-        //     which preserves the existing upstream behaviour for Dead,
-        //     Sleeping, Muted, Cuffed, etc. Softcrit mobs skip the
-        //     CanSpeak check because the upstream gate cancels
-        //     SpeakAttemptEvent for the entire Critical state.
-        if (!ignoreActionBlocker)
-        {
-            var whisperEv = new WhisperAttemptEvent(source);
-            RaiseLocalEvent(source, whisperEv);
-            if (whisperEv.Cancelled)
-                return;
-
-            if (!HasComp<SoftcritComponent>(source) && !_actionBlocker.CanSpeak(source))
-                return;
-        }
-        // VG-Tweak End
+        if (!_actionBlocker.CanSpeak(source) && !ignoreActionBlocker)
+            return;
 
         var message = TransformSpeech(source, FormattedMessage.RemoveMarkupOrThrow(originalMessage));
         if (message.Length == 0)

@@ -144,27 +144,15 @@ public sealed class VGCCVars
      */
 
     /// <summary>
-    ///     Time (in seconds) a mob stays in the conscious softcrit phase
-    ///     after entering <see cref="Content.Shared.Mobs.MobState.Critical"/>
-    ///     before the unconscious hardcrit phase is applied.
-    ///     0 means the mob enters hardcrit immediately on crit. Default 10
-    ///     keeps the mob in the conscious phase long enough for players to
-    ///     notice their state and reposition via crawl.
+    ///     Seconds a mob stays conscious in softcrit before entering hardcrit.
+    ///     Zero applies hardcrit on the next tick.
     /// </summary>
     public static readonly CVarDef<float> MobStateSoftcritHardcritDelay =
-        CVarDef.Create("mobstate.softcrit_hardcrit_delay", 10f, CVar.SERVER | CVar.REPLICATED);
+        CVarDef.Create("vg.mobstate.softcrit_hardcrit_delay", 10f, CVar.SERVER);
 
     /// <summary>
-    ///     Speed multiplier applied to a mob in softcrit phase relative to
-    ///     its normal crawling speed. Softcrit crawling is intentionally
-    ///     slower than ordinary crawling: 1.0 = same as normal crawling,
-    ///     0.5 = twice slower, etc. The default 0.5 was chosen after play
-    ///     testing: SS13 (BandaStation) produces a roughly 3-3.5x slowdown
-    ///     for softcrit relative to walking, and VanGuard's normal crawl
-    ///     is already 0.4x of walking, so 0.5 of crawl (~20% of walking)
-    ///     matches that perceived pace while staying noticeably slower than
-    ///     ordinary crawl.
+    ///     Speed multiplier applied on top of normal crawling speed while in softcrit.
     /// </summary>
     public static readonly CVarDef<float> MobStateSoftcritCrawlMultiplier =
-        CVarDef.Create("mobstate.softcrit_crawl_multiplier", 0.5f, CVar.SERVER | CVar.REPLICATED);
+        CVarDef.Create("vg.mobstate.softcrit_crawl_multiplier", 0.5f, CVar.SERVER);
 }
