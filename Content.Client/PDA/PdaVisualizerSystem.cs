@@ -16,6 +16,12 @@ public sealed partial class PdaVisualizerSystem : VisualizerSystem<PdaVisualsCom
             SpriteSystem.LayerSetRsiState((uid, args.Sprite), PdaVisualLayers.Base, pdaType);
 
         // VG-PDAScreens Start
+        // The Screen layer is rendered with the unshaded shader so it glows when the PDA is on the floor.
+        // It is hidden entirely when the PDA is unpowered (PdaVisuals.ScreenOn = false) instead of
+        // showing an empty "screen-off" frame that would also be unshaded.
+        if (AppearanceSystem.TryGetData<bool>(uid, PdaVisuals.ScreenOn, out var screenOn, args.Component))
+            SpriteSystem.LayerSetVisible((uid, args.Sprite), PdaVisualLayers.Screen, screenOn);
+
         if (AppearanceSystem.TryGetData<SpriteSpecifier>(uid, PdaVisuals.ScreenState, out var screenState, args.Component))
             SpriteSystem.LayerSetSprite((uid, args.Sprite), PdaVisualLayers.Screen, screenState);
         // VG-PDAScreens End
@@ -38,6 +44,7 @@ public sealed partial class PdaVisualizerSystem : VisualizerSystem<PdaVisualsCom
         Flashlight,
         IdLight,
         // VG-Tweak Start
+        ScreenOff, // Static "off" frame shown when the PDA is unpowered. Always visible; sits underneath Screen.
         Screen,
         Pen
         // VG-Tweak End

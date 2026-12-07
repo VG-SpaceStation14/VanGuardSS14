@@ -19,6 +19,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#E8E8E8"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"

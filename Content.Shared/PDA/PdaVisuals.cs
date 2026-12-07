@@ -8,6 +8,7 @@ namespace Content.Shared.PDA
         IdCardInserted,
         PdaType,
         // VG-PDAScreens Start
+        ScreenOn, // Whether the PDA screen is currently on (PDA is powered). When false, the screen layer is hidden.
         ScreenState,
         PenInserted
         // VG-PDAScreens End
