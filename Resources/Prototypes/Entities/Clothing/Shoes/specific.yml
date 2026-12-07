@@ -15,6 +15,9 @@
   parent: [ClothingShoesBaseButcherable, ClothingSlotBase]
   id: ClothingShoesClownBase
   components:
+  # VG-Tweak Start: clown and jester shoes make the wearer waddle.
+  - type: WaddleClothing
+  # VG-Tweak End
   - type: ItemSlots
     slots:
       item:
