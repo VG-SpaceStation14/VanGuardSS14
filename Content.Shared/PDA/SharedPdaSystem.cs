@@ -13,10 +13,6 @@ namespace Content.Shared.PDA
         [Dependency] private SharedJobStatusSystem _jobStatus = default!;
 
         // VG-PDAScreens Start
-        protected static readonly SpriteSpecifier ScreenOff = new SpriteSpecifier.Rsi(
-            new ResPath("/Textures/_VanGuard/Objects/Devices/pda.rsi"),
-            "pda_screen_borders");
-
         protected static readonly SpriteSpecifier ScreenMenu = new SpriteSpecifier.Rsi(
             new ResPath("/Textures/_VanGuard/Objects/Devices/pda.rsi"),
             "menu");
@@ -82,6 +78,7 @@ namespace Content.Shared.PDA
             Appearance.SetData(uid, PdaVisuals.IdCardInserted, pda.ContainedId != null);
 
             // VG-PDAScreens Start
+            Appearance.SetData(uid, PdaVisuals.ScreenOn, pda.Powered);
             UpdatePdaScreen(uid);
             // VG-PDAScreens End
 
@@ -109,7 +106,8 @@ namespace Content.Shared.PDA
 
             if (!pda.Powered)
             {
-                Appearance.SetData(uid, PdaVisuals.ScreenState, ScreenOff);
+                // The screen layer is hidden via PdaVisuals.ScreenOn when the PDA is unpowered,
+                // so we don't push ScreenState at all (avoids showing the empty "off" frame).
                 return;
             }
 
