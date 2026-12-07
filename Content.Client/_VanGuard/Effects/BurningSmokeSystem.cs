@@ -48,6 +48,7 @@ public sealed partial class BurningSmokeSystem : EntitySystem
         SubscribeLocalEvent<FlammableComponent, AppearanceChangeEvent>(OnAppearanceChanged);
         SubscribeLocalEvent<FlammableComponent, ComponentStartup>(OnStartup);
         SubscribeLocalEvent<FlammableComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<AppearanceComponent, ComponentShutdown>(OnAppearanceShutdown);
     }
 
     private void OnStartup(Entity<FlammableComponent> ent, ref ComponentStartup args)
@@ -65,15 +66,26 @@ public sealed partial class BurningSmokeSystem : EntitySystem
         Refresh(ent);
     }
 
+    private void OnAppearanceShutdown(Entity<AppearanceComponent> ent, ref ComponentShutdown args)
+    {
+        _burning.Remove(ent);
+    }
+
     private void Refresh(Entity<FlammableComponent> ent)
     {
-        if (!_appearance.TryGetData<bool>(ent, FireVisuals.OnFire, out var onFire) || !onFire)
+        if (!TryComp<AppearanceComponent>(ent, out var appearance))
         {
             _burning.Remove(ent);
             return;
         }
 
-        var stacks = _appearance.TryGetData<float>(ent, FireVisuals.FireStacks, out var value)
+        if (!_appearance.TryGetData<bool>(ent, FireVisuals.OnFire, out var onFire, appearance) || !onFire)
+        {
+            _burning.Remove(ent);
+            return;
+        }
+
+        var stacks = _appearance.TryGetData<float>(ent, FireVisuals.FireStacks, out var value, appearance)
             ? value
             : 1f;
 
@@ -95,7 +107,7 @@ public sealed partial class BurningSmokeSystem : EntitySystem
 
         foreach (var (uid, state) in _burning)
         {
-            if (TerminatingOrDeleted(uid))
+            if (TerminatingOrDeleted(uid) || !HasComp<AppearanceComponent>(uid))
             {
                 _cleanup.Add(uid);
                 continue;

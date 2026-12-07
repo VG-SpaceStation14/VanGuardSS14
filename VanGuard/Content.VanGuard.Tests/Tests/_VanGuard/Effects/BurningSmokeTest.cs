@@ -57,6 +57,35 @@ public sealed class BurningSmokeTest : GameTest
             "no new puffs may spawn after extinguishing and old ones must expire");
     }
 
+    [Test]
+    public async Task FlammableEntityWithoutAppearanceDoesNotError()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid envelope = default;
+
+        await Server.WaitPost(() =>
+        {
+            envelope = SSpawnAtPosition("Envelope", new EntityCoordinates(map.Grid, Vector2.Zero));
+        });
+
+        await RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<FlammableComponent>(envelope), Is.True);
+            Assert.That(SEntMan.HasComponent<AppearanceComponent>(envelope), Is.False);
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientEnvelope = ToClientUid(envelope);
+            Assert.That(CEntMan.HasComponent<FlammableComponent>(clientEnvelope), Is.True);
+            Assert.That(CEntMan.HasComponent<AppearanceComponent>(clientEnvelope), Is.False);
+        });
+
+        Assert.That(await CountClientPuffs(), Is.Zero);
+    }
+
     private async Task<EntityUid> SpawnPaper()
     {
         var map = await Pair.CreateTestMap();
