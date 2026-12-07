@@ -46,6 +46,10 @@
       collection: FootstepCarpet
       params:
         variation: 0.07
+  # VG-Tweak Start: slippers make the wearer waddle.
+  - type: WaddleClothing
+    tilt: 5
+  # VG-Tweak End
   - type: Construction
     graph: ClothingShoeSlippersDuck
     node: shoes
@@ -65,6 +69,10 @@
       collection: FootstepCarpet
       params:
         variation: 0.02
+  # VG-Tweak Start: slippers make the wearer waddle.
+  - type: WaddleClothing
+    tilt: 5
+  # VG-Tweak End
   - type: Construction
     graph: ClothingShoeSlippersLizard
     node: shoes
