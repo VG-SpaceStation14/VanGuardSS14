@@ -17,6 +17,8 @@
     - map: [ "enum.PdaVisualLayers.Base" ]
       state: "pda_base"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -211,6 +213,8 @@
       state: pda_base
       color: "#717059"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -245,6 +249,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#FFFF00"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -286,6 +292,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#00BFFF"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -328,6 +336,8 @@
       state: pda_base
       color: "#A32D26"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -368,6 +378,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#9932CC"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -409,6 +421,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#00cc35"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -450,6 +464,8 @@
       state: pda_base
       color: "#d7d7d0"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -484,6 +500,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#87CEEB"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -517,6 +535,8 @@
       state: pda_base
       color: "#dc428f"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -597,6 +617,8 @@
       color: "#d7d7d0"
     - state: pda_buttons
     - state: pda_stripe_mime
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -680,6 +702,8 @@
       color: "#333333"
     - state: pda_buttons
     - state: pda_cross
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -726,6 +750,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#8B4513"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -780,6 +806,8 @@
       state: pda_base
       color: "#B8860B"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -814,6 +842,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#9932CC"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -860,6 +890,8 @@
       state: pda_base
       color: "#333333"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -892,6 +924,8 @@
       state: pda-library
       color: "#858585"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -947,6 +981,8 @@
       state: pda_base
       color: "#003153"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1002,6 +1038,8 @@
       state: pda_base
       color: "#9932CC"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1036,6 +1074,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#FFD700"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1078,6 +1118,8 @@
     - state: pda_stripe_thick
       color: "#A32D26"
     - state: pda_stripe_head
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1120,6 +1162,8 @@
     - state: pda_stripe_thick
       color: "#E0FFFF"
     - state: pda_stripe_head
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1163,6 +1207,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#FFFF00"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1199,6 +1245,8 @@
     - state: pda_stripe_thick
       color: "#00BFFF"
     - state: pda_stripe_head
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1243,6 +1291,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#00BFFF"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1292,6 +1342,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#00BFFF"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1327,6 +1379,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#FF4500"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1363,6 +1417,8 @@
     - state: pda_stripe_thick
       color: "#9932CC"
     - state: pda_stripe_head
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1407,6 +1463,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#9932CC"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1441,6 +1499,8 @@
       color: "#A32D26"
     - state: pda_buttons
     - state: pda_stripe_head
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1498,6 +1558,8 @@
     - state: pda_buttons
     - state: pda_stripe_split
       color: "#293133"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1531,6 +1593,8 @@
       state: pda_base
       color: "#A32D26"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1563,6 +1627,8 @@
       state: pda_base
       color: "#00842e"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1675,6 +1741,8 @@
       state: pda_base
       color: "#333333"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1732,6 +1800,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#808080"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1765,6 +1835,8 @@
       state: pda-clear
       color: "#288e4d"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1816,6 +1888,8 @@
       state: pda_base
       color: "#891417"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1860,6 +1934,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#FFD700"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1892,6 +1968,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#d7d7d0"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1937,6 +2015,8 @@
       color: "#FFD700"
     - state: pda_stripe_double
       color: "#FFD700"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -1972,6 +2052,8 @@
       color: "#447987"
     - state: pda_stripe_double
       color: "#447987"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2107,6 +2189,8 @@
       color: "#447987"
     - state: pda_stripe_double
       color: "#447987"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2149,6 +2233,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#447987"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2191,6 +2277,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#FFC500"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2231,6 +2319,8 @@
       state: pda_base
       color: "#3f3f74"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2275,6 +2365,8 @@
       state: pda_base
       color: "#ffe685"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2309,6 +2401,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#390504"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2342,6 +2436,8 @@
       state: pda_base
       color: "#774705"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2392,6 +2488,8 @@
       color: "#d7d7d0"
     - state: pda_stripe_double
       color: "#d7d7d0"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2441,6 +2539,8 @@
       state: pda_base
       color: "#1c8f4d"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2484,6 +2584,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#CD6900"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2521,6 +2623,8 @@
       color: "#8900c9"
     - state: pda_stripe_double
       color: "#8900c9"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2566,6 +2670,8 @@
       color: "#B34200"
     - state: pda_stripe_double
       color: "#447987"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2609,6 +2715,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#DFDFDF"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2651,6 +2759,8 @@
     - state: pda_buttons
     - state: pda_stripe_thick
       color: "#DFDFDF"
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2684,6 +2794,8 @@
       state: pda_base
       color: "#333333"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2714,6 +2826,8 @@
       state: pda_base
       color: "#891417"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2745,6 +2859,8 @@
       state: pda_base
       color: "#717059"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"
@@ -2812,6 +2928,8 @@
       state: pda-library
       color: "#6A5ACD"
     - state: pda_buttons
+    - map: [ "enum.PdaVisualLayers.ScreenOff" ]
+      state: pda_screen_borders
     - map: [ "enum.PdaVisualLayers.Screen" ]
       state: pda_screen_borders
       shader: "unshaded"

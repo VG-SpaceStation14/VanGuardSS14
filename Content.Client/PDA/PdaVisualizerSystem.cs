@@ -44,6 +44,7 @@ public sealed partial class PdaVisualizerSystem : VisualizerSystem<PdaVisualsCom
         Flashlight,
         IdLight,
         // VG-Tweak Start
+        ScreenOff, // Static "off" frame shown when the PDA is unpowered. Always visible; sits underneath Screen.
         Screen,
         Pen
         // VG-Tweak End
