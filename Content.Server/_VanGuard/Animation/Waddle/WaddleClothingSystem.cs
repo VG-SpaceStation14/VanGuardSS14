@@ -25,9 +25,6 @@ public sealed partial class WaddleClothingSystem : EntitySystem
         var waddle = EnsureComp<WaddleAnimationComponent>(args.Wearer);
         waddle.ClothingSources++;
 
-        if (ent.Comp.StepDuration is { } stepDuration)
-            waddle.StepDuration = stepDuration;
-
         if (ent.Comp.Tilt is { } tilt)
             waddle.Tilt = tilt;
 

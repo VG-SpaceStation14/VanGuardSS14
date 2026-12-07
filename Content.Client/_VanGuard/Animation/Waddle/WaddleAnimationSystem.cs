@@ -1,21 +1,30 @@
+using System.Numerics;
 using Content.Shared._VanGuard.Animation.Waddle;
+using Content.Shared.Movement.Components;
 using Content.Shared.Rotation;
 using Content.Shared.Standing;
-using Robust.Client.Animations;
 using Robust.Client.GameObjects;
-using Robust.Shared.Animations;
+using Robust.Shared.Timing;
 
 namespace Content.Client._VanGuard.Animation.Waddle;
 
 /// <summary>
-/// Plays the client-side step animation for <see cref="WaddleAnimationComponent"/>.
+/// Drives the waddle pose from the distance the entity actually travels.
+/// One step uses the same distance threshold as the entity's footstep sounds,
+/// so the animation speeds up and slows down with movement instead of running on a timer.
 /// </summary>
 public sealed partial class WaddleAnimationSystem : SharedWaddleAnimationSystem
 {
-    private const string Track = "vanguard-waddle";
+    /// <summary>
+    /// A single frame moving further than this is a teleport, not a step.
+    /// </summary>
+    private const float MaxFrameDistance = 1f;
 
-    [Dependency] private AnimationPlayerSystem _animation = default!;
+    private const float DefaultStepDistance = 1.5f;
+
+    [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private StandingStateSystem _standing = default!;
 
     public override void Initialize()
@@ -23,7 +32,6 @@ public sealed partial class WaddleAnimationSystem : SharedWaddleAnimationSystem
         base.Initialize();
 
         SubscribeLocalEvent<WaddleAnimationComponent, AfterAutoHandleStateEvent>(OnStateHandled);
-        SubscribeLocalEvent<WaddleAnimationComponent, AnimationCompletedEvent>(OnAnimationCompleted);
         SubscribeLocalEvent<WaddleAnimationComponent, ComponentShutdown>(OnShutdown);
     }
 
@@ -32,29 +40,85 @@ public sealed partial class WaddleAnimationSystem : SharedWaddleAnimationSystem
         UpdateAnimation(ent);
     }
 
-    private void OnAnimationCompleted(Entity<WaddleAnimationComponent> ent, ref AnimationCompletedEvent args)
-    {
-        if (args.Key != Track || !ent.Comp.IsWaddling)
-            return;
-
-        PlayAnimation(ent);
-    }
-
     private void OnShutdown(Entity<WaddleAnimationComponent> ent, ref ComponentShutdown args)
     {
-        if (ent.Comp.VisualActive)
-            StopAnimation(ent);
+        ResetPose(ent);
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        if (!_timing.IsFirstTimePredicted)
+            return;
+
+        var query = EntityQueryEnumerator<WaddleAnimationComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var comp, out var xform))
+        {
+            if (!comp.IsWaddling)
+            {
+                if (comp.VisualActive)
+                    ResetPose((uid, comp));
+
+                continue;
+            }
+
+            var position = _transform.GetWorldPosition(xform);
+            if (!comp.HasLastPosition)
+            {
+                comp.LastPosition = position;
+                comp.HasLastPosition = true;
+                continue;
+            }
+
+            var delta = position - comp.LastPosition;
+            comp.LastPosition = position;
+            var distance = delta.Length();
+
+            if (distance > MaxFrameDistance)
+            {
+                comp.WalkedDistance = 0f;
+                comp.HasLastPosition = false;
+                ResetPose((uid, comp));
+                continue;
+            }
+
+            var stepDistance = GetStepDistance(uid);
+            if (stepDistance <= 0f)
+                continue;
+
+            comp.WalkedDistance += distance;
+            while (comp.WalkedDistance >= stepDistance)
+            {
+                comp.WalkedDistance -= stepDistance;
+                comp.StepSign = -comp.StepSign;
+            }
+
+            ApplyPose((uid, comp), comp.WalkedDistance / stepDistance);
+        }
     }
 
     protected override void UpdateAnimation(Entity<WaddleAnimationComponent> ent)
     {
-        if (ent.Comp.IsWaddling)
-            PlayAnimation(ent);
-        else if (ent.Comp.VisualActive)
-            StopAnimation(ent);
+        if (!ent.Comp.IsWaddling)
+            ResetPose(ent);
     }
 
-    private void PlayAnimation(Entity<WaddleAnimationComponent> ent)
+    /// <summary>
+    /// Mirrors the distance-based cadence used by <c>SharedMoverController</c> for footstep sounds.
+    /// </summary>
+    private float GetStepDistance(EntityUid uid)
+    {
+        if (!TryComp<MobMoverComponent>(uid, out var mobMover))
+            return DefaultStepDistance;
+
+        var running = !TryComp<InputMoverComponent>(uid, out var mover) || mover.Sprinting;
+        return running
+            ? mobMover.StepSoundMoveDistanceRunning
+            : mobMover.StepSoundMoveDistanceWalking;
+    }
+
+    private void ApplyPose(Entity<WaddleAnimationComponent> ent, float phase)
     {
         if (!TryComp<SpriteComponent>(ent, out var sprite))
             return;
@@ -66,15 +130,23 @@ public sealed partial class WaddleAnimationSystem : SharedWaddleAnimationSystem
             ent.Comp.VisualActive = true;
         }
 
-        if (_animation.HasRunningAnimation(ent.Owner, Track))
-            return;
+        var wave = MathF.Sin(MathF.PI * phase);
+        var offset = ent.Comp.BaseOffset + ent.Comp.Hop * wave;
+        var rotation = ent.Comp.BaseRotation
+                       + Angle.FromDegrees(ent.Comp.Tilt * ent.Comp.StepSign * wave);
 
-        _animation.Play(ent.Owner, BuildAnimation(ent.Comp), Track);
+        _sprite.SetOffset((ent.Owner, sprite), offset);
+        _sprite.SetRotation((ent.Owner, sprite), rotation);
     }
 
-    private void StopAnimation(Entity<WaddleAnimationComponent> ent)
+    private void ResetPose(Entity<WaddleAnimationComponent> ent)
     {
-        _animation.Stop(ent.Owner, null, Track);
+        ent.Comp.WalkedDistance = 0f;
+        ent.Comp.HasLastPosition = false;
+
+        if (!ent.Comp.VisualActive)
+            return;
+
         ent.Comp.VisualActive = false;
 
         if (!TryComp<SpriteComponent>(ent, out var sprite))
@@ -91,45 +163,5 @@ public sealed partial class WaddleAnimationSystem : SharedWaddleAnimationSystem
         return TryComp<RotationVisualsComponent>(uid, out var rotation)
             ? rotation.VerticalRotation
             : Angle.Zero;
-    }
-
-    private static Robust.Client.Animations.Animation BuildAnimation(WaddleAnimationComponent comp)
-    {
-        var length = MathF.Max(0.05f, (float) comp.StepDuration.TotalSeconds);
-        var peak = length * 0.5f;
-        var tilt = Angle.FromDegrees(comp.LastStep ? comp.Tilt : -comp.Tilt);
-        comp.LastStep = !comp.LastStep;
-
-        return new Robust.Client.Animations.Animation
-        {
-            Length = TimeSpan.FromSeconds(length),
-            AnimationTracks =
-            {
-                new AnimationTrackComponentProperty
-                {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Offset),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new AnimationTrackProperty.KeyFrame(comp.BaseOffset, 0f),
-                        new AnimationTrackProperty.KeyFrame(comp.BaseOffset + comp.Hop, peak),
-                        new AnimationTrackProperty.KeyFrame(comp.BaseOffset, length),
-                    },
-                },
-                new AnimationTrackComponentProperty
-                {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Rotation),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new AnimationTrackProperty.KeyFrame(comp.BaseRotation, 0f),
-                        new AnimationTrackProperty.KeyFrame(comp.BaseRotation + tilt, peak),
-                        new AnimationTrackProperty.KeyFrame(comp.BaseRotation, length),
-                    },
-                },
-            },
-        };
     }
 }

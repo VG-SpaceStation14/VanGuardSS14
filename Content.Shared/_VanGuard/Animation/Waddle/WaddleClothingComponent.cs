@@ -10,9 +10,6 @@ namespace Content.Shared._VanGuard.Animation.Waddle;
 public sealed partial class WaddleClothingComponent : Component
 {
     [DataField]
-    public TimeSpan? StepDuration;
-
-    [DataField]
     public float? Tilt;
 
     [DataField]
