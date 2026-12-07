@@ -1584,6 +1584,11 @@
   id: MobDionaNymph
   description: It's like a cat, only.... branch-ier.
   components:
+  # VG-Tweak Start: diona nymphs can see through kudzu.
+  - type: SeeOver
+    groups:
+    - kudzu
+  # VG-Tweak End
   - type: LanguageSpeaker
     languages:
       RootSpeak: Speak

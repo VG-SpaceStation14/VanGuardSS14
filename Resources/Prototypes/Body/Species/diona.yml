@@ -79,6 +79,11 @@
   id: MobDiona
   name: Urist McPlants
   components:
+  # VG-Tweak Start: diona can see through kudzu.
+  - type: SeeOver
+    groups:
+    - kudzu
+  # VG-Tweak End
   - type: Respirator
     damage:
       types:
