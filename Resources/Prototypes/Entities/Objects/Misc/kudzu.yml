@@ -37,6 +37,12 @@
   name: kudzu
   description: A rapidly growing, dangerous plant. WHY ARE YOU STOPPING TO LOOK AT IT?!
   components:
+  # VG-Tweak Start: let matching mobs render below kudzu.
+  - type: SeeOverVisuals
+    group: kudzu
+    normalDrawDepth: 10
+    loweredDrawDepth: -5
+  # VG-Tweak End
   - type: MeleeSound
     soundGroups:
       Brute:
