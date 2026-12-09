@@ -11,7 +11,8 @@ namespace Content.Server._VanGuard.Washing;
 
 /// <summary>
 /// Sprays water on everyone standing under a running shower, wetting them gradually and rinsing
-/// contamination off their body and clothing.
+/// contamination off their body and clothing. The running water stream is a separate client-visible
+/// entity so it can be drawn above the people under it, like in the reference.
 /// </summary>
 public sealed partial class ShowerSystem : EntitySystem
 {
@@ -25,6 +26,15 @@ public sealed partial class ShowerSystem : EntitySystem
     private readonly HashSet<Entity<WetnessComponent>> _wetTargets = new();
     private readonly HashSet<Entity<ContaminationComponent>> _dirtyTargets = new();
     private readonly HashSet<EntityUid> _washed = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<ShowerComponent, ItemToggledEvent>(OnToggled);
+        SubscribeLocalEvent<ShowerComponent, ComponentStartup>(OnStartup);
+        SubscribeLocalEvent<ShowerComponent, ComponentShutdown>(OnShutdown);
+    }
 
     public override void Update(float frameTime)
     {
@@ -77,5 +87,55 @@ public sealed partial class ShowerSystem : EntitySystem
             if (_washed.Count > 0)
                 _solutions.RemoveReagent(solutionEnt.Value, WaterReagent, shower.WaterPerTick);
         }
+    }
+
+    /// <summary>
+    /// A shower saved in the running state still needs its water stream.
+    /// </summary>
+    private void OnStartup(Entity<ShowerComponent> ent, ref ComponentStartup args)
+    {
+        if (TryComp<ItemToggleComponent>(ent.Owner, out var toggle) && toggle.Activated)
+            StartSpray(ent);
+    }
+
+    private void OnToggled(Entity<ShowerComponent> ent, ref ItemToggledEvent args)
+    {
+        if (args.Activated)
+            StartSpray(ent);
+        else
+            StopSpray(ent);
+    }
+
+    private void OnShutdown(Entity<ShowerComponent> ent, ref ComponentShutdown args)
+    {
+        StopSpray(ent);
+    }
+
+    private void StartSpray(Entity<ShowerComponent> shower)
+    {
+        if (shower.Comp.Spray is { } existing && !TerminatingOrDeleted(existing))
+            return;
+
+        if (!ProtoMan.HasIndex<EntityPrototype>(shower.Comp.SprayPrototype))
+            return;
+
+        var showerXform = Transform(shower.Owner);
+        var spray = Spawn(shower.Comp.SprayPrototype, showerXform.Coordinates);
+
+        var sprayXform = Transform(spray);
+        sprayXform.LocalRotation = showerXform.LocalRotation;
+
+        shower.Comp.Spray = spray;
+    }
+
+    private void StopSpray(Entity<ShowerComponent> shower)
+    {
+        if (shower.Comp.Spray is not { } spray)
+            return;
+
+        shower.Comp.Spray = null;
+
+        if (!TerminatingOrDeleted(spray))
+            QueueDel(spray);
     }
 }

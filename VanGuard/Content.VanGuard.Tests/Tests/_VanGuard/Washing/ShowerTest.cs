@@ -3,8 +3,7 @@ using System.Numerics;
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Item.ItemToggle.Components;
-using Content.Shared.Toggleable;
-using Robust.Client.GameObjects;
+
 using Content.Shared.Item.ItemToggle;
 using Content.IntegrationTests.Fixtures;
 using NUnit.Framework;
@@ -103,28 +102,35 @@ public sealed class ShowerTest : GameTest
     }
 
     [Test]
-    public async Task TogglingTheShowerUpdatesItsSprite()
+    public async Task TogglingTheShowerSpawnsAndRemovesTheWaterStream()
     {
         var (_, shower, _) = await SpawnShower();
 
-        await Client.WaitAssertion(() =>
-        {
-            var clientShower = ToClientUid(shower);
-            var sprite = CEntMan.GetComponent<SpriteComponent>(clientShower);
-            Assert.That(sprite.LayerMapTryGet(ToggleableVisuals.Layer, out var layer, false), Is.True);
-            Assert.That(sprite[layer].Visible, Is.False, "the water layer must be hidden while the shower is off");
-        });
+        Assert.That(await CountSprays(), Is.Zero, "an idle shower must not have a water stream");
 
         await SetShowerActive(shower, true);
         await RunTicksSync(3);
+        Assert.That(await CountSprays(), Is.EqualTo(1), "a running shower must show its water stream");
 
-        await Client.WaitAssertion(() =>
+        await SetShowerActive(shower, false);
+        await RunTicksSync(3);
+        Assert.That(await CountSprays(), Is.Zero, "the water stream must disappear when the shower is turned off");
+    }
+
+    private async Task<int> CountSprays()
+    {
+        var count = 0;
+        await Server.WaitAssertion(() =>
         {
-            var clientShower = ToClientUid(shower);
-            var sprite = CEntMan.GetComponent<SpriteComponent>(clientShower);
-            Assert.That(sprite.LayerMapTryGet(ToggleableVisuals.Layer, out var layer, false), Is.True);
-            Assert.That(sprite[layer].Visible, Is.True, "the water layer must show while the shower is running");
+            var query = SEntMan.EntityQueryEnumerator<MetaDataComponent>();
+            while (query.MoveNext(out _, out var meta))
+            {
+                if (meta.EntityPrototype?.ID == "EffectShowerSpray")
+                    count++;
+            }
         });
+
+        return count;
     }
 
     private async Task SetShowerActive(EntityUid shower, bool active)

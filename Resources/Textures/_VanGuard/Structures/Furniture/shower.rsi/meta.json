@@ -1,7 +1,7 @@
 {
     "version": 1,
     "license": "CC-BY-SA-3.0",
-    "copyright": "Made by Dakodragon, DiscordID: 56038550335922176",
+    "copyright": "Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/59ab535a0204d61b1117e9f4c0616f40a3fe1d70, icons/obj/watercloset.dmi. States shower, shower_frame and water split into an RSI by VanGuardSS14.",
     "size": {
         "x": 32,
         "y": 32
@@ -12,13 +12,17 @@
             "directions": 4
         },
         {
-            "name": "shower_on",
+            "name": "shower_frame",
+            "directions": 4
+        },
+        {
+            "name": "water",
             "directions": 4,
             "delays": [
-                [ 0.3, 0.3, 0.3 ],
-                [ 0.3, 0.3, 0.3 ],
-                [ 0.3, 0.3, 0.3 ],
-                [ 0.3, 0.3, 0.3 ]
+                [0.1, 0.1, 0.1, 0.1],
+                [0.1, 0.1, 0.1, 0.1],
+                [0.1, 0.1, 0.1, 0.1],
+                [0.1, 0.1, 0.1, 0.1]
             ]
         }
     ]

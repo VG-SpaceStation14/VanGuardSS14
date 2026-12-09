@@ -1,3 +1,5 @@
+using Robust.Shared.Prototypes;
+
 namespace Content.Shared._VanGuard.Washing;
 
 /// <summary>
@@ -52,4 +54,16 @@ public sealed partial class ShowerComponent : Component
     /// </summary>
     [DataField]
     public TimeSpan NextUpdate;
+
+    /// <summary>
+    /// Visual water stream spawned while the shower is running.
+    /// </summary>
+    [DataField]
+    public EntProtoId SprayPrototype = "EffectShowerSpray";
+
+    /// <summary>
+    /// The running spray entity, if any.
+    /// </summary>
+    [ViewVariables]
+    public EntityUid? Spray;
 }

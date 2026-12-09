@@ -1,18 +1,16 @@
 - type: entity
   id: VGShower
-  name: shower
-  description: A shower head with a seemingly endless supply of cold water.
-  parent: BaseWallmount
+  parent: BaseStructure
+  placement:
+    mode: SnapgridCenter
   components:
+  - type: Rotatable
   - type: Sprite
     sprite: _VanGuard/Structures/Furniture/shower.rsi
-    drawdepth: WallMountedItems
+    drawdepth: Objects
     layers:
+    - state: shower_frame
     - state: shower
-    - state: shower_on
-      map: [ "enum.ToggleableVisuals.Layer" ]
-      visible: false
-  - type: Appearance
   - type: ItemToggle
     soundActivate:
       path: /Audio/Machines/machine_switch.ogg
@@ -27,12 +25,9 @@
       path: /Audio/Ambience/Objects/flowing_water_open.ogg
       params:
         volume: -6
-  - type: GenericVisualizer
-    visuals:
-      enum.ToggleableVisuals.Enabled:
-        enum.ToggleableVisuals.Layer:
-          True: { visible: true }
-          False: { visible: false }
+  - type: Physics
+    bodyType: Static
+    canCollide: false
   - type: Solution
     id: tank
     solution:
@@ -55,3 +50,15 @@
       behaviors:
       - !type:DoActsBehavior
         acts: [ "Destruction" ]
+
+- type: entity
+  id: EffectShowerSpray
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Structures/Furniture/shower.rsi
+    state: water
+    drawdepth: Effects
+  - type: Tag
+    tags:
+    - HideContextMenu
