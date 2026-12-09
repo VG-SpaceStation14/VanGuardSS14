@@ -22,7 +22,7 @@ public sealed partial class ShowerVisualsSystem : EntitySystem
 
         while (query.MoveNext(out var uid, out var shower, out var sprite, out var xform))
         {
-            var offset = GetFront(xform) * shower.FrontOffset;
+            var offset = GetVisualOffset(xform) * shower.FrontOffset;
 
             if ((sprite.Offset - offset).LengthSquared() < 0.000001f)
                 continue;
@@ -32,18 +32,19 @@ public sealed partial class ShowerVisualsSystem : EntitySystem
     }
 
     /// <summary>
-    /// Rotation 0 draws the south-facing sprite in Robust; the front vector uses the same mapping.
+    /// Only the vertical part of the front direction is used for drawing: shifting a side-facing
+    /// shower sideways moved the water layer off the fixture, so side views keep the old position.
+    /// Rotation 0 draws the south-facing sprite in Robust.
     /// </summary>
-    public static Vector2 GetFront(TransformComponent xform)
+    public static Vector2 GetVisualOffset(TransformComponent xform)
     {
         var cardinal = (int) Math.Round(xform.LocalRotation.Theta / (Math.PI / 2)) % 4;
 
         return cardinal switch
         {
             0 => new Vector2(0f, -1f),
-            1 => new Vector2(1f, 0f),
             2 => new Vector2(0f, 1f),
-            _ => new Vector2(-1f, 0f),
+            _ => Vector2.Zero,
         };
     }
 }
