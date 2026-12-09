@@ -82,6 +82,39 @@ public sealed class WetnessDropletsTest : GameTest
             "bleed droplets must use the blood colour, not the water colour");
     }
 
+    [Test]
+    public async Task DropletsSpawnInsideTheSpriteBounds()
+    {
+        var mob = await SpawnMob();
+        await Wet(mob);
+        await RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientMob = ToClientUid(mob);
+            Assert.That(CEntMan.TryGetComponent<SpriteComponent>(clientMob, out var mobSprite), Is.True);
+            var bounds = CEntMan.System<SpriteSystem>().GetLocalBounds((clientMob, mobSprite!));
+            var mobPosition = CEntMan.GetComponent<TransformComponent>(clientMob).WorldPosition;
+
+            var inside = 0;
+            var query = CEntMan.EntityQueryEnumerator<TransformComponent, MetaDataComponent>();
+            while (query.MoveNext(out _, out var xform, out var meta))
+            {
+                if (meta.EntityPrototype?.ID != DropletPrototype)
+                    continue;
+
+                var local = xform.WorldPosition - mobPosition;
+                Assert.That(local.X, Is.InRange(bounds.Left - 0.01f, bounds.Right + 0.01f),
+                    "droplets must not spawn outside the sprite horizontally");
+                Assert.That(local.Y, Is.InRange(bounds.Bottom - 0.01f, bounds.Top + 0.01f),
+                    "droplets must not spawn outside the sprite vertically");
+                inside++;
+            }
+
+            Assert.That(inside, Is.GreaterThan(0), "the test needs at least one droplet to be meaningful");
+        });
+    }
+
     private async Task Wet(EntityUid mob)
     {
         await Server.WaitPost(() =>

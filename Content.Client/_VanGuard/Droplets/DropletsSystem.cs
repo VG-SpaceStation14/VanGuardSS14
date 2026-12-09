@@ -101,7 +101,7 @@ public sealed partial class DropletsSystem : EntitySystem
                 continue;
 
             wetness.NextDroplet = now + TimeSpan.FromSeconds(interval);
-            SpawnDroplet(_transform.GetMapCoordinates(uid, xform), WaterColor);
+            SpawnDroplet(_transform.GetMapCoordinates(uid, xform), _sprite.GetLocalBounds((uid, sprite)), WaterColor);
         }
     }
 
@@ -127,7 +127,7 @@ public sealed partial class DropletsSystem : EntitySystem
             var interval = MathHelper.Lerp(SlowBleedInterval, FastBleedInterval, severity);
 
             _nextBloodDroplet[uid] = now + TimeSpan.FromSeconds(interval);
-            SpawnDroplet(_transform.GetMapCoordinates(uid, xform), BloodColor);
+            SpawnDroplet(_transform.GetMapCoordinates(uid, xform), _sprite.GetLocalBounds((uid, sprite)), BloodColor);
         }
     }
 
@@ -137,22 +137,36 @@ public sealed partial class DropletsSystem : EntitySystem
     }
 
     /// <summary>
-    /// Spawns one droplet that falls and fades out around the given position.
+    /// Spawns one droplet that falls and fades out. Droplets are placed inside the sprite's own
+    /// bounds, so they always appear next to the drawn pixels instead of floating in empty space.
     /// </summary>
-    private void SpawnDroplet(MapCoordinates coordinates, Color color)
+    private void SpawnDroplet(MapCoordinates coordinates, Box2 bounds, Color color)
     {
+        if (bounds.Width <= 0f || bounds.Height <= 0f)
+            return;
+
         var lifetime = _random.NextFloat(0.75f, 1.05f);
 
-        // Start somewhere around the body and fall past the feet, like the reference emitter.
-        var start = new Vector2(_random.NextFloat(-0.3f, 0.3f), _random.NextFloat(-0.1f, 0.35f));
+        // Keep droplets away from the very edge of the sprite box: the corners of the bounding box
+        // are usually empty for humanoid silhouettes.
+        var inset = bounds.Size * 0.22f;
+        var min = bounds.BottomLeft + inset;
+        var max = bounds.TopRight - inset;
+
+        var spawn = new Vector2(
+            _random.NextFloat(min.X, max.X),
+            _random.NextFloat(min.Y, max.Y));
+
         var drift = _random.NextFloat(-0.06f, 0.06f);
-        var fall = _random.NextFloat(0.55f, 0.8f);
+        var fall = _random.NextFloat(0.45f, 0.75f);
 
         // Three offset keyframes approximate gravity with linear interpolation.
-        var mid = start + new Vector2(drift * 0.5f, -fall * 0.25f);
-        var end = start + new Vector2(drift, -fall);
+        var start = Vector2.Zero;
+        var mid = new Vector2(drift * 0.5f, -fall * 0.25f);
+        var end = new Vector2(drift, -fall);
 
-        var droplet = Spawn(DropletPrototype, coordinates);
+        var dropletPosition = new MapCoordinates(coordinates.Position + spawn, coordinates.MapId);
+        var droplet = Spawn(DropletPrototype, dropletPosition);
         if (!TryComp<SpriteComponent>(droplet, out var sprite))
             return;
 
