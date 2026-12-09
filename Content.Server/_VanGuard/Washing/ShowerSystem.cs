@@ -4,6 +4,7 @@ using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Item.ItemToggle.Components;
+using System.Numerics;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -62,11 +63,15 @@ public sealed partial class ShowerSystem : EntitySystem
 
             // Wet targets are the people (and creatures) under the water; dirty targets cover items
             // lying on the same tile, so a shower also rinses off dropped clothing.
+            var front = xform.Coordinates.Offset(GetFront(xform));
+
             _wetTargets.Clear();
             _dirtyTargets.Clear();
             _washed.Clear();
             _lookup.GetEntitiesInRange(xform.Coordinates, shower.Range, _wetTargets);
+            _lookup.GetEntitiesInRange(front, shower.Range, _wetTargets);
             _lookup.GetEntitiesInRange(xform.Coordinates, shower.Range, _dirtyTargets);
+            _lookup.GetEntitiesInRange(front, shower.Range, _dirtyTargets);
 
             foreach (var target in _wetTargets)
             {
@@ -120,12 +125,30 @@ public sealed partial class ShowerSystem : EntitySystem
             return;
 
         var showerXform = Transform(shower.Owner);
-        var spray = Spawn(shower.Comp.SprayPrototype, showerXform.Coordinates);
+        var position = showerXform.Coordinates.Offset(GetFront(showerXform) * shower.Comp.FrontDistance);
+        var spray = Spawn(shower.Comp.SprayPrototype, position);
 
         var sprayXform = Transform(spray);
         sprayXform.LocalRotation = showerXform.LocalRotation;
 
         shower.Comp.Spray = spray;
+    }
+
+    /// <summary>
+    /// The direction the fixture faces. Rotation 0 draws the south-facing sprite in Robust, so the
+    /// front vector has to use the same mapping to stay in sync with the sprite and the water stream.
+    /// </summary>
+    private static Vector2 GetFront(TransformComponent xform)
+    {
+        var cardinal = (int) Math.Round(xform.LocalRotation.Theta / (Math.PI / 2)) % 4;
+
+        return cardinal switch
+        {
+            0 => new Vector2(0f, -1f),
+            1 => new Vector2(1f, 0f),
+            2 => new Vector2(0f, 1f),
+            _ => new Vector2(-1f, 0f),
+        };
     }
 
     private void StopSpray(Entity<ShowerComponent> shower)

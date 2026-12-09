@@ -1,17 +1,15 @@
 - type: entity
   id: VGShower
-  parent: BaseStructure
-  placement:
-    mode: SnapgridCenter
+  parent: BaseWallmount
   components:
-  - type: Rotatable
-  - type: InteractionOutline
+  # Mounted on a wall and usable from any side, so it can be reached even when the wall itself
+  # would normally block interaction.
+  - type: WallMount
+    arc: 6.29
+    directionalVisibility: false
   - type: Sprite
     sprite: _VanGuard/Structures/Furniture/shower.rsi
-    drawdepth: Objects
-    # The fixture is a floor unit whose pipe leans onto the wall above it; shifting it down
-    # slightly keeps the pipe out of the wall instead of embedded in it.
-    offset: 0, -0.2
+    drawdepth: WallMountedItems
     layers:
     - state: shower_frame
     - state: shower
@@ -31,9 +29,6 @@
       path: /Audio/_VanGuard/Machines/shower/shower_mid1.ogg
       params:
         volume: -8
-  - type: Physics
-    bodyType: Static
-    canCollide: false
   - type: Solution
     id: tank
     solution:

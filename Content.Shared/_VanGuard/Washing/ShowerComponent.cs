@@ -38,10 +38,17 @@ public sealed partial class ShowerComponent : Component
     public float WashPerTick = 0.6f;
 
     /// <summary>
-    /// How far from the shower the water reaches.
+    /// How far from the shower the water reaches. The shower sprays both the tile it is mounted on
+    /// and the tile in front of it, so it works whether it is placed on a wall or on the floor.
     /// </summary>
     [DataField]
-    public float Range = 0.45f;
+    public float Range = 0.6f;
+
+    /// <summary>
+    /// How far in front of the fixture the water stream is drawn.
+    /// </summary>
+    [DataField]
+    public float FrontDistance = 0.5f;
 
     /// <summary>
     /// Time between spray ticks.
