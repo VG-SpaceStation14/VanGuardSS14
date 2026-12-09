@@ -23,16 +23,6 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         args.PushMarkup(Loc.GetString("contamination-examine", ("entity", ent.Owner)));
     }
 
-    public float GetContamination(Entity<ContaminationComponent?> ent)
-    {
-        return Resolve(ent, ref ent.Comp, false) ? ent.Comp.Level : 0f;
-    }
-
-    public Color GetStainColor(Entity<ContaminationComponent?> ent)
-    {
-        return Resolve(ent, ref ent.Comp, false) ? ent.Comp.StainColor : Color.Gray;
-    }
-
     /// <summary>
     /// Adds a stain of the given colour to an entity.
     /// </summary>

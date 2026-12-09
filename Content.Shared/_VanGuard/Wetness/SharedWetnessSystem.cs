@@ -24,11 +24,6 @@ public abstract partial class SharedWetnessSystem : EntitySystem
         SubscribeLocalEvent<WetnessComponent, ExaminedEvent>(OnExamined);
     }
 
-    public float GetWetness(Entity<WetnessComponent?> ent)
-    {
-        return Resolve(ent, ref ent.Comp, false) ? ent.Comp.Level : 0f;
-    }
-
     /// <summary>
     /// Adds wetness to an entity. Returns false when the entity cannot be wet or nothing was added.
     /// </summary>
@@ -38,17 +33,6 @@ public abstract partial class SharedWetnessSystem : EntitySystem
             return false;
 
         return SetWetness((ent.Owner, ent.Comp), ent.Comp.Level + amount);
-    }
-
-    /// <summary>
-    /// Removes wetness from an entity, e.g. when drying off with a towel.
-    /// </summary>
-    public bool TryDry(Entity<WetnessComponent?> ent, float amount)
-    {
-        if (!Resolve(ent, ref ent.Comp, false) || amount <= 0f || ent.Comp.Level <= 0f)
-            return false;
-
-        return SetWetness((ent.Owner, ent.Comp), ent.Comp.Level - amount);
     }
 
     /// <summary>
@@ -103,5 +87,4 @@ public abstract partial class SharedWetnessSystem : EntitySystem
         return Resolve(ent, ref ent.Comp, false)
                && ent.Comp.Level >= ent.Comp.ExtinguishThreshold;
     }
-
 }
