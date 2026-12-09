@@ -377,6 +377,32 @@ public sealed class ItemContaminationTest : GameTest
     }
 
     [Test]
+    public async Task SteppingIntoBloodOnlyDittiesTheShoes()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid shoes = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            shoes = SSpawnAtPosition("ClothingShoesColorBlack", map.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, shoes, "shoes", silent: true), Is.True);
+
+            var puddle = SSpawnAtPosition("PuddleBlood", map.GridCoords);
+            var step = new StepTriggeredOnEvent(puddle, mob);
+            SEntMan.EventBus.RaiseLocalEvent(puddle, ref step);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(GetLevel(shoes), Is.GreaterThan(0f), "walking through blood must dirty the shoes");
+            Assert.That(GetLevel(mob), Is.Zero,
+                "walking through blood must not dirty the whole body; taking the shoes off has to leave clean feet");
+        });
+    }
+
+    [Test]
     public async Task FallingIntoBloodPuddleStainsTheBody()
     {
         var map = await Pair.CreateTestMap();

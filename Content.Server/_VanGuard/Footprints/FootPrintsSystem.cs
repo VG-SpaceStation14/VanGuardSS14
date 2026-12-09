@@ -347,10 +347,14 @@ public sealed partial class FootprintSystem : EntitySystem
         color = Color.White;
         dna = string.Empty;
 
-        if (_inventory.TryGetSlotEntity(wearer, "shoes", out var shoes)
-            && TryComp<ContaminationComponent>(shoes, out var shoeContamination)
-            && shoeContamination.Level >= MinTrackContamination)
+        // Wearing shoes means the shoes decide: clean shoes on a dirty body leave clean prints,
+        // which is what "take the dirty shoes off" should feel like. Bare feet use the body stain.
+        if (_inventory.TryGetSlotEntity(wearer, "shoes", out var shoes))
         {
+            if (!TryComp<ContaminationComponent>(shoes, out var shoeContamination)
+                || shoeContamination.Level < MinTrackContamination)
+                return false;
+
             color = shoeContamination.StainColor;
             dna = shoeContamination.Dna.FirstOrDefault() ?? string.Empty;
             return true;

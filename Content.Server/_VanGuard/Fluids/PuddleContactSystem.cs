@@ -4,6 +4,7 @@ using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Fluids.Components;
+using Content.Shared.Inventory;
 using Content.Shared.Standing;
 using Content.Shared.StepTrigger.Components;
 using Content.Shared.StepTrigger.Systems;
@@ -64,6 +65,7 @@ public sealed partial class PuddleContactSystem : EntitySystem
     [Dependency] private SharedContaminationSystem _contamination = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private InventorySystem _inventory = default!;
 
     private readonly HashSet<Entity<SolutionComponent>> _nearbySolutions = new();
     private readonly HashSet<Entity<PuddleComponent>> _nearbyPuddles = new();
@@ -91,7 +93,7 @@ public sealed partial class PuddleContactSystem : EntitySystem
         _lookup.GetEntitiesInRange(xform.Coordinates, 0.4f, _nearbyPuddles);
 
         foreach (var puddle in _nearbyPuddles)
-            TryApplyPuddleContact(puddle, ent.Owner);
+            TryApplyPuddleContact(puddle, ent.Owner, fullBody: true);
     }
 
     /// <summary>
@@ -133,7 +135,7 @@ public sealed partial class PuddleContactSystem : EntitySystem
 
     private void OnPuddleStepped(Entity<PuddleComponent> puddle, ref StepTriggeredOnEvent args)
     {
-        TryApplyPuddleContact(puddle, args.Tripper);
+        TryApplyPuddleContact(puddle, args.Tripper, fullBody: false);
     }
 
     /// <summary>
@@ -142,7 +144,7 @@ public sealed partial class PuddleContactSystem : EntitySystem
     /// </summary>
     private void OnPuddleEntered(Entity<PuddleComponent> puddle, ref StartCollideEvent args)
     {
-        TryApplyPuddleContact(puddle, args.OtherEntity);
+        TryApplyPuddleContact(puddle, args.OtherEntity, fullBody: true);
     }
 
     /// <summary>
@@ -150,7 +152,7 @@ public sealed partial class PuddleContactSystem : EntitySystem
     /// </summary>
     private void OnPuddleLeft(Entity<PuddleComponent> puddle, ref EndCollideEvent args)
     {
-        TryApplyPuddleContact(puddle, args.OtherEntity);
+        TryApplyPuddleContact(puddle, args.OtherEntity, fullBody: false);
     }
 
     /// <summary>
@@ -167,18 +169,18 @@ public sealed partial class PuddleContactSystem : EntitySystem
         if (!_solutions.TryGetSolution(tile.Owner, solutionComp.Id, out _, out var solution) || solution == null)
             return;
 
-        ApplyContact(args.Tripper, solution);
+        ApplyContact(args.Tripper, solution, fullBody: false);
     }
 
-    private void TryApplyPuddleContact(Entity<PuddleComponent> puddle, EntityUid tripper)
+    private void TryApplyPuddleContact(Entity<PuddleComponent> puddle, EntityUid tripper, bool fullBody)
     {
         if (!_solutions.ResolveSolution(puddle.Owner, puddle.Comp.SolutionName, ref puddle.Comp.Solution, out var solution))
             return;
 
-        ApplyContact(tripper, solution);
+        ApplyContact(tripper, solution, fullBody);
     }
 
-    private void ApplyContact(EntityUid tripper, Solution solution)
+    private void ApplyContact(EntityUid tripper, Solution solution, bool fullBody)
     {
         if (!TryComp<WetnessComponent>(tripper, out var wetness))
             return;
@@ -211,17 +213,22 @@ public sealed partial class PuddleContactSystem : EntitySystem
 
         var amount = MathF.Min(total * ContaminationPerUnit, contamination.MaxPickupPerContact);
 
-        _contamination.TryAddContamination(
-            (tripper, contamination),
-            amount,
-            color);
+        if (fullBody)
+        {
+            _contamination.TryAddContamination((tripper, contamination), amount, color);
+            _contamination.TryStainEquipment(tripper, amount, color);
+            return;
+        }
 
-        // Shoes are what actually walked into the liquid, so they catch most of it.
-        _contamination.TryStainEquipment(
-            tripper,
-            amount,
-            color,
-            slots: ["shoes"]);
+        // Walking through only dirties the feet: the shoes if there are any, otherwise the bare
+        // feet on the body. Taking dirty shoes off must leave clean bare footprints.
+        if (_inventory.TryGetSlotEntity(tripper, "shoes", out _))
+        {
+            _contamination.TryStainEquipment(tripper, amount, color, slots: ["shoes"]);
+            return;
+        }
+
+        _contamination.TryAddContamination((tripper, contamination), amount, color);
     }
 
     private static bool IsWater(Solution solution)
