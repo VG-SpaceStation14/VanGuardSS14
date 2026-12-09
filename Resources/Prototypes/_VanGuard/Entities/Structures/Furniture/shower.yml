@@ -5,26 +5,32 @@
     mode: SnapgridCenter
   components:
   - type: Rotatable
+  - type: InteractionOutline
   - type: Sprite
     sprite: _VanGuard/Structures/Furniture/shower.rsi
     drawdepth: Objects
+    # The fixture is a floor unit whose pipe leans onto the wall above it; shifting it down
+    # slightly keeps the pipe out of the wall instead of embedded in it.
+    offset: 0, -0.2
     layers:
     - state: shower_frame
     - state: shower
   - type: ItemToggle
     soundActivate:
-      path: /Audio/Machines/machine_switch.ogg
-      params:
-        variation: 0.1
-    soundDeactivate:
-      path: /Audio/Machines/machine_switch.ogg
-      params:
-        variation: 0.1
-  - type: ItemToggleActiveSound
-    activeSound:
-      path: /Audio/Ambience/Objects/flowing_water_open.ogg
+      path: /Audio/_VanGuard/Machines/shower/shower_start.ogg
       params:
         volume: -6
+        variation: 0.05
+    soundDeactivate:
+      path: /Audio/_VanGuard/Machines/shower/shower_end.ogg
+      params:
+        volume: -6
+        variation: 0.05
+  - type: ItemToggleActiveSound
+    activeSound:
+      path: /Audio/_VanGuard/Machines/shower/shower_mid1.ogg
+      params:
+        volume: -8
   - type: Physics
     bodyType: Static
     canCollide: false

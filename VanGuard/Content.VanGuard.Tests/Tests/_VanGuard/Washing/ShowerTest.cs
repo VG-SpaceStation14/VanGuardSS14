@@ -108,13 +108,40 @@ public sealed class ShowerTest : GameTest
 
         Assert.That(await CountSprays(), Is.Zero, "an idle shower must not have a water stream");
 
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<SharedTransformSystem>().SetLocalRotation(shower, Angle.FromDegrees(90));
+        });
+
         await SetShowerActive(shower, true);
         await RunTicksSync(3);
         Assert.That(await CountSprays(), Is.EqualTo(1), "a running shower must show its water stream");
 
+        await Server.WaitAssertion(() =>
+        {
+            var showerRotation = SEntMan.GetComponent<TransformComponent>(shower).LocalRotation;
+            var spray = FindSpray();
+            Assert.That(spray, Is.Not.Null, "the water stream entity must exist");
+            var sprayRotation = SEntMan.GetComponent<TransformComponent>(spray!.Value).LocalRotation;
+            Assert.That(sprayRotation.Theta, Is.EqualTo(showerRotation.Theta).Within(0.01),
+                "the water stream must face the same way as the shower");
+        });
+
         await SetShowerActive(shower, false);
         await RunTicksSync(3);
         Assert.That(await CountSprays(), Is.Zero, "the water stream must disappear when the shower is turned off");
+    }
+
+    private EntityUid? FindSpray()
+    {
+        var query = SEntMan.EntityQueryEnumerator<MetaDataComponent>();
+        while (query.MoveNext(out var uid, out var meta))
+        {
+            if (meta.EntityPrototype?.ID == "EffectShowerSpray")
+                return uid;
+        }
+
+        return null;
     }
 
     private async Task<int> CountSprays()
