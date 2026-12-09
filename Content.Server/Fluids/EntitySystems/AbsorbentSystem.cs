@@ -1,6 +1,7 @@
 // VG-Tweak Start
 using System.Numerics;
 using Content.Shared._VanGuard.Footprints;
+using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.FixedPoint;
 using Content.Shared.Fluids.Components;
@@ -31,6 +32,13 @@ public sealed partial class AbsorbentSystem : SharedAbsorbentSystem
 
     protected override void OnAfterInteract(Entity<AbsorbentComponent> ent, ref AfterInteractEvent args)
     {
+        // VG-Tweak Start
+        // Mopping a wet person would swallow the interaction (it sets Handled), which stops the
+        // after-interact-using event the towel drying relies on. Let the towel system take it.
+        if (args.Target is { } wetTarget && HasComp<WetnessComponent>(wetTarget))
+            return;
+        // VG-Tweak End
+
         // Keep ordinary single-puddle mopping on the shared path. Area cleanup is
         // needed for footprints and for a puddle that has footprints around it.
         if (!args.Handled

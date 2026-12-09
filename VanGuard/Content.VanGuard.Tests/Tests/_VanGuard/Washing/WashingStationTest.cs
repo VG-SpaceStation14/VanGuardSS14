@@ -244,6 +244,38 @@ public sealed class WashingStationTest : GameTest
     }
 
     [Test]
+    public async Task TowelDriesThroughTheNormalInteraction()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid towel = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            towel = SSpawnAtPosition("TowelColorWhite", map.GridCoords);
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryForcePickupAnyHand(mob, towel), Is.True);
+
+            var wetness = SEntMan.GetComponent<WetnessComponent>(mob);
+            SEntMan.System<SharedWetnessSystem>().SetWetness((mob, wetness), 1f);
+
+            // Go through the real interaction path, which the absorbent mop handling used to swallow.
+            var interaction = SEntMan.System<SharedInteractionSystem>();
+            var coordinates = SEntMan.GetComponent<TransformComponent>(mob).Coordinates;
+            Assert.That(interaction.InteractDoAfter(mob, towel, mob, coordinates, true), Is.True,
+                "the towel must take the interaction instead of the mop");
+        });
+
+        await RunSeconds(1.5f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<WetnessComponent>(mob).Level, Is.LessThan(1f),
+                "a towel used through a normal click must dry the person");
+        });
+    }
+
+    [Test]
     public async Task WashingShoesClearsTheFootprintReservoir()
     {
         var map = await Pair.CreateTestMap();
