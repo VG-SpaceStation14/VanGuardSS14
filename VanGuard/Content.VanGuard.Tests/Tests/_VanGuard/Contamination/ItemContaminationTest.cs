@@ -13,6 +13,7 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Forensics.Components;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Standing;
 using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction.Events;
@@ -372,6 +373,27 @@ public sealed class ItemContaminationTest : GameTest
                 "touching a bloody item repeatedly must not cover the whole body in blood");
             Assert.That(GetLevel(crowbar), Is.LessThan(0.8f),
                 "the grime must rub off the item as it is handled");
+        });
+    }
+
+    [Test]
+    public async Task FallingIntoBloodPuddleStainsTheBody()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            SSpawnAtPosition("PuddleBlood", map.GridCoords);
+
+            SEntMan.EventBus.RaiseLocalEvent(mob, new DownedEvent());
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(GetLevel(mob), Is.GreaterThan(0f),
+                "falling over in a blood puddle must dirty the whole body");
         });
     }
 

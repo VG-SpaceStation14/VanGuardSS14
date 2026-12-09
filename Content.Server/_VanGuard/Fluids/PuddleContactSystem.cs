@@ -4,6 +4,7 @@ using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Fluids.Components;
+using Content.Shared.Standing;
 using Content.Shared.StepTrigger.Components;
 using Content.Shared.StepTrigger.Systems;
 using Robust.Shared.Physics.Events;
@@ -65,6 +66,7 @@ public sealed partial class PuddleContactSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
 
     private readonly HashSet<Entity<SolutionComponent>> _nearbySolutions = new();
+    private readonly HashSet<Entity<PuddleComponent>> _nearbyPuddles = new();
     private TimeSpan _nextSoak;
 
     public override void Initialize()
@@ -75,6 +77,21 @@ public sealed partial class PuddleContactSystem : EntitySystem
         SubscribeLocalEvent<PuddleComponent, EndCollideEvent>(OnPuddleLeft);
         SubscribeLocalEvent<PuddleComponent, StartCollideEvent>(OnPuddleEntered);
         SubscribeLocalEvent<StepTriggerComponent, StepTriggeredOnEvent>(OnLiquidTileStepped);
+        SubscribeLocalEvent<StandingStateComponent, DownedEvent>(OnDowned);
+    }
+
+    /// <summary>
+    /// Falling over in a puddle dirties the whole body, even if the character never stepped on it.
+    /// </summary>
+    private void OnDowned(Entity<StandingStateComponent> ent, ref DownedEvent args)
+    {
+        var xform = Transform(ent.Owner);
+
+        _nearbyPuddles.Clear();
+        _lookup.GetEntitiesInRange(xform.Coordinates, 0.4f, _nearbyPuddles);
+
+        foreach (var puddle in _nearbyPuddles)
+            TryApplyPuddleContact(puddle, ent.Owner);
     }
 
     /// <summary>
