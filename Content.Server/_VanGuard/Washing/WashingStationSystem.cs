@@ -43,7 +43,7 @@ public sealed partial class WashingStationSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<WashingStationComponent, GetVerbsEvent<InteractionVerb>>(OnGetVerbs);
-        SubscribeLocalEvent<WashingStationComponent, AfterInteractUsingEvent>(OnInteractUsing);
+        SubscribeLocalEvent<WashingStationComponent, InteractUsingEvent>(OnInteractUsing);
         SubscribeLocalEvent<WashingStationComponent, WashingStationDoAfterEvent>(OnWashComplete);
         SubscribeLocalEvent<WashingStationComponent, ComponentShutdown>(OnShutdown);
     }
@@ -86,9 +86,9 @@ public sealed partial class WashingStationSystem : EntitySystem
     /// <summary>
     /// Clicking a sink with a dirty item starts washing it, like scrubbing it under the tap.
     /// </summary>
-    private void OnInteractUsing(Entity<WashingStationComponent> station, ref AfterInteractUsingEvent args)
+    private void OnInteractUsing(Entity<WashingStationComponent> station, ref InteractUsingEvent args)
     {
-        if (args.Handled || !args.CanReach)
+        if (args.Handled)
             return;
 
         var item = args.Used;

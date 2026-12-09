@@ -17,11 +17,6 @@ namespace Content.Server._VanGuard.Wetness;
 public sealed partial class TowelDryingSystem : EntitySystem
 {
     /// <summary>
-    /// How much wetness one wipe removes.
-    /// </summary>
-    public const float DryPerUse = 0.25f;
-
-    /// <summary>
     /// How many units of water the towel picks up per wipe, per unit of removed wetness.
     /// </summary>
     public const float WaterPerUnit = 4f;
@@ -42,13 +37,18 @@ public sealed partial class TowelDryingSystem : EntitySystem
     {
         base.Initialize();
 
-        SubscribeLocalEvent<WetnessComponent, AfterInteractUsingEvent>(OnTowelUsed);
-        SubscribeLocalEvent<TowelDryingDoAfterEvent>(OnDryingComplete);
+        SubscribeLocalEvent<WetnessComponent, InteractUsingEvent>(OnTowelUsed);
+        SubscribeLocalEvent<WetnessComponent, TowelDryingDoAfterEvent>(OnDryingComplete);
     }
 
-    private void OnTowelUsed(Entity<WetnessComponent> ent, ref AfterInteractUsingEvent args)
+    /// <summary>
+    /// Handled on the early interaction event instead of the after-interaction one: towels are
+    /// clothing, clothing is edible in this codebase, and the eating handler runs on the
+    /// after-interaction event and would swallow the wipe.
+    /// </summary>
+    private void OnTowelUsed(Entity<WetnessComponent> ent, ref InteractUsingEvent args)
     {
-        if (args.Handled || !args.CanReach)
+        if (args.Handled)
             return;
 
         if (!HasComp<AbsorbentComponent>(args.Used))
@@ -64,7 +64,7 @@ public sealed partial class TowelDryingSystem : EntitySystem
             args.User,
             DryDelay,
             new TowelDryingDoAfterEvent(),
-            args.Used,
+            eventTarget: ent.Owner,
             target: ent.Owner,
             used: args.Used)
         {
@@ -78,15 +78,15 @@ public sealed partial class TowelDryingSystem : EntitySystem
         _doAfter.TryStartDoAfter(doAfter);
     }
 
-    private void OnDryingComplete(TowelDryingDoAfterEvent args)
+    private void OnDryingComplete(Entity<WetnessComponent> ent, ref TowelDryingDoAfterEvent args)
     {
         if (args.Cancelled || args.Handled)
             return;
 
-        if (args.Target is not { } target || args.Used is not { } towel)
+        if (args.Used is not { } towel)
             return;
 
-        if (!TryComp<WetnessComponent>(target, out var wetness) || wetness.Level <= 0f)
+        if (ent.Comp.Level <= 0f)
             return;
 
         if (!TryComp<AbsorbentComponent>(towel, out var absorbent))
@@ -94,8 +94,9 @@ public sealed partial class TowelDryingSystem : EntitySystem
 
         args.Handled = true;
 
-        var dried = MathF.Min(wetness.Level, DryPerUse);
-        _wetness.SetWetness((target, wetness), wetness.Level - dried);
+        // A towel soaks up all the water, like mopping it off the floor.
+        var dried = ent.Comp.Level;
+        _wetness.SetWetness((ent.Owner, ent.Comp), 0f);
 
         if (_solutions.TryGetSolution(towel, absorbent.SolutionName, out var solution, out _) && solution != null)
             _solutions.TryAddReagent(solution.Value, WaterReagent, FixedPoint2.New(dried * WaterPerUnit), out _);

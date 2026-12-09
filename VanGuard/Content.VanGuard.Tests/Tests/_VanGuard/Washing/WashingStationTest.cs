@@ -10,6 +10,7 @@ using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
+using Content.Shared.DoAfter;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared._VanGuard.Washing;
@@ -198,7 +199,7 @@ public sealed class WashingStationTest : GameTest
             var contamination = SEntMan.EnsureComponent<ContaminationComponent>(crowbar);
             SEntMan.System<SharedContaminationSystem>().TryAddContamination((crowbar, contamination), 0.8f, Color.Red);
 
-            var ev = new AfterInteractUsingEvent(mob, crowbar, sink, SEntMan.GetComponent<TransformComponent>(sink).Coordinates, true);
+            var ev = new InteractUsingEvent(mob, crowbar, sink, SEntMan.GetComponent<TransformComponent>(sink).Coordinates);
             SEntMan.EventBus.RaiseLocalEvent(sink, ev);
             Assert.That(ev.Handled, Is.True, "clicking the sink with a dirty item must start a wash");
         });
@@ -229,7 +230,7 @@ public sealed class WashingStationTest : GameTest
 
             Assert.That(SEntMan.System<SharedHandsSystem>().TryForcePickupAnyHand(mob, towel), Is.True);
 
-            var ev = new AfterInteractUsingEvent(mob, towel, mob, SEntMan.GetComponent<TransformComponent>(mob).Coordinates, true);
+            var ev = new InteractUsingEvent(mob, towel, mob, SEntMan.GetComponent<TransformComponent>(mob).Coordinates);
             SEntMan.EventBus.RaiseLocalEvent(mob, ev);
             Assert.That(ev.Handled, Is.True, "using a towel on a wet person must start drying them");
         });
@@ -240,6 +241,42 @@ public sealed class WashingStationTest : GameTest
         {
             Assert.That(SEntMan.GetComponent<WetnessComponent>(mob).Level, Is.LessThan(1f),
                 "the towel must remove some wetness once the wipe finishes");
+        });
+    }
+
+    [Test]
+    public async Task SinkWashesEdibleClothingThroughANormalClick()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid sink = default;
+        EntityUid jumpsuit = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            sink = SSpawnAtPosition("Sink", new EntityCoordinates(map.Grid, new Vector2(1f, 0f)));
+            jumpsuit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+
+            var contamination = SEntMan.EnsureComponent<ContaminationComponent>(jumpsuit);
+            SEntMan.System<SharedContaminationSystem>().TryAddContamination(
+                (jumpsuit, contamination), 0.8f, Color.Red);
+
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryForcePickupAnyHand(mob, jumpsuit), Is.True);
+
+            // Jumpsuits are edible in this codebase, so the eating handler must not steal the click.
+            var interaction = SEntMan.System<SharedInteractionSystem>();
+            var sinkCoords = SEntMan.GetComponent<TransformComponent>(sink).Coordinates;
+            Assert.That(interaction.InteractUsing(mob, jumpsuit, sink, sinkCoords), Is.True,
+                "clicking the sink with a dirty uniform must start washing it");
+        });
+
+        await RunSeconds(3.5f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(jumpsuit).Level, Is.Zero,
+                "the sink must wash the uniform it was used on");
         });
     }
 
@@ -262,16 +299,21 @@ public sealed class WashingStationTest : GameTest
             // Go through the real interaction path, which the absorbent mop handling used to swallow.
             var interaction = SEntMan.System<SharedInteractionSystem>();
             var coordinates = SEntMan.GetComponent<TransformComponent>(mob).Coordinates;
-            Assert.That(interaction.InteractDoAfter(mob, towel, mob, coordinates, true), Is.True,
-                "the towel must take the interaction instead of the mop");
+            Assert.That(interaction.InteractUsing(mob, towel, mob, coordinates), Is.True,
+                "the towel must take the interaction before the edible clothing handler");
+
+            Assert.That(SEntMan.TryGetComponent<DoAfterComponent>(mob, out var doAfters), Is.True,
+                "the towel must start a drying do-after");
+            Assert.That(doAfters!.DoAfters.Count, Is.EqualTo(1),
+                "the drying do-after must be running");
         });
 
         await RunSeconds(1.5f);
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.GetComponent<WetnessComponent>(mob).Level, Is.LessThan(1f),
-                "a towel used through a normal click must dry the person");
+            Assert.That(SEntMan.GetComponent<WetnessComponent>(mob).Level, Is.Zero,
+                "a towel used through a normal click must soak up all the water");
         });
     }
 
