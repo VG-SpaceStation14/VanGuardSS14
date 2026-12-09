@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Examine;
 using Content.Shared.Forensics.Components;
+using Content.Shared.Inventory;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._VanGuard.Contamination;
@@ -12,6 +13,21 @@ namespace Content.Shared._VanGuard.Contamination;
 /// </summary>
 public abstract partial class SharedContaminationSystem : EntitySystem
 {
+    /// <summary>
+    /// Slots that get stained together with their wearer.
+    /// </summary>
+    public static readonly string[] StainableSlots =
+    [
+        "outerClothing",
+        "jumpsuit",
+        "gloves",
+        "shoes",
+        "mask",
+        "head",
+    ];
+
+    [Dependency] private InventorySystem _inventory = default!;
+
     public override void Initialize()
     {
         base.Initialize();
@@ -80,6 +96,30 @@ public abstract partial class SharedContaminationSystem : EntitySystem
 
         Dirty(ent.Owner, comp);
         return true;
+    }
+
+    /// <summary>
+    /// Stains the clothing a wearer has in <see cref="StainableSlots"/>, or just the given slots.
+    /// </summary>
+    public void TryStainEquipment(
+        EntityUid wearer,
+        float amount,
+        Color color,
+        ProtoId<ReagentPrototype>? reagent = null,
+        IReadOnlyCollection<string>? dna = null,
+        string[]? slots = null)
+    {
+        if (amount <= 0f)
+            return;
+
+        foreach (var slot in slots ?? StainableSlots)
+        {
+            if (!_inventory.TryGetSlotEntity(wearer, slot, out var item))
+                continue;
+
+            var contamination = EnsureComp<ContaminationComponent>(item.Value);
+            TryAddContamination((item.Value, contamination), amount, color, reagent, dna);
+        }
     }
 
     /// <summary>

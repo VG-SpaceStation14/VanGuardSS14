@@ -8,10 +8,11 @@ using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.Damage;
+using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.Fluids.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
-using Content.Shared.Inventory;
 using Content.Shared.Item;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -42,19 +43,6 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     ];
 
     /// <summary>
-    /// Slots that catch a splash together with the wearer.
-    /// </summary>
-    private static readonly string[] SplashSlots =
-    [
-        "outerClothing",
-        "jumpsuit",
-        "gloves",
-        "shoes",
-        "mask",
-        "head",
-    ];
-
-    /// <summary>
     /// How much grime is rubbed off on whatever a dirty entity touches.
     /// </summary>
     private const float ContactTransfer = 0.12f;
@@ -69,7 +57,6 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     /// </summary>
     private static readonly TimeSpan BleedStainInterval = TimeSpan.FromSeconds(5);
 
-    [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -86,6 +73,8 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
         SubscribeLocalEvent<ContaminationComponent, ContactInteractionEvent>(OnContact);
         SubscribeLocalEvent<ContaminationComponent, SolutionChangedEvent>(OnBloodChanged);
         SubscribeLocalEvent<PuddleFootprintComponent, SolutionChangedEvent>(OnPuddleChanged);
+        SubscribeLocalEvent<ItemComponent, MeleeHitEvent>(OnWeaponMeleeHit);
+        SubscribeLocalEvent<ContaminationComponent, MeleeHitEvent>(OnBodyMeleeHit);
     }
 
     /// <summary>
@@ -184,6 +173,73 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     }
 
     /// <summary>
+    /// Hitting someone with a weapon bloodies the weapon.
+    /// </summary>
+    private void OnWeaponMeleeHit(Entity<ItemComponent> weapon, ref MeleeHitEvent args)
+    {
+        if (!args.IsHit)
+            return;
+
+        ApplyMeleeStain(weapon.Owner, args.User, args.HitEntities, args.BaseDamage);
+    }
+
+    /// <summary>
+    /// Unarmed attacks are raised on the attacker itself, which bloodies the hands and clothing.
+    /// Weapons are handled above, so an already bloody weapon is not stained twice.
+    /// </summary>
+    private void OnBodyMeleeHit(Entity<ContaminationComponent> attacker, ref MeleeHitEvent args)
+    {
+        if (!args.IsHit || HasComp<ItemComponent>(attacker.Owner))
+            return;
+
+        ApplyMeleeStain(attacker.Owner, attacker.Owner, args.HitEntities, args.BaseDamage);
+    }
+
+    /// <summary>
+    /// Violence leaves blood on everything involved, like in the reference: the weapon, the attacker's
+    /// gloves and clothing, and the victim's clothing.
+    /// </summary>
+    private void ApplyMeleeStain(EntityUid weapon, EntityUid user, IReadOnlySet<EntityUid> hitEntities, DamageSpecifier damage)
+    {
+        if (!HasBloodyDamage(damage))
+            return;
+
+        foreach (var hit in hitEntities)
+        {
+            if (!TryComp<BloodstreamComponent>(hit, out var blood))
+                continue;
+
+            if (!_solutions.ResolveSolution(hit, blood.BloodSolutionName, ref blood.BloodSolution, out var solution))
+                continue;
+
+            if (solution.Contents.Count == 0)
+                continue;
+
+            var color = solution.GetColor(ProtoMan);
+            var reagent = solution.Contents[0].Reagent.Prototype;
+            var dna = GetSolutionDna(solution);
+
+            if (weapon != user)
+                Stain(weapon, 0.35f, color, reagent, dna);
+            else
+                Stain(user, 0.15f, color, reagent, dna);
+
+            StainEquipment(user, 0.12f, color, reagent, dna);
+            Stain(user, 0.08f, color, reagent, dna);
+            StainEquipment(hit, 0.15f, color, reagent, dna);
+
+            break;
+        }
+    }
+
+    private static bool HasBloodyDamage(DamageSpecifier damage)
+    {
+        return damage.DamageDict.TryGetValue("Blunt", out var blunt) && blunt.Value > 0
+               || damage.DamageDict.TryGetValue("Slash", out var slash) && slash.Value > 0
+               || damage.DamageDict.TryGetValue("Piercing", out var pierce) && pierce.Value > 0;
+    }
+
+    /// <summary>
     /// Items lying in a puddle of something that is not water slowly soak it up.
     /// </summary>
     private void OnPuddleChanged(Entity<PuddleFootprintComponent> puddle, ref SolutionChangedEvent args)
@@ -240,13 +296,7 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
 
     private void StainEquipment(EntityUid wearer, float amount, Color color, ProtoId<ReagentPrototype>? reagent, IReadOnlyCollection<string>? dna)
     {
-        foreach (var slot in SplashSlots)
-        {
-            if (!_inventory.TryGetSlotEntity(wearer, slot, out var item))
-                continue;
-
-            Stain(item.Value, amount, color, reagent, dna);
-        }
+        TryStainEquipment(wearer, amount, color, reagent, dna);
     }
 
     private void StainHeld(EntityUid holder, float amount, Color color, ProtoId<ReagentPrototype>? reagent, IReadOnlyCollection<string>? dna)

@@ -77,9 +77,18 @@ public sealed partial class PuddleContactSystem : EntitySystem
         if (color.A <= 0f)
             return;
 
+        var amount = MathF.Min(total * ContaminationPerUnit, contamination.MaxPickupPerContact);
+
         _contamination.TryAddContamination(
             (args.Tripper, contamination),
-            MathF.Min(total * ContaminationPerUnit, contamination.MaxPickupPerContact),
+            amount,
             color);
+
+        // Shoes are what actually walked into the puddle, so they catch most of it.
+        _contamination.TryStainEquipment(
+            args.Tripper,
+            amount,
+            color,
+            slots: ["shoes"]);
     }
 }

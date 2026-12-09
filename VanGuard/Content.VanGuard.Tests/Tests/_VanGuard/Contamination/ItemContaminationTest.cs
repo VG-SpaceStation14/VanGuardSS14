@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Shared._VanGuard.Contamination;
@@ -7,7 +8,11 @@ using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.StepTrigger.Systems;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Prototypes;
 using Content.Shared.Forensics.Components;
+using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory;
@@ -26,6 +31,7 @@ namespace Content.IntegrationTests.Tests._VanGuard.Contamination;
 public sealed class ItemContaminationTest : GameTest
 {
     private static readonly ProtoId<ReagentPrototype> BloodReagent = "Blood";
+    private static readonly ProtoId<DamageTypePrototype> SlashDamage = "Slash";
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
 
     private const string StainShader = "VGStain";
@@ -257,6 +263,78 @@ public sealed class ItemContaminationTest : GameTest
             Assert.That(sprite.LayerData.Any(layer => layer.ShaderPrototype?.Id == StainShader), Is.False,
                 "washing must remove the stain shader without leaving artefacts");
         });
+    }
+
+    [Test]
+    public async Task KnifeHitBloodiesWeaponGlovesAndClothing()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid attacker = default;
+        EntityUid victim = default;
+        EntityUid knife = default;
+        EntityUid gloves = default;
+        EntityUid victimSuit = default;
+
+        await Server.WaitPost(() =>
+        {
+            attacker = SSpawnAtPosition("MobHuman", map.GridCoords);
+            victim = SSpawnAtPosition("MobHuman", map.GridCoords);
+            knife = SSpawnAtPosition("CombatKnife", map.GridCoords);
+            gloves = SSpawnAtPosition("ClothingHandsGlovesLatex", map.GridCoords);
+            victimSuit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+
+            var inventory = SEntMan.System<InventorySystem>();
+            Assert.That(inventory.TryEquip(attacker, attacker, gloves, "gloves", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(victim, victim, victimSuit, "jumpsuit", silent: true), Is.True);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(10));
+            var ev = new MeleeHitEvent(new HashSet<EntityUid> { victim }, attacker, knife, damage, null);
+            SEntMan.EventBus.RaiseLocalEvent(knife, ev);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(GetLevel(knife), Is.GreaterThan(0f), "a knife that cut someone must be bloody");
+            Assert.That(GetLevel(gloves), Is.GreaterThan(0f), "the attacker's gloves must be bloody");
+            Assert.That(GetLevel(victimSuit), Is.GreaterThan(0f), "the victim's clothing must be bloody");
+        });
+    }
+
+    [Test]
+    public async Task WalkingThroughBloodStainsTheShoes()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid shoes = default;
+        EntityUid puddle = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            shoes = SSpawnAtPosition("ClothingShoesColorBlack", map.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, shoes, "shoes", silent: true), Is.True);
+
+            puddle = SSpawnAtPosition("PuddleBlood", map.GridCoords);
+            var step = new StepTriggeredOnEvent(puddle, mob);
+            SEntMan.EventBus.RaiseLocalEvent(puddle, ref step);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(GetLevel(shoes), Is.GreaterThan(0f), "walking through blood must stain the shoes");
+        });
+    }
+
+    private float GetLevel(EntityUid uid)
+    {
+        return SEntMan.TryGetComponent<ContaminationComponent>(uid, out var contamination)
+            ? contamination.Level
+            : 0f;
     }
 
     [Test]
