@@ -3,6 +3,7 @@ using Content.Shared._VanGuard.Footprints;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Robust.Shared.Containers;
 using Content.Shared.Inventory;
 
 namespace Content.Shared._VanGuard.Washing;
@@ -34,6 +35,7 @@ public abstract partial class SharedWashingSystem : EntitySystem
     [Dependency] private SharedContaminationSystem _contamination = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
 
     /// <summary>
     /// Wets the entity, rinses contamination off its body and worn clothing, and clears the liquids
@@ -57,6 +59,11 @@ public abstract partial class SharedWashingSystem : EntitySystem
         }
 
         ClearFootprintLiquids(target);
+
+        // Washing a worn item (shoes, for example) must also clean the tracks it leaves. The
+        // footprint emitter lives on the wearer, not on the item, so its reservoir is cleared here.
+        if (_container.TryGetContainingContainer(target, out var container) && container.Owner != target)
+            ClearFootprintLiquids(container.Owner);
     }
 
     private void WashEquipment(EntityUid wearer, float amount)

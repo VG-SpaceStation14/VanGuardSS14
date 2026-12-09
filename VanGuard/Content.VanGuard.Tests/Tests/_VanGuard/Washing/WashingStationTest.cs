@@ -12,6 +12,7 @@ using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared._VanGuard.Washing;
 using Content.Shared.Inventory;
 using Content.Shared.Verbs;
 using Content.IntegrationTests.Fixtures;
@@ -226,15 +227,49 @@ public sealed class WashingStationTest : GameTest
             var wetness = SEntMan.GetComponent<WetnessComponent>(mob);
             SEntMan.System<SharedWetnessSystem>().SetWetness((mob, wetness), 1f);
 
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryForcePickupAnyHand(mob, towel), Is.True);
+
             var ev = new AfterInteractUsingEvent(mob, towel, mob, SEntMan.GetComponent<TransformComponent>(mob).Coordinates, true);
             SEntMan.EventBus.RaiseLocalEvent(mob, ev);
-            Assert.That(ev.Handled, Is.True, "using a towel on a wet person must dry them");
+            Assert.That(ev.Handled, Is.True, "using a towel on a wet person must start drying them");
         });
+
+        await RunSeconds(1.5f);
 
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.GetComponent<WetnessComponent>(mob).Level, Is.LessThan(1f),
-                "the towel must remove some wetness");
+                "the towel must remove some wetness once the wipe finishes");
+        });
+    }
+
+    [Test]
+    public async Task WashingShoesClearsTheFootprintReservoir()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid shoes = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            shoes = SSpawnAtPosition("ClothingShoesColorBlack", map.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, shoes, "shoes", silent: true), Is.True);
+
+            // Fill the reservoir as if the character had walked through a puddle.
+            var solutions = SEntMan.System<SharedSolutionContainerSystem>();
+            Assert.That(solutions.TryGetSolution(mob, "foots", out var foots, out _), Is.True);
+            solutions.TryAddReagent(foots!.Value, "Water", FixedPoint2.New(5), out _);
+
+            SEntMan.System<SharedWashingSystem>().Wash(shoes, 0f, 1f, washEquipment: false);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var solutions = SEntMan.System<SharedSolutionContainerSystem>();
+            Assert.That(solutions.TryGetSolution(mob, "foots", out _, out var foots), Is.True);
+            Assert.That(foots!.Volume.Float(), Is.Zero,
+                "washing the shoes must clear the liquids that leave tracks behind");
         });
     }
 

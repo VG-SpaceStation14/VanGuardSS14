@@ -114,6 +114,25 @@ public sealed class WetnessTest : GameTest
     }
 
     [Test]
+    public async Task StandingOnAWaterTileWetsTheCharacter()
+    {
+        var (mob, map) = await SpawnMob();
+
+        await Server.WaitPost(() =>
+        {
+            SSpawnAtPosition("FloorWaterEntity", new EntityCoordinates(map.Grid, Vector2.Zero));
+        });
+
+        await RunSeconds(2.5f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<WetnessComponent>(mob).Level, Is.GreaterThan(0f),
+                "standing on a water tile must wet the character");
+        });
+    }
+
+    [Test]
     public async Task SteppingIntoWaterPuddleDoesNotMakeTheMobDirty()
     {
         var (mob, map) = await SpawnMob();

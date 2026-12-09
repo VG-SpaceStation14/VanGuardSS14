@@ -2,19 +2,23 @@ using System.Linq;
 using System.Numerics;
 using Content.Server.Atmos.Components;
 using Content.Server.Gravity;
+using Content.Shared._VanGuard.Contamination;
 using Content.Shared._VanGuard.Footprints;
 using Content.Shared.Chasm;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Components.SolutionManager;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Fluids;
+using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
+using Content.Shared.Forensics.Components;
 using Content.Shared.Inventory;
 using Content.Shared.Standing;
 using Robust.Server.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
 namespace Content.Server._VanGuard.Footprints;
@@ -26,6 +30,13 @@ public sealed partial class FootprintSystem : EntitySystem
 {
     private const int MaxFootprintsOnTile = 6;
     private const int MaxDragMarksOnTile = 3;
+
+    /// <summary>
+    /// Contamination above this leaves visible tracks even when no liquid is on the feet.
+    /// </summary>
+    private const float MinTrackContamination = 0.15f;
+
+    private static readonly ProtoId<ReagentPrototype> BloodReagent = "Blood";
 
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
@@ -102,10 +113,28 @@ public sealed partial class FootprintSystem : EntitySystem
             return;
 
         var standing = !_standing.TryComp(ent, out var pose) || pose.Standing;
-        if (!TryResolveEmitterSolution(ent, manager, standing, out var solution, out var solutionEnt))
-            return;
 
-        if (solution.Volume <= 0
+        Solution? solution = null;
+        Entity<SolutionComponent>? solutionEnt = null;
+        var stainColor = Color.White;
+        var stainDna = string.Empty;
+        var hasSource = false;
+
+        if (TryResolveEmitterSolution(ent, manager, standing, out var emitterSolution, out var emitterSolutionEnt)
+            && emitterSolution.Volume > 0)
+        {
+            solution = emitterSolution;
+            solutionEnt = emitterSolutionEnt;
+            hasSource = true;
+        }
+        else if (TryGetStainTrack(ent.Owner, out stainColor, out stainDna))
+        {
+            // A bloody or dirty character tracks the stain itself, not only liquids picked up from
+            // puddles, so washing the shoes stops the prints even without a puddle involved.
+            hasSource = true;
+        }
+
+        if (!hasSource
             || !_bodies.TryComp(ent, out var body)
             || body.BodyStatus == BodyStatus.InAir
             || _gravity.IsWeightless(ent.Owner))
@@ -128,7 +157,7 @@ public sealed partial class FootprintSystem : EntitySystem
             return;
 
         ent.Comp.IsRightStep = !ent.Comp.IsRightStep;
-        var print = CreatePrint(gridUid, ent, solution, xform, standing);
+        var print = CreatePrint(gridUid, ent, solution, stainColor, stainDna, xform, standing);
         ConfigurePrint(print, ent, solution, solutionEnt, xform, standing);
         ent.Comp.LastStepPosition = xform.LocalPosition;
     }
@@ -259,12 +288,16 @@ public sealed partial class FootprintSystem : EntitySystem
     private EntityUid CreatePrint(
         EntityUid grid,
         Entity<FootprintEmitterComponent> emitter,
-        Solution solution,
+        Solution? solution,
+        Color stainColor,
+        string stainDna,
         TransformComponent xform,
         bool standing)
     {
         var coordinates = PrintCoordinates(grid, emitter.Comp, xform, standing);
         var print = Spawn(standing ? emitter.Comp.FootprintPrototype : emitter.Comp.DragMarkPrototype, coordinates);
+
+        var color = solution != null ? _puddles.GetSolutionColor(solution) : stainColor;
 
         if (!TryComp<AppearanceComponent>(print, out var appearance))
             return print;
@@ -272,10 +305,66 @@ public sealed partial class FootprintSystem : EntitySystem
         var type = standing ? ClassifyPrint(emitter.Owner) : FootprintVisualType.DragMark;
         var state = RandomState(type, emitter.Comp);
         _appearance.SetData(print, FootprintVisualParameter.VisualState, state, appearance);
+        _appearance.SetData(print, FootprintVisualParameter.TrackColor, color, appearance);
 
-        _appearance.SetData(print, FootprintVisualParameter.TrackColor, _puddles.GetSolutionColor(solution), appearance);
+        if (solution == null)
+            AddBloodEvidence(print, stainDna);
 
         return print;
+    }
+
+    /// <summary>
+    /// A track left by a stained character carries blood and the matching DNA, so it can be swabbed
+    /// like any other piece of evidence.
+    /// </summary>
+    private void AddBloodEvidence(EntityUid print, string dna)
+    {
+        if (TryComp<FootprintComponent>(print, out var printComp)
+            && _solutions.ResolveSolution(print, printComp.ContainerName, ref printComp.SolutionContainer, out _)
+            && printComp.SolutionContainer is { } solutionEnt)
+        {
+            var data = dna.Length > 0
+                ? new List<ReagentData> { new DnaData { DNA = dna } }
+                : null;
+
+            _solutions.TryAddReagent(solutionEnt, BloodReagent, FixedPoint2.New(1), null, data);
+        }
+
+        if (dna.Length > 0)
+        {
+            var forensics = EnsureComp<ForensicsComponent>(print);
+            if (forensics.DNAs.Add(dna))
+                Dirty(print, forensics);
+        }
+    }
+
+    /// <summary>
+    /// Contamination of the shoes (or, if the feet are bare, of the body) that a track can come
+    /// from.
+    /// </summary>
+    private bool TryGetStainTrack(EntityUid wearer, out Color color, out string dna)
+    {
+        color = Color.White;
+        dna = string.Empty;
+
+        if (_inventory.TryGetSlotEntity(wearer, "shoes", out var shoes)
+            && TryComp<ContaminationComponent>(shoes, out var shoeContamination)
+            && shoeContamination.Level >= MinTrackContamination)
+        {
+            color = shoeContamination.StainColor;
+            dna = shoeContamination.Dna.FirstOrDefault() ?? string.Empty;
+            return true;
+        }
+
+        if (TryComp<ContaminationComponent>(wearer, out var body)
+            && body.Level >= MinTrackContamination)
+        {
+            color = body.StainColor;
+            dna = body.Dna.FirstOrDefault() ?? string.Empty;
+            return true;
+        }
+
+        return false;
     }
 
     private EntityCoordinates PrintCoordinates(
@@ -322,8 +411,8 @@ public sealed partial class FootprintSystem : EntitySystem
     private void ConfigurePrint(
         EntityUid print,
         Entity<FootprintEmitterComponent> emitter,
-        Solution solution,
-        Entity<SolutionComponent> emitterSolution,
+        Solution? solution,
+        Entity<SolutionComponent>? emitterSolution,
         TransformComponent xform,
         bool standing)
     {
@@ -334,13 +423,15 @@ public sealed partial class FootprintSystem : EntitySystem
                 : (xform.LocalPosition - emitter.Comp.LastStepPosition).ToAngle() + Angle.FromDegrees(-90f);
         }
 
-        if (solution.Volume <= 0
+        if (solution == null
+            || emitterSolution == null
+            || solution.Volume <= 0
             || !_prints.TryComp(print, out var printComp)
             || !_solutions.ResolveSolution(print, printComp.ContainerName, ref printComp.SolutionContainer, out _))
             return;
 
         var volume = standing ? emitter.Comp.TransferVolumeFoot : emitter.Comp.TransferVolumeDragMark;
-        var split = _solutions.SplitSolution(emitterSolution, volume);
+        var split = _solutions.SplitSolution(emitterSolution.Value, volume);
         _solutions.AddSolution(printComp.SolutionContainer!.Value, split);
     }
 }
