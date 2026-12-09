@@ -1,0 +1,44 @@
+// Procedural stain overlay for VG contamination.
+// The layer samples the item's own sprite, so stains are clipped to the item's shape, transparency
+// and bounds no matter which sprite, state, direction or layer the item uses. The stain pattern is
+// value noise in sprite space, so it stays put while the item is worn, dropped or moved.
+
+uniform highp vec4 stain_color;
+uniform highp float stain_seed;
+
+highp float vg_hash(highp vec2 p)
+{
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+highp float vg_noise(highp vec2 p)
+{
+    highp vec2 i = floor(p);
+    highp vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+
+    highp float a = vg_hash(i);
+    highp float b = vg_hash(i + vec2(1.0, 0.0));
+    highp float c = vg_hash(i + vec2(0.0, 1.0));
+    highp float d = vg_hash(i + vec2(1.0, 1.0));
+
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+void fragment()
+{
+    highp vec4 color = zTexture(UV);
+
+    // UV2 is quad space, so the same item always gets the same pattern and different items get
+    // different ones through the seed.
+    highp vec2 p = UV2 * 7.0 + vec2(stain_seed * 37.0, stain_seed * 19.0);
+    highp float n = vg_noise(p) * 0.62 + vg_noise(p * 2.3 + vec2(11.0, 17.0)) * 0.38;
+
+    // Soft, uneven edges: liquid soaks into cloth instead of forming perfect circles.
+    highp float mask = smoothstep(0.40, 0.58, n);
+
+    highp vec3 rgb = mix(color.rgb, stain_color.rgb, mask * stain_color.a);
+    COLOR = vec4(rgb, color.a);
+}

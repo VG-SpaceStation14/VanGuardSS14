@@ -1,0 +1,299 @@
+#nullable enable
+using System.Linq;
+using System.Numerics;
+using Content.Shared._VanGuard.Contamination;
+using Content.Shared._VanGuard.Washing;
+using Content.Shared.Chemistry;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.Reagent;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Forensics.Components;
+using Content.Shared.FixedPoint;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Inventory;
+using Content.IntegrationTests.Fixtures;
+using NUnit.Framework;
+using Robust.Client.GameObjects;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+
+namespace Content.IntegrationTests.Tests._VanGuard.Contamination;
+
+[TestFixture]
+[NonParallelizable]
+public sealed class ItemContaminationTest : GameTest
+{
+    private static readonly ProtoId<ReagentPrototype> BloodReagent = "Blood";
+    private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
+
+    private const string StainShader = "VGStain";
+    private const string TestDna = "vanguard-test-dna";
+
+    public override PoolSettings PoolSettings => new()
+    {
+        Connected = true,
+        Dirty = true,
+    };
+
+    [Test]
+    public async Task BloodSplashStainsWornClothing()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid suit = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            suit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, suit, "jumpsuit", silent: true), Is.True);
+
+            SplashBlood(mob, 20);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<ContaminationComponent>(suit), Is.True,
+                "clothing must pick up the stain of a blood splash on its wearer");
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(suit).Level, Is.GreaterThan(0f));
+        });
+    }
+
+    [Test]
+    public async Task StainedItemCarriesReagentAndDnaEvidence()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid crowbar = default;
+
+        await Server.WaitPost(() =>
+        {
+            crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);
+            SplashBlood(crowbar, 20, TestDna);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var contamination = SEntMan.GetComponent<ContaminationComponent>(crowbar);
+            Assert.That(contamination.Reagents, Contains.Item(BloodReagent),
+                "the stain must remember which reagent caused it");
+            Assert.That(contamination.Dna, Contains.Item(TestDna),
+                "the stain must remember the DNA that came with the blood");
+
+            Assert.That(SEntMan.GetComponent<ForensicsComponent>(crowbar).DNAs, Contains.Item(TestDna),
+                "the DNA must be visible to the existing forensic scanner");
+        });
+    }
+
+    [Test]
+    public async Task WashingRemovesStainAndItsEvidence()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid crowbar = default;
+
+        await Server.WaitPost(() =>
+        {
+            crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);
+            SplashBlood(crowbar, 20, TestDna);
+        });
+
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<SharedWashingSystem>().Wash(crowbar, 0f, 1f);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var contamination = SEntMan.GetComponent<ContaminationComponent>(crowbar);
+            Assert.That(contamination.Level, Is.Zero, "washing must remove the stain");
+            Assert.That(contamination.Dna, Is.Empty, "washing must forget the stain DNA");
+            Assert.That(contamination.Reagents, Is.Empty, "washing must forget the stain reagents");
+
+            Assert.That(SEntMan.GetComponent<ForensicsComponent>(crowbar).DNAs, Does.Not.Contain(TestDna),
+                "washing must destroy the evidence that came from the stain");
+        });
+    }
+
+    [Test]
+    public async Task TouchingStainsTheToolAndTheHands()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid crowbar = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);
+
+            var mobContamination = SEntMan.GetComponent<ContaminationComponent>(mob);
+            SEntMan.System<SharedContaminationSystem>().TryAddContamination(
+                (mob, mobContamination), 0.9f, Color.Red, BloodReagent);
+
+            var ev = new ContactInteractionEvent(crowbar);
+            SEntMan.EventBus.RaiseLocalEvent(mob, ev);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<ContaminationComponent>(crowbar), Is.True,
+                "a dirty hand must leave a stain on the tool it touches");
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(crowbar).Level, Is.GreaterThan(0f));
+        });
+    }
+
+    [Test]
+    public async Task StainedItemGetsStainShaderOnTheClient()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid crowbar = default;
+
+        await Server.WaitPost(() =>
+        {
+            crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);
+            SplashBlood(crowbar, 20);
+        });
+
+        await RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientCrowbar = ToClientUid(crowbar);
+            Assert.That(CEntMan.TryGetComponent<SpriteComponent>(clientCrowbar, out var sprite), Is.True);
+
+            var stained = sprite!.LayerData.Any(layer => layer.ShaderPrototype?.Id == StainShader);
+            Assert.That(stained, Is.True,
+                "stained items must draw the stain shader over their own sprite instead of a tinted square");
+        });
+    }
+
+    [Test]
+    public async Task StainedClothingIsDrawnStainedOnTheWearer()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid suit = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            suit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, suit, "jumpsuit", silent: true), Is.True);
+
+            SplashBlood(mob, 20);
+        });
+
+        await RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientMob = ToClientUid(mob);
+            Assert.That(CEntMan.TryGetComponent<SpriteComponent>(clientMob, out var sprite), Is.True);
+
+            var stained = sprite!.LayerData.Any(layer => layer.ShaderPrototype?.Id == StainShader);
+            Assert.That(stained, Is.True,
+                "worn clothing must be stained through the layer the wearer renders, not only on the item itself");
+        });
+    }
+
+    [Test]
+    public async Task ItemsLyingInBloodGetStained()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid crowbar = default;
+
+        await Server.WaitPost(() =>
+        {
+            SSpawnAtPosition("PuddleBlood", map.GridCoords);
+            crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);
+        });
+
+        await RunSeconds(2f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<ContaminationComponent>(crowbar), Is.True,
+                "an item lying in a blood puddle must soak some of it up");
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(crowbar).Level, Is.GreaterThan(0f));
+        });
+    }
+
+    [Test]
+    public async Task WashingRemovesTheStainShaderFromWornClothing()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            var suit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, suit, "jumpsuit", silent: true), Is.True);
+            SplashBlood(mob, 20);
+        });
+
+        await RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientMob = ToClientUid(mob);
+            var sprite = CEntMan.GetComponent<SpriteComponent>(clientMob);
+            Assert.That(sprite.LayerData.Any(layer => layer.ShaderPrototype?.Id == StainShader), Is.True,
+                "the stain must be visible before washing");
+        });
+
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<SharedWashingSystem>().Wash(mob, 0f, 1f);
+        });
+
+        await RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientMob = ToClientUid(mob);
+            var sprite = CEntMan.GetComponent<SpriteComponent>(clientMob);
+            Assert.That(sprite.LayerData.Any(layer => layer.ShaderPrototype?.Id == StainShader), Is.False,
+                "washing must remove the stain shader without leaving artefacts");
+        });
+    }
+
+    [Test]
+    public async Task WaterPuddleDoesNotStainItems()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid crowbar = default;
+
+        await Server.WaitPost(() =>
+        {
+            crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);
+            var water = new Solution();
+            water.AddReagent(WaterReagent, FixedPoint2.New(20));
+            SEntMan.System<ReactiveSystem>().DoEntityReaction(crowbar, water, ReactionMethod.Touch);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<ContaminationComponent>(crowbar), Is.False,
+                "clean water must not add a stain");
+        });
+    }
+
+    private void SplashBlood(EntityUid target, int amount, string? dna = null)
+    {
+        var solution = new Solution();
+
+        if (dna == null)
+        {
+            solution.AddReagent(BloodReagent, FixedPoint2.New(amount));
+        }
+        else
+        {
+            var id = new ReagentId(BloodReagent, [new DnaData { DNA = dna }]);
+            solution.AddReagent(id, FixedPoint2.New(amount));
+        }
+
+        SEntMan.System<ReactiveSystem>().DoEntityReaction(target, solution, ReactionMethod.Touch);
+    }
+}

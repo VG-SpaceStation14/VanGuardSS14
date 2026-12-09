@@ -1,9 +1,13 @@
+using System.Linq;
+using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Examine;
+using Content.Shared.Forensics.Components;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._VanGuard.Contamination;
 
 /// <summary>
-/// Shared API for the contamination state. Sources and step handling live in
+/// Shared API for the contamination state. Sources live in
 /// <see cref="Content.Server._VanGuard.Contamination.ContaminationSystem"/>.
 /// </summary>
 public abstract partial class SharedContaminationSystem : EntitySystem
@@ -20,7 +24,14 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         if (!args.IsInDetailsRange || ent.Comp.Level < 0.05f)
             return;
 
-        args.PushMarkup(Loc.GetString("contamination-examine", ("entity", ent.Owner)));
+        if (ent.Comp.Reagents.Count == 0)
+        {
+            args.PushMarkup(Loc.GetString("contamination-examine", ("entity", ent.Owner)));
+            return;
+        }
+
+        var names = string.Join(", ", ent.Comp.Reagents.Select(reagent => ProtoMan.Index(reagent).LocalizedName));
+        args.PushMarkup(Loc.GetString("contamination-examine-stained", ("entity", ent.Owner), ("reagents", names)));
     }
 
     /// <summary>
@@ -28,9 +39,15 @@ public abstract partial class SharedContaminationSystem : EntitySystem
     /// </summary>
     /// <remarks>
     /// Stains are blended by weight so that a bloodied entity that later crawls through oil ends up
-    /// with a mixed colour instead of whichever stain happened last.
+    /// with a mixed colour instead of whichever stain happened last. When a reagent and its DNA are
+    /// passed in, they are remembered so that the stain can be investigated and later washed away.
     /// </remarks>
-    public bool TryAddContamination(Entity<ContaminationComponent?> ent, float amount, Color color)
+    public bool TryAddContamination(
+        Entity<ContaminationComponent?> ent,
+        float amount,
+        Color color,
+        ProtoId<ReagentPrototype>? reagent = null,
+        IReadOnlyCollection<string>? dna = null)
     {
         if (!Resolve(ent, ref ent.Comp, false) || amount <= 0f)
             return false;
@@ -46,18 +63,73 @@ public abstract partial class SharedContaminationSystem : EntitySystem
             : Color.InterpolateBetween(comp.StainColor, color, amount / total);
 
         comp.Level = Math.Clamp(total, 0f, ContaminationComponent.MaxLevel);
+
+        if (reagent != null)
+            comp.Reagents.Add(reagent.Value);
+
+        if (dna != null)
+        {
+            foreach (var strand in dna)
+            {
+                if (!comp.Dna.Add(strand))
+                    continue;
+
+                AddForensicDna(ent.Owner, strand);
+            }
+        }
+
+        Dirty(ent.Owner, comp);
         return true;
     }
 
     /// <summary>
     /// Washes contamination off an entity. <paramref name="amount"/> is in contamination units.
     /// </summary>
+    /// <remarks>
+    /// Washing a stain away also removes the DNA evidence that came with it, which is what makes
+    /// cleaning up after a crime meaningful.
+    /// </remarks>
     public bool TryWash(Entity<ContaminationComponent?> ent, float amount)
     {
         if (!Resolve(ent, ref ent.Comp, false) || amount <= 0f || ent.Comp.Level <= 0f)
             return false;
 
-        ent.Comp.Level = Math.Max(0f, ent.Comp.Level - amount);
+        var comp = ent.Comp;
+        comp.Level = Math.Max(0f, comp.Level - amount);
+
+        if (comp.Level <= 0f)
+        {
+            RemoveForensicDna(ent.Owner, comp.Dna);
+            comp.Dna.Clear();
+            comp.Reagents.Clear();
+        }
+
+        Dirty(ent.Owner, comp);
         return true;
+    }
+
+    private void AddForensicDna(EntityUid uid, string dna)
+    {
+        var forensics = EnsureComp<ForensicsComponent>(uid);
+        if (!forensics.DNAs.Add(dna))
+            return;
+
+        Dirty(uid, forensics);
+    }
+
+    private void RemoveForensicDna(EntityUid uid, IEnumerable<string> dna)
+    {
+        if (dna is not ICollection<string> { Count: > 0 } strands)
+            return;
+
+        if (!TryComp<ForensicsComponent>(uid, out var forensics))
+            return;
+
+        var removed = false;
+        foreach (var strand in strands)
+            removed |= forensics.DNAs.Remove(strand);
+
+        if (removed)
+            Dirty(uid, forensics);
     }
 }
