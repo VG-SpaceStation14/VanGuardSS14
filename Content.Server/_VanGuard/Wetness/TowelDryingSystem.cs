@@ -1,7 +1,7 @@
 using Content.Shared._VanGuard.Wetness;
-using Content.Shared.Audio;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.DoAfter;
 using Content.Shared.FixedPoint;
 using Content.Shared.Fluids;
 using Content.Shared.Interaction;
@@ -26,17 +26,24 @@ public sealed partial class TowelDryingSystem : EntitySystem
     /// </summary>
     public const float WaterPerUnit = 4f;
 
+    /// <summary>
+    /// How long one wipe takes.
+    /// </summary>
+    public static readonly TimeSpan DryDelay = TimeSpan.FromSeconds(1);
+
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
 
     [Dependency] private SharedWetnessSystem _wetness = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedDoAfterSystem _doAfter = default!;
 
     public override void Initialize()
     {
         base.Initialize();
 
         SubscribeLocalEvent<WetnessComponent, AfterInteractUsingEvent>(OnTowelUsed);
+        SubscribeLocalEvent<TowelDryingDoAfterEvent>(OnDryingComplete);
     }
 
     private void OnTowelUsed(Entity<WetnessComponent> ent, ref AfterInteractUsingEvent args)
@@ -44,7 +51,7 @@ public sealed partial class TowelDryingSystem : EntitySystem
         if (args.Handled || !args.CanReach)
             return;
 
-        if (!TryComp<AbsorbentComponent>(args.Used, out var absorbent))
+        if (!HasComp<AbsorbentComponent>(args.Used))
             return;
 
         if (ent.Comp.Level <= 0f)
@@ -52,12 +59,47 @@ public sealed partial class TowelDryingSystem : EntitySystem
 
         args.Handled = true;
 
-        var dried = MathF.Min(ent.Comp.Level, DryPerUse);
-        _wetness.SetWetness((ent.Owner, ent.Comp), ent.Comp.Level - dried);
+        var doAfter = new DoAfterArgs(
+            EntityManager,
+            args.User,
+            DryDelay,
+            new TowelDryingDoAfterEvent(),
+            args.Used,
+            target: ent.Owner,
+            used: args.Used)
+        {
+            NeedHand = true,
+            BreakOnDamage = true,
+            BreakOnMove = true,
+            MovementThreshold = 0.01f,
+            DuplicateCondition = DuplicateConditions.SameEvent,
+        };
 
-        if (_solutions.TryGetSolution(args.Used, absorbent.SolutionName, out var solution, out _) && solution != null)
+        _doAfter.TryStartDoAfter(doAfter);
+    }
+
+    private void OnDryingComplete(TowelDryingDoAfterEvent args)
+    {
+        if (args.Cancelled || args.Handled)
+            return;
+
+        if (args.Target is not { } target || args.Used is not { } towel)
+            return;
+
+        if (!TryComp<WetnessComponent>(target, out var wetness) || wetness.Level <= 0f)
+            return;
+
+        if (!TryComp<AbsorbentComponent>(towel, out var absorbent))
+            return;
+
+        args.Handled = true;
+
+        var dried = MathF.Min(wetness.Level, DryPerUse);
+        _wetness.SetWetness((target, wetness), wetness.Level - dried);
+
+        if (_solutions.TryGetSolution(towel, absorbent.SolutionName, out var solution, out _) && solution != null)
             _solutions.TryAddReagent(solution.Value, WaterReagent, FixedPoint2.New(dried * WaterPerUnit), out _);
 
-        _audio.PlayPredicted(absorbent.TransferSound, args.Used, args.User);
+        _audio.PlayPredicted(absorbent.TransferSound, towel, args.User);
     }
 }

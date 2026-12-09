@@ -54,7 +54,7 @@ public sealed partial class StainSystem : EntitySystem
     /// <summary>
     /// Stain opacity at full contamination.
     /// </summary>
-    private const float MaxStainAlpha = 0.9f;
+    private const float MaxStainAlpha = 0.55f;
 
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;

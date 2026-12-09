@@ -32,6 +32,12 @@ public sealed partial class WashingStationSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
 
+    /// <summary>
+    /// The looping faucet sound currently playing for each station, so an interrupted wash can stop
+    /// it instead of leaving the tap running forever.
+    /// </summary>
+    private readonly Dictionary<EntityUid, EntityUid> _washStreams = new();
+
     public override void Initialize()
     {
         base.Initialize();
@@ -39,6 +45,7 @@ public sealed partial class WashingStationSystem : EntitySystem
         SubscribeLocalEvent<WashingStationComponent, GetVerbsEvent<InteractionVerb>>(OnGetVerbs);
         SubscribeLocalEvent<WashingStationComponent, AfterInteractUsingEvent>(OnInteractUsing);
         SubscribeLocalEvent<WashingStationComponent, WashingStationDoAfterEvent>(OnWashComplete);
+        SubscribeLocalEvent<WashingStationComponent, ComponentShutdown>(OnShutdown);
     }
 
     private void OnGetVerbs(Entity<WashingStationComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
@@ -118,12 +125,38 @@ public sealed partial class WashingStationSystem : EntitySystem
 
         // Only make a sound when the action actually starts, so a rejected duplicate or an
         // interrupted attempt cannot stack the splash on top of itself.
-        if (_doAfter.TryStartDoAfter(args))
-            _audio.PlayPvs(station.Comp.WashSound, station.Owner);
+        if (!_doAfter.TryStartDoAfter(args))
+            return;
+
+        StopWashSound(station.Owner);
+
+        if (_audio.PlayPvs(station.Comp.WashSound, station.Owner) is { } stream)
+            _washStreams[station.Owner] = stream.Entity;
+    }
+
+    /// <summary>
+    /// Stops the faucet. The wash do-after loops the tap sound, so cancelling the wash (moving away,
+    /// taking damage) has to end it.
+    /// </summary>
+    private void StopWashSound(EntityUid station)
+    {
+        if (!_washStreams.Remove(station, out var stream))
+            return;
+
+        if (!TerminatingOrDeleted(stream))
+            _audio.Stop(stream);
+    }
+
+    private void OnShutdown(Entity<WashingStationComponent> station, ref ComponentShutdown args)
+    {
+        StopWashSound(station.Owner);
     }
 
     private void OnWashComplete(Entity<WashingStationComponent> station, ref WashingStationDoAfterEvent args)
     {
+        // Whether the wash finished or was interrupted, the tap must stop.
+        StopWashSound(station.Owner);
+
         if (args.Cancelled || args.Handled || args.Target is not { } target)
             return;
 
