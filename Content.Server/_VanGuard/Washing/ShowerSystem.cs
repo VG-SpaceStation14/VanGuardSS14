@@ -125,7 +125,7 @@ public sealed partial class ShowerSystem : EntitySystem
             return;
 
         var showerXform = Transform(shower.Owner);
-        var position = showerXform.Coordinates.Offset(GetFront(showerXform) * shower.Comp.FrontDistance);
+        var position = showerXform.Coordinates.Offset(GetFront(showerXform) * shower.Comp.FrontOffset);
         var spray = Spawn(shower.Comp.SprayPrototype, position);
 
         var sprayXform = Transform(spray);

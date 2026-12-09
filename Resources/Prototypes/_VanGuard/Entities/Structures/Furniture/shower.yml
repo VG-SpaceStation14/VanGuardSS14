@@ -5,7 +5,7 @@
   # Mounted on a wall and usable from any side, so it can be reached even when the wall itself
   # would normally block interaction.
   - type: WallMount
-    arc: 6.29
+    arc: 360
     directionalVisibility: false
   - type: Sprite
     sprite: _VanGuard/Structures/Furniture/shower.rsi

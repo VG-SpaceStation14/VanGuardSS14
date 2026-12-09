@@ -1,7 +1,9 @@
 #nullable enable
 using System.Numerics;
 using Content.Shared._VanGuard.Contamination;
+using Content.Shared._VanGuard.Washing;
 using Content.Shared._VanGuard.Wetness;
+using Content.Shared.Interaction;
 using Content.Shared.Item.ItemToggle.Components;
 
 using Content.Shared.Item.ItemToggle;
@@ -98,6 +100,40 @@ public sealed class ShowerTest : GameTest
         {
             Assert.That(SEntMan.GetComponent<WetnessComponent>(mob).Level, Is.Zero,
                 "a disabled shower must not wet anyone");
+        });
+    }
+
+    [Test]
+    public async Task ShowerMountedOnAWallCanBeReachedAndTurnedOn()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid shower = default;
+
+        await Server.WaitPost(() =>
+        {
+            var wallCoords = new EntityCoordinates(map.Grid, new Vector2(0f, 0f));
+            SSpawnAtPosition("WallSolid", wallCoords);
+            shower = SSpawnAtPosition("VGShower", wallCoords);
+
+            // The person stands on the floor tile in front of the wall.
+            mob = SSpawnAtPosition("MobHuman", new EntityCoordinates(map.Grid, new Vector2(0f, -1f)));
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<SharedInteractionSystem>().InRangeUnobstructed(mob, shower), Is.True,
+                "the wall the shower is mounted on must not block interacting with it");
+        });
+
+        await SetShowerActive(shower, true);
+        await RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(FindSpray(), Is.Not.Null, "a shower on a wall must be able to run");
         });
     }
 

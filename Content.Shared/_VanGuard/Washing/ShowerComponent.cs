@@ -35,7 +35,7 @@ public sealed partial class ShowerComponent : Component
     /// Contamination rinsed off per spray tick.
     /// </summary>
     [DataField]
-    public float WashPerTick = 0.6f;
+    public float WashPerTick = 0.25f;
 
     /// <summary>
     /// How far from the shower the water reaches. The shower sprays both the tile it is mounted on
@@ -45,10 +45,11 @@ public sealed partial class ShowerComponent : Component
     public float Range = 0.6f;
 
     /// <summary>
-    /// How far in front of the fixture the water stream is drawn.
+    /// How far in front of the fixture (towards the room) the fixture is drawn and its water stream
+    /// falls. The shower head sits on the wall edge, so the water lands on the floor tile.
     /// </summary>
     [DataField]
-    public float FrontDistance = 0.5f;
+    public float FrontOffset = 0.25f;
 
     /// <summary>
     /// Time between spray ticks.
