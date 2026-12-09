@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Body.Components;
+using Content.Shared.Chemistry.Reagent;
 using Robust.Client.Animations;
 using Robust.Client.GameObjects;
 using Robust.Shared.Animations;
@@ -39,9 +40,9 @@ public sealed partial class DropletsSystem : EntitySystem
     private static readonly Color WaterColor = Color.FromHex("#549EFF");
 
     /// <summary>
-    /// Colour of the blood reagent, so bleed droplets match the puddles.
+    /// Fallback used when the bloodstream has no reference reagent.
     /// </summary>
-    private static readonly Color BloodColor = Color.FromHex("#800000");
+    private static readonly Color FallbackBloodColor = Color.FromHex("#800000");
 
     /// <summary>
     /// Seconds between droplets for each wetness bucket, indexed by <see cref="WetnessLevel"/>.
@@ -144,10 +145,27 @@ public sealed partial class DropletsSystem : EntitySystem
 
             var coordinates = _transform.GetMapCoordinates(uid, xform);
             var bounds = _sprite.GetLocalBounds((uid, sprite));
+            var color = GetBloodColor(blood);
 
             for (var i = 0; i < droplets; i++)
-                SpawnDroplet(coordinates, bounds, BloodColor);
+                SpawnDroplet(coordinates, bounds, color);
         }
+    }
+
+    /// <summary>
+    /// Uses the reagent the bloodstream is filled with, so ammonia-blooded species drip blue instead
+    /// of red.
+    /// </summary>
+    private Color GetBloodColor(BloodstreamComponent blood)
+    {
+        var contents = blood.BloodReferenceSolution.Contents;
+        if (contents.Count == 0)
+            return FallbackBloodColor;
+
+        if (!ProtoMan.TryIndex<ReagentPrototype>(contents[0].Reagent.Prototype, out var reagent))
+            return FallbackBloodColor;
+
+        return reagent.SubstanceColor;
     }
 
     private bool IsVisible(EntityUid uid, SpriteComponent sprite)

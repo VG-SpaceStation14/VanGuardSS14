@@ -74,6 +74,13 @@ public sealed partial class WetnessComponent : Component
     public WetnessLevel VisualLevel;
 
     /// <summary>
+    /// Server-side cooldown so one puddle step cannot apply its effect twice through the step
+    /// trigger and the collision end path.
+    /// </summary>
+    [DataField]
+    public TimeSpan NextPuddleContact;
+
+    /// <summary>
     /// Client-only runtime state: when the next visual droplet may be spawned.
     /// </summary>
     [ViewVariables]

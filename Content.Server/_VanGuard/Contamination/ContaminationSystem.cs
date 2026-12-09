@@ -11,8 +11,10 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage;
 using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.Fluids.Components;
+using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
+using Content.Shared.Inventory;
 using Content.Shared.Item;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -58,6 +60,7 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     private static readonly TimeSpan BleedStainInterval = TimeSpan.FromSeconds(5);
 
     [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
@@ -120,9 +123,10 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     }
 
     /// <summary>
-    /// Touching a dirty object rubs some of the grime onto whatever was touched. Because the event is
-    /// raised on both sides of the interaction, dirt is exchanged in both directions: bloody hands
-    /// stain a tool and a bloody tool stains the hands that pick it up.
+    /// Touching a dirty object rubs a little of the grime off onto gloves or bare hands, and dirty
+    /// hands leave a smear on the object they touch. The source loses what it transferred, so
+    /// picking the same item up and dropping it again wears the stain off instead of coating the
+    /// carrier completely.
     /// </summary>
     private void OnContact(Entity<ContaminationComponent> ent, ref ContactInteractionEvent args)
     {
@@ -130,17 +134,35 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
             return;
 
         var other = args.Other;
-        if (other == ent.Owner)
+        if (other == ent.Owner || other == EntityUid.Invalid)
             return;
 
-        if (!HasComp<ItemComponent>(other) && !HasComp<ContaminationComponent>(other))
+        var amount = MathF.Min(ContactTransfer, ent.Comp.Level * 0.2f);
+        if (amount <= 0f)
             return;
 
-        var amount = MathF.Min(ContactTransfer, ent.Comp.Level * 0.5f);
         var reagent = ent.Comp.Reagents.Count > 0 ? ent.Comp.Reagents.First() : (ProtoId<ReagentPrototype>?) null;
         var dna = ent.Comp.Dna.Count > 0 ? ent.Comp.Dna.ToArray() : null;
 
-        Stain(other, amount, ent.Comp.StainColor, reagent, dna);
+        if (HasComp<ItemComponent>(other))
+        {
+            Stain(other, amount, ent.Comp.StainColor, reagent, dna);
+        }
+        else if (HasComp<HandsComponent>(other))
+        {
+            // Gloves catch the grime; bare hands only pick up a smear of it.
+            TryStainEquipment(other, amount, ent.Comp.StainColor, reagent, dna, slots: ["gloves"]);
+
+            if (!_inventory.TryGetSlotEntity(other, "gloves", out _))
+                Stain(other, amount * 0.4f, ent.Comp.StainColor, reagent, dna);
+        }
+        else
+        {
+            return;
+        }
+
+        // The grime rubs off the source as it is transferred.
+        TryWash((ent.Owner, (ContaminationComponent?) ent.Comp), amount);
     }
 
     /// <summary>

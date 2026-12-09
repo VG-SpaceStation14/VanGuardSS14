@@ -5,6 +5,8 @@ using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.DoAfter;
+using Content.Shared.Interaction;
+using Content.Shared.Item;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Robust.Shared.Audio.Systems;
@@ -35,6 +37,7 @@ public sealed partial class WashingStationSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<WashingStationComponent, GetVerbsEvent<InteractionVerb>>(OnGetVerbs);
+        SubscribeLocalEvent<WashingStationComponent, AfterInteractUsingEvent>(OnInteractUsing);
         SubscribeLocalEvent<WashingStationComponent, WashingStationDoAfterEvent>(OnWashComplete);
     }
 
@@ -71,6 +74,29 @@ public sealed partial class WashingStationSystem : EntitySystem
                 DoContactInteraction = false,
             });
         }
+    }
+
+    /// <summary>
+    /// Clicking a sink with a dirty item starts washing it, like scrubbing it under the tap.
+    /// </summary>
+    private void OnInteractUsing(Entity<WashingStationComponent> station, ref AfterInteractUsingEvent args)
+    {
+        if (args.Handled || !args.CanReach)
+            return;
+
+        var item = args.Used;
+        if (!HasComp<ContaminationComponent>(item))
+            return;
+
+        args.Handled = true;
+
+        if (!HasEnoughWater(station))
+        {
+            _popup.PopupEntity(Loc.GetString("washing-station-dry"), args.User, args.User, PopupType.SmallCaution);
+            return;
+        }
+
+        StartWash(station, args.User, item, selfWash: false);
     }
 
     private void StartWash(Entity<WashingStationComponent> station, EntityUid user, EntityUid target, bool selfWash)

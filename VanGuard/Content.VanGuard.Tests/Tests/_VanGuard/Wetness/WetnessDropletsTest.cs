@@ -83,6 +83,25 @@ public sealed class WetnessDropletsTest : GameTest
     }
 
     [Test]
+    public async Task AlienBloodDripsInItsOwnColour()
+    {
+        var mob = await SpawnMob("MobVox");
+
+        await Server.WaitPost(() =>
+        {
+            var bloodstream = SEntMan.GetComponent<BloodstreamComponent>(mob);
+            SEntMan.System<BloodstreamSystem>().TryModifyBleedAmount((mob, bloodstream), 5f);
+        });
+
+        await RunTicksSync(10);
+
+        var colors = await GetClientDropletColors();
+        Assert.That(colors, Is.Not.Empty);
+        Assert.That(colors.Any(c => c.B > c.R), Is.True,
+            "ammonia-blooded species must drip blue droplets instead of human red");
+    }
+
+    [Test]
     public async Task DropletsSpawnInsideTheSpriteBounds()
     {
         var mob = await SpawnMob();
@@ -172,12 +191,12 @@ public sealed class WetnessDropletsTest : GameTest
         return colors;
     }
 
-    private async Task<EntityUid> SpawnMob()
+    private async Task<EntityUid> SpawnMob(string prototype = "MobHuman")
     {
         var map = await Pair.CreateTestMap();
         EntityUid mob = default;
 
-        await Server.WaitPost(() => mob = SSpawnAtPosition("MobHuman", new EntityCoordinates(map.Grid, Vector2.Zero)));
+        await Server.WaitPost(() => mob = SSpawnAtPosition(prototype, new EntityCoordinates(map.Grid, Vector2.Zero)));
         await RunTicksSync(3);
 
         return mob;

@@ -11,6 +11,7 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Content.Shared.Verbs;
 using Content.IntegrationTests.Fixtures;
@@ -176,6 +177,37 @@ public sealed class WashingStationTest : GameTest
         {
             Assert.That(SEntMan.GetComponent<ContaminationComponent>(crowbar).Level, Is.Zero,
                 "washing a held item at the sink must clean it");
+        });
+    }
+
+    [Test]
+    public async Task ClickingTheSinkWithADirtyItemWashesIt()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid sink = default;
+        EntityUid crowbar = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            sink = SSpawnAtPosition("Sink", new EntityCoordinates(map.Grid, new Vector2(1f, 0f)));
+            crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);
+
+            var contamination = SEntMan.EnsureComponent<ContaminationComponent>(crowbar);
+            SEntMan.System<SharedContaminationSystem>().TryAddContamination((crowbar, contamination), 0.8f, Color.Red);
+
+            var ev = new AfterInteractUsingEvent(mob, crowbar, sink, SEntMan.GetComponent<TransformComponent>(sink).Coordinates, true);
+            SEntMan.EventBus.RaiseLocalEvent(sink, ev);
+            Assert.That(ev.Handled, Is.True, "clicking the sink with a dirty item must start a wash");
+        });
+
+        await RunSeconds(3.5f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(crowbar).Level, Is.Zero,
+                "the sink must clean the item it was used on");
         });
     }
 

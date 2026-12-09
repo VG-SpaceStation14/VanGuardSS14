@@ -306,6 +306,44 @@ public sealed class ItemContaminationTest : GameTest
     }
 
     [Test]
+    public async Task PickingUpABloodyItemDoesNotCoatTheWholeBody()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid crowbar = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);
+
+            var contamination = SEntMan.EnsureComponent<ContaminationComponent>(crowbar);
+            SEntMan.System<SharedContaminationSystem>().TryAddContamination(
+                (crowbar, contamination), 0.8f, Color.Red, BloodReagent);
+        });
+
+        await RunTicksSync(2);
+
+        // Picking up and dropping the same item ten times.
+        for (var i = 0; i < 10; i++)
+        {
+            await Server.WaitPost(() =>
+            {
+                var ev = new ContactInteractionEvent(mob);
+                SEntMan.EventBus.RaiseLocalEvent(crowbar, ev);
+            });
+        }
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(mob).Level, Is.LessThan(0.35f),
+                "touching a bloody item repeatedly must not cover the whole body in blood");
+            Assert.That(GetLevel(crowbar), Is.LessThan(0.8f),
+                "the grime must rub off the item as it is handled");
+        });
+    }
+
+    [Test]
     public async Task WalkingThroughBloodStainsTheShoes()
     {
         var map = await Pair.CreateTestMap();
