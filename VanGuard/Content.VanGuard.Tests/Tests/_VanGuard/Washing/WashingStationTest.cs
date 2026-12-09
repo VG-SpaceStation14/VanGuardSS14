@@ -1,14 +1,24 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Shared._VanGuard.Contamination;
+using Content.Shared._VanGuard.Footprints;
 using Content.Shared._VanGuard.Wetness;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Reagent;
+using Content.Shared.FixedPoint;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Inventory;
 using Content.Shared.Verbs;
 using Content.IntegrationTests.Fixtures;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Washing;
 
@@ -16,6 +26,8 @@ namespace Content.IntegrationTests.Tests._VanGuard.Washing;
 [NonParallelizable]
 public sealed class WashingStationTest : GameTest
 {
+    private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
+
     public override PoolSettings PoolSettings => new()
     {
         Connected = true,
@@ -57,6 +69,113 @@ public sealed class WashingStationTest : GameTest
                 "washing must soak the mob");
             Assert.That(SEntMan.GetComponent<ContaminationComponent>(mob).Level, Is.Zero,
                 "washing must rinse contamination off");
+        });
+    }
+
+    [Test]
+    public async Task WashingAtSinkCleansWornClothingAndTheTrail()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid sink = default;
+        EntityUid suit = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            sink = SSpawnAtPosition("Sink", new EntityCoordinates(map.Grid, new Vector2(1f, 0f)));
+            suit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, suit, "jumpsuit", silent: true), Is.True);
+
+            var contamination = SEntMan.EnsureComponent<ContaminationComponent>(suit);
+            SEntMan.System<SharedContaminationSystem>().TryAddContamination((suit, contamination), 0.8f, Color.Red);
+
+            // Fill the footprint carriers, otherwise there would be nothing for the wash to clear.
+            var emitter = SEntMan.GetComponent<FootprintEmitterComponent>(mob);
+            var solutions = SEntMan.System<SharedSolutionContainerSystem>();
+            var water = new Solution();
+            water.AddReagent(WaterReagent, FixedPoint2.New(5));
+
+            Assert.That(solutions.TryGetSolution(mob, emitter.FootsSolutionName, out var foots, out _), Is.True);
+            Assert.That(solutions.TryGetSolution(mob, emitter.BodySurfaceSolutionName, out var body, out _), Is.True);
+            Assert.That(solutions.TryAddSolution(foots!.Value, water.Clone()), Is.True);
+            Assert.That(solutions.TryAddSolution(body!.Value, water.Clone()), Is.True);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var ev = new GetVerbsEvent<InteractionVerb>(mob, sink, null, null, true, true, true, []);
+            SEntMan.EventBus.RaiseLocalEvent(sink, ev);
+            ev.Verbs.First().Act!();
+        });
+
+        await RunSeconds(3.5f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(suit).Level, Is.Zero,
+                "washing must clean the clothing the person is wearing");
+
+            var emitter = SEntMan.GetComponent<FootprintEmitterComponent>(mob);
+            var solutions = SEntMan.System<SharedSolutionContainerSystem>();
+            Assert.That(solutions.TryGetSolution(mob, emitter.FootsSolutionName, out _, out var foots), Is.True);
+            Assert.That(solutions.TryGetSolution(mob, emitter.BodySurfaceSolutionName, out _, out var body), Is.True);
+            Assert.That(foots!.Volume, Is.EqualTo(FixedPoint2.Zero), "washing must clear the foot carried liquid");
+            Assert.That(body!.Volume, Is.EqualTo(FixedPoint2.Zero), "washing must clear the liquid that leaves drag marks");
+        });
+    }
+
+    [Test]
+    public async Task WashingHeldItemAtSinkRemovesStain()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid sink = default;
+        EntityUid crowbar = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            sink = SSpawnAtPosition("Sink", new EntityCoordinates(map.Grid, new Vector2(1f, 0f)));
+            crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);
+
+            var contamination = SEntMan.EnsureComponent<ContaminationComponent>(crowbar);
+            SEntMan.System<SharedContaminationSystem>().TryAddContamination((crowbar, contamination), 0.8f, Color.Red);
+
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryForcePickupAnyHand(mob, crowbar), Is.True);
+        });
+
+        await RunTicksSync(3);
+
+        var verbs = new List<InteractionVerb>();
+
+        await Server.WaitPost(() =>
+        {
+            var hands = SEntMan.GetComponent<HandsComponent>(mob);
+            var ev = new GetVerbsEvent<InteractionVerb>(mob, sink, crowbar, hands, true, true, true, []);
+            SEntMan.EventBus.RaiseLocalEvent(sink, ev);
+
+            Assert.That(ev.Verbs.Count, Is.EqualTo(2),
+                "a filled sink must offer both the self wash and the held item wash");
+            verbs.AddRange(ev.Verbs);
+        });
+
+        // Verbs are a sorted set, so run both instead of relying on their order.
+        while (verbs.Count > 0)
+        {
+            var verb = verbs[0];
+            verbs.RemoveAt(0);
+
+            await Server.WaitPost(() => verb.Act!());
+            await RunSeconds(3.5f);
+        }
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(crowbar).Level, Is.Zero,
+                "washing a held item at the sink must clean it");
         });
     }
 

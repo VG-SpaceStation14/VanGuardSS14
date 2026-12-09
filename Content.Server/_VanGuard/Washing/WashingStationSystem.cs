@@ -7,14 +7,15 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.DoAfter;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
 namespace Content.Server._VanGuard.Washing;
 
 /// <summary>
-/// Lets a person wash themselves at a <see cref="WashingStationComponent"/>: the wash wets them and
-/// rinses off contamination.
+/// Lets a person wash themselves or an item they are holding at a
+/// <see cref="WashingStationComponent"/>: the wash wets the person and rinses contamination off.
 /// </summary>
 public sealed partial class WashingStationSystem : EntitySystem
 {
@@ -25,9 +26,9 @@ public sealed partial class WashingStationSystem : EntitySystem
 
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
-    [Dependency] private SharedWetnessSystem _wetness = default!;
-    [Dependency] private SharedContaminationSystem _contamination = default!;
+    [Dependency] private SharedWashingSystem _washing = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
 
     public override void Initialize()
     {
@@ -39,52 +40,65 @@ public sealed partial class WashingStationSystem : EntitySystem
 
     private void OnGetVerbs(Entity<WashingStationComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
     {
-        if (!args.CanInteract || !args.CanAccess)
-            return;
-
-        // Only mobs with body state can be washed.
-        if (!HasComp<WetnessComponent>(args.User))
-            return;
-
-        if (!HasEnoughWater(ent))
+        if (!args.CanInteract || !args.CanAccess || !HasEnoughWater(ent))
             return;
 
         var user = args.User;
         var station = ent;
 
-        args.Verbs.Add(new InteractionVerb
+        // Only mobs with body state can be washed.
+        if (HasComp<WetnessComponent>(user))
         {
-            Act = () => StartWash(station, user),
-            Icon = VerbIcon,
-            Text = Loc.GetString("washing-station-verb"),
-            Message = Loc.GetString("washing-station-verb-message"),
-            DoContactInteraction = false,
-        });
+            args.Verbs.Add(new InteractionVerb
+            {
+                Act = () => StartWash(station, user, user, selfWash: true),
+                Icon = VerbIcon,
+                Text = Loc.GetString("washing-station-verb"),
+                Message = Loc.GetString("washing-station-verb-message"),
+                DoContactInteraction = false,
+            });
+        }
+
+        if (args.Using is { } held && HasComp<ContaminationComponent>(held))
+        {
+            var item = held;
+            args.Verbs.Add(new InteractionVerb
+            {
+                Act = () => StartWash(station, user, item, selfWash: false),
+                Icon = VerbIcon,
+                Text = Loc.GetString("washing-station-verb-item"),
+                Message = Loc.GetString("washing-station-verb-item-message"),
+                DoContactInteraction = false,
+            });
+        }
     }
 
-    private void StartWash(Entity<WashingStationComponent> station, EntityUid user)
+    private void StartWash(Entity<WashingStationComponent> station, EntityUid user, EntityUid target, bool selfWash)
     {
         var args = new DoAfterArgs(EntityManager,
             user,
             station.Comp.WashDelay,
             new WashingStationDoAfterEvent(),
             station,
-            target: user,
+            target: target,
             used: station)
         {
-            NeedHand = false,
+            NeedHand = selfWash,
             BreakOnDamage = true,
             BreakOnMove = true,
             MovementThreshold = 0.01f,
             DuplicateCondition = DuplicateConditions.SameEvent,
         };
 
-        _doAfter.TryStartDoAfter(args);
+        // Only make a sound when the action actually starts, so a rejected duplicate or an
+        // interrupted attempt cannot stack the splash on top of itself.
+        if (_doAfter.TryStartDoAfter(args))
+            _audio.PlayPvs(station.Comp.WashSound, station.Owner);
     }
 
     private void OnWashComplete(Entity<WashingStationComponent> station, ref WashingStationDoAfterEvent args)
     {
-        if (args.Cancelled || args.Handled)
+        if (args.Cancelled || args.Handled || args.Target is not { } target)
             return;
 
         if (!TryConsumeWater(station))
@@ -93,10 +107,18 @@ public sealed partial class WashingStationSystem : EntitySystem
             return;
         }
 
-        _wetness.TryAddWetness((args.User, (WetnessComponent?) null), station.Comp.Wetness);
-        _contamination.TryWash((args.User, (ContaminationComponent?) null), ContaminationComponent.MaxLevel);
+        if (HasComp<WetnessComponent>(target))
+        {
+            _washing.Wash(target, station.Comp.Wetness, 1f);
+            _popup.PopupEntity(Loc.GetString("washing-station-washed"), args.User, args.User);
+        }
+        else
+        {
+            _washing.Wash(target, 0f, 1f, washEquipment: false);
+            _popup.PopupEntity(Loc.GetString("washing-station-item-washed"), args.User, args.User);
+        }
 
-        _popup.PopupEntity(Loc.GetString("washing-station-washed"), args.User, args.User);
+        _audio.PlayPvs(station.Comp.WashCompleteSound, args.User);
 
         args.Handled = true;
     }

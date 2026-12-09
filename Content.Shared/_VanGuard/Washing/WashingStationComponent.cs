@@ -1,4 +1,6 @@
+using Content.Shared.Audio;
 using Content.Shared.DoAfter;
+using Robust.Shared.Audio;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._VanGuard.Washing;
@@ -38,6 +40,20 @@ public sealed partial class WashingStationComponent : Component
     /// </summary>
     [DataField]
     public float Wetness = 1f;
+
+    /// <summary>
+    /// Played once when the wash starts, so the action has immediate feedback.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier WashSound = new SoundPathSpecifier("/Audio/Effects/Fluids/watersplash.ogg",
+        AudioParams.Default.WithVariation(SharedContentAudioSystem.DefaultVariation).WithVolume(-3f));
+
+    /// <summary>
+    /// Played when the wash finishes.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier WashCompleteSound = new SoundPathSpecifier("/Audio/Effects/Fluids/slosh.ogg",
+        AudioParams.Default.WithVariation(SharedContentAudioSystem.DefaultVariation).WithVolume(-3f));
 }
 
 [Serializable, NetSerializable]

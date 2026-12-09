@@ -1,0 +1,97 @@
+using Content.Shared._VanGuard.Contamination;
+using Content.Shared._VanGuard.Footprints;
+using Content.Shared._VanGuard.Wetness;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Inventory;
+
+namespace Content.Shared._VanGuard.Washing;
+
+/// <summary>
+/// Composes the wetness, contamination and footprint systems into the single "wash this entity"
+/// operation that washing stations and showers need.
+/// </summary>
+/// <remarks>
+/// This deliberately does not own any state of its own: it is a sequencing helper over existing
+/// systems, so there is exactly one place that knows what "washing a person" means.
+/// </remarks>
+public abstract partial class SharedWashingSystem : EntitySystem
+{
+    /// <summary>
+    /// Slots that get washed together with the wearer.
+    /// </summary>
+    private static readonly string[] WashableSlots =
+    [
+        "outerClothing",
+        "jumpsuit",
+        "gloves",
+        "shoes",
+        "mask",
+        "head",
+    ];
+
+    [Dependency] private SharedWetnessSystem _wetness = default!;
+    [Dependency] private SharedContaminationSystem _contamination = default!;
+    [Dependency] private SharedSolutionContainerSystem _solutions = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+
+    /// <summary>
+    /// Wets the entity, rinses contamination off its body and worn clothing, and clears the liquids
+    /// that would otherwise keep leaving footprints and drag marks behind it.
+    /// </summary>
+    /// <param name="target">Entity being washed.</param>
+    /// <param name="wetness">Wetness to add.</param>
+    /// <param name="contamination">Contamination to rinse off.</param>
+    /// <param name="washEquipment">Whether worn clothing is washed as well.</param>
+    public void Wash(EntityUid target, float wetness, float contamination, bool washEquipment = true)
+    {
+        if (wetness > 0f)
+            _wetness.TryAddWetness((target, (WetnessComponent?) null), wetness);
+
+        if (contamination > 0f)
+        {
+            _contamination.TryWash((target, (ContaminationComponent?) null), contamination);
+
+            if (washEquipment)
+                WashEquipment(target, contamination);
+        }
+
+        ClearFootprintLiquids(target);
+    }
+
+    private void WashEquipment(EntityUid wearer, float amount)
+    {
+        foreach (var slot in WashableSlots)
+        {
+            if (!_inventory.TryGetSlotEntity(wearer, slot, out var item))
+                continue;
+
+            _contamination.TryWash((item.Value, (ContaminationComponent?) null), amount);
+        }
+    }
+
+    /// <summary>
+    /// Empties the solutions the footprint emitter carries on the body. Without this a washed
+    /// character keeps leaving drag marks and tracks of whatever it was covered in before.
+    /// </summary>
+    private void ClearFootprintLiquids(EntityUid target)
+    {
+        if (!TryComp<FootprintEmitterComponent>(target, out var emitter))
+            return;
+
+        ClearSolution(target, emitter.FootsSolutionName, ref emitter.FootsSolution);
+        ClearSolution(target, emitter.BodySurfaceSolutionName, ref emitter.BodySurfaceSolution);
+    }
+
+    private void ClearSolution(EntityUid uid, string name, ref Entity<SolutionComponent>? cache)
+    {
+        if (!_solutions.ResolveSolution(uid, name, ref cache, out var solution))
+            return;
+
+        if (solution.Volume <= 0)
+            return;
+
+        solution.RemoveAllSolution();
+        _solutions.UpdateChemicals(cache!.Value);
+    }
+}
