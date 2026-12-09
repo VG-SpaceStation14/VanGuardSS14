@@ -125,7 +125,7 @@ public sealed partial class ShowerSystem : EntitySystem
             return;
 
         var showerXform = Transform(shower.Owner);
-        var position = showerXform.Coordinates.Offset(GetVisualOffset(showerXform) * shower.Comp.FrontOffset);
+        var position = showerXform.Coordinates.Offset(GetFront(showerXform) * shower.Comp.FrontOffset);
         var spray = Spawn(shower.Comp.SprayPrototype, position);
 
         var sprayXform = Transform(spray);
@@ -148,22 +148,6 @@ public sealed partial class ShowerSystem : EntitySystem
             1 => new Vector2(1f, 0f),
             2 => new Vector2(0f, 1f),
             _ => new Vector2(-1f, 0f),
-        };
-    }
-
-    /// <summary>
-    /// Drawing offset: only the vertical part, so side-facing showers keep the water layer on the
-    /// fixture instead of shifting it sideways.
-    /// </summary>
-    private static Vector2 GetVisualOffset(TransformComponent xform)
-    {
-        var cardinal = (int) Math.Round(xform.LocalRotation.Theta / (Math.PI / 2)) % 4;
-
-        return cardinal switch
-        {
-            0 => new Vector2(0f, -1f),
-            2 => new Vector2(0f, 1f),
-            _ => Vector2.Zero,
         };
     }
 

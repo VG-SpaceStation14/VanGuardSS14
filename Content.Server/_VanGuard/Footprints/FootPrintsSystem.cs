@@ -36,6 +36,11 @@ public sealed partial class FootprintSystem : EntitySystem
     /// </summary>
     private const float MinTrackContamination = 0.15f;
 
+    /// <summary>
+    /// Contamination rubbed off the feet by every track, so bloody footprints do not last forever.
+    /// </summary>
+    private const float TrackContaminationCost = 0.05f;
+
     private static readonly ProtoId<ReagentPrototype> BloodReagent = "Blood";
 
     [Dependency] private InventorySystem _inventory = default!;
@@ -47,6 +52,7 @@ public sealed partial class FootprintSystem : EntitySystem
     [Dependency] private GravitySystem _gravity = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedPuddleSystem _puddles = default!;
+    [Dependency] private Content.Shared._VanGuard.Contamination.SharedContaminationSystem _contamination = default!;
 
     private EntityQuery<SolutionManagerComponent> _solutionManagers;
     private EntityQuery<PhysicsComponent> _bodies;
@@ -118,6 +124,7 @@ public sealed partial class FootprintSystem : EntitySystem
         Entity<SolutionComponent>? solutionEnt = null;
         var stainColor = Color.White;
         var stainDna = string.Empty;
+        EntityUid trackSource = default;
         var hasSource = false;
 
         if (TryResolveEmitterSolution(ent, manager, standing, out var emitterSolution, out var emitterSolutionEnt)
@@ -127,7 +134,7 @@ public sealed partial class FootprintSystem : EntitySystem
             solutionEnt = emitterSolutionEnt;
             hasSource = true;
         }
-        else if (TryGetStainTrack(ent.Owner, out stainColor, out stainDna))
+        else if (TryGetStainTrack(ent.Owner, out stainColor, out stainDna, out trackSource))
         {
             // A bloody or dirty character tracks the stain itself, not only liquids picked up from
             // puddles, so washing the shoes stops the prints even without a puddle involved.
@@ -160,6 +167,12 @@ public sealed partial class FootprintSystem : EntitySystem
         var print = CreatePrint(gridUid, ent, solution, stainColor, stainDna, xform, standing);
         ConfigurePrint(print, ent, solution, solutionEnt, xform, standing);
         ent.Comp.LastStepPosition = xform.LocalPosition;
+
+        if (solution == null && trackSource != default)
+        {
+            // Every print wears the stain down, so dirty shoes leave a few tracks and then stop.
+            _contamination.TryWash((trackSource, (ContaminationComponent?) null), TrackContaminationCost);
+        }
     }
 
     /// <summary>
@@ -342,10 +355,11 @@ public sealed partial class FootprintSystem : EntitySystem
     /// Contamination of the shoes (or, if the feet are bare, of the body) that a track can come
     /// from.
     /// </summary>
-    private bool TryGetStainTrack(EntityUid wearer, out Color color, out string dna)
+    private bool TryGetStainTrack(EntityUid wearer, out Color color, out string dna, out EntityUid source)
     {
         color = Color.White;
         dna = string.Empty;
+        source = default;
 
         // Wearing shoes means the shoes decide: clean shoes on a dirty body leave clean prints,
         // which is what "take the dirty shoes off" should feel like. Bare feet use the body stain.
@@ -357,6 +371,7 @@ public sealed partial class FootprintSystem : EntitySystem
 
             color = shoeContamination.StainColor;
             dna = shoeContamination.Dna.FirstOrDefault() ?? string.Empty;
+            source = shoes.Value;
             return true;
         }
 
@@ -365,6 +380,7 @@ public sealed partial class FootprintSystem : EntitySystem
         {
             color = body.StainColor;
             dna = body.Dna.FirstOrDefault() ?? string.Empty;
+            source = wearer;
             return true;
         }
 

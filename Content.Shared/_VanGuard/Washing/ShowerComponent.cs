@@ -49,7 +49,7 @@ public sealed partial class ShowerComponent : Component
     /// falls. The shower head sits on the wall edge, so the water lands on the floor tile.
     /// </summary>
     [DataField]
-    public float FrontOffset = 0.25f;
+    public float FrontOffset = 0.5f;
 
     /// <summary>
     /// Time between spray ticks.
