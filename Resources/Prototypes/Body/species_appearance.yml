@@ -84,6 +84,8 @@
   - type: ExaminableCharacter
   - type: FootprintEmitter
   - type: LanguageSpeaker
+  - type: Wetness
+  - type: Contamination
   # VG-Tweak End
   - type: Body
   - type: VisualBody
