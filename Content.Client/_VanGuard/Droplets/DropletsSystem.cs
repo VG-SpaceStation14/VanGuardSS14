@@ -48,9 +48,20 @@ public sealed partial class DropletsSystem : EntitySystem
     /// </summary>
     private static readonly float[] WetnessIntervals = [0f, 1.1f, 0.7f, 0.45f, 0.3f];
 
-    private const float MinBleedForDroplets = 0.5f;
-    private const float SlowBleedInterval = 1.4f;
-    private const float FastBleedInterval = 0.45f;
+    /// <summary>
+    /// Bleeding below this is not enough to visibly drip.
+    /// </summary>
+    private const float MinBleedForDroplets = 0.75f;
+
+    /// <summary>
+    /// Interval between bleed bursts at the weakest visible bleed.
+    /// </summary>
+    private const float SlowBleedInterval = 3f;
+
+    /// <summary>
+    /// Interval between bleed bursts at maximum bleeding.
+    /// </summary>
+    private const float FastBleedInterval = 0.35f;
 
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -123,11 +134,19 @@ public sealed partial class DropletsSystem : EntitySystem
             if (!IsVisible(uid, sprite))
                 continue;
 
+            // Light bleeding drips rarely and with a single drop, heavy bleeding drips often and in
+            // small bursts.
             var severity = Math.Clamp(blood.BleedAmount / blood.MaxBleedAmount, 0f, 1f);
             var interval = MathHelper.Lerp(SlowBleedInterval, FastBleedInterval, severity);
+            var droplets = 1 + (int) MathF.Round(severity * 2f);
 
             _nextBloodDroplet[uid] = now + TimeSpan.FromSeconds(interval);
-            SpawnDroplet(_transform.GetMapCoordinates(uid, xform), _sprite.GetLocalBounds((uid, sprite)), BloodColor);
+
+            var coordinates = _transform.GetMapCoordinates(uid, xform);
+            var bounds = _sprite.GetLocalBounds((uid, sprite));
+
+            for (var i = 0; i < droplets; i++)
+                SpawnDroplet(coordinates, bounds, BloodColor);
         }
     }
 
