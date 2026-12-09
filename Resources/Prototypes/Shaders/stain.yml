@@ -4,3 +4,11 @@
   path: "/Textures/Shaders/stain.swsl"
   params:
     stain_seed: 0.0
+
+- type: shader
+  id: VGStainDisplaced
+  kind: source
+  path: "/Textures/Shaders/stain_displaced.swsl"
+  params:
+    stain_seed: 0.0
+    displacementSize: 127

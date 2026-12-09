@@ -3,9 +3,8 @@
 // The layer samples the item's own sprite, so stains are clipped to the item's shape, transparency
 // and bounds no matter which sprite, state, direction or layer the item uses.
 //
-// The blotch pattern is value noise sampled on a coarse grid aligned to the sprite's own 32x32
-// pixel grid, and the result is thresholded instead of smoothly blended. That keeps the stain
-// looking like SS13 pixel art instead of a soft cloud.
+// The blotch pattern is value noise sampled on a coarse grid aligned to the sprite's pixel grid and
+// thresholded hard, so it reads as SS13-style pixel blotches instead of a soft cloud.
 //
 // The tint and the intensity come from the sprite layer colour (MODULATE), so this shader only has
 // to output white pixels with the noise mask in the alpha channel.
@@ -33,17 +32,17 @@ highp float vg_noise(highp vec2 p)
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+highp float vg_stain_mask()
+{
+    highp vec2 pixel = floor(UV2 * 32.0);
+    highp vec2 p = pixel / 4.0 + vec2(stain_seed * 23.0, stain_seed * 11.0);
+
+    highp float n = vg_noise(floor(p)) * 0.65 + vg_noise(floor(p * 2.0 + 7.0)) * 0.35;
+    return step(0.42, n);
+}
+
 void fragment()
 {
     highp vec4 color = zTexture(UV);
-
-    // Snap to the sprite's pixel grid, then sample the noise in chunky cells so the stain has hard
-    // pixel edges and a resolution that matches the sprite instead of the screen.
-    highp vec2 pixel = floor(UV2 * 32.0);
-    highp vec2 p = pixel / 6.0 + vec2(stain_seed * 23.0, stain_seed * 11.0);
-
-    highp float n = vg_noise(floor(p)) * 0.65 + vg_noise(floor(p * 2.0 + 7.0)) * 0.35;
-    highp float mask = step(0.50, n);
-
-    COLOR = vec4(1.0, 1.0, 1.0, mask * color.a);
+    COLOR = vec4(1.0, 1.0, 1.0, vg_stain_mask() * color.a);
 }

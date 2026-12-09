@@ -1,9 +1,18 @@
+using Content.Client.Chemistry.Visualizers;
+using Content.Client.DisplacementMap;
+using Content.Client.Items.Systems;
+using Content.Client.Toggleable;
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared.Clothing;
+using Content.Shared.DisplacementMap;
+using Content.Shared.Humanoid;
+using Content.Shared.Hands;
+using Content.Shared.Inventory;
 using Content.Shared.Item;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Manager;
 
 namespace Content.Client._VanGuard.Staining;
 
@@ -25,6 +34,8 @@ namespace Content.Client._VanGuard.Staining;
 public sealed partial class StainSystem : EntitySystem
 {
     private const string ShaderId = "VGStain";
+    private const string DisplacedShaderId = "VGStainDisplaced";
+    private const string DisplacedPrefix = "Displaced";
 
     /// <summary>
     /// Prefix for stain layers on an item's own sprite. Clothing layers use the same prefix but live
@@ -33,6 +44,7 @@ public sealed partial class StainSystem : EntitySystem
     private const string OverlayPrefix = "vg-stain";
 
     private const string IconOverlayPrefix = "vg-stain-icon";
+    private const string InhandOverlayPrefix = "vg-stain-inhand";
 
     /// <summary>
     /// Stains weaker than this are not worth a layer.
@@ -47,6 +59,8 @@ public sealed partial class StainSystem : EntitySystem
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private SharedItemSystem _item = default!;
+    [Dependency] private DisplacementMapSystem _displacement = default!;
+    [Dependency] private ISerializationManager _serialization = default!;
 
     /// <summary>
     /// Stain layers that belong to an item's own sprite, keyed by the item.
@@ -62,6 +76,9 @@ public sealed partial class StainSystem : EntitySystem
         SubscribeLocalEvent<ContaminationComponent, AppearanceChangeEvent>(OnAppearance);
         SubscribeLocalEvent<ContaminationComponent, ComponentShutdown>(OnShutdown);
         SubscribeLocalEvent<ContaminationComponent, EquipmentVisualsUpdatedEvent>(OnEquipmentVisuals);
+        SubscribeLocalEvent<ContaminationComponent, GetInhandVisualsEvent>(OnGetInhandVisuals,
+            after: [typeof(ItemSystem), typeof(SolutionContainerVisualsSystem), typeof(ToggleableVisualsSystem)]);
+        SubscribeLocalEvent<ContaminationComponent, HeldVisualsUpdatedEvent>(OnHeldVisuals);
     }
 
     private void OnStartup(Entity<ContaminationComponent> ent, ref ComponentStartup args)
@@ -114,7 +131,7 @@ public sealed partial class StainSystem : EntitySystem
                 continue;
 
             var key = $"{IconOverlayPrefix}-{index}";
-            AddOverlay(target, index, key, shader, color);
+            AddOverlay(target, index, key, shader, ShaderId, color);
             keys.Add(key);
         }
 
@@ -163,9 +180,17 @@ public sealed partial class StainSystem : EntitySystem
         // Highest index first, so layer insertion does not shift the sources below it.
         sources.Sort((a, b) => b.Index.CompareTo(a.Index));
 
+        // Garments that use body displacement are drawn through a displacement map. Their stain has
+        // to be displaced the same way, so it gets its own shader and a displacement parameter layer
+        // bound to the same map as the garment.
+        var displacementData = GetDisplacement(args.Equipee, args.Slot);
+
         foreach (var (index, key) in sources)
         {
-            if (!IsStainable(sprite.LayerData[index]))
+            var layer = sprite.LayerData[index];
+
+            var displaced = IsDisplacedLayer(layer);
+            if (!displaced && !IsStainable(layer))
                 continue;
 
             var overlayKey = $"{OverlayPrefix}-{key}";
@@ -175,10 +200,134 @@ public sealed partial class StainSystem : EntitySystem
             if (_sprite.LayerMapTryGet(target, overlayKey, out _, false))
                 _sprite.RemoveLayer(target, overlayKey);
 
+            var overlayShader = displaced ? GetDisplacedShader(ent) : shader;
+            var overlayIndex = AddOverlay(target, index, overlayKey, overlayShader, displaced ? DisplacedShaderId : ShaderId, color);
+
+            if (displaced)
+            {
+                if (displacementData == null)
+                {
+                    // Without the map the overlay would be drawn un-displaced and sit somewhere
+                    // else entirely, so a stain is better skipped than misplaced.
+                    _sprite.RemoveLayer(target, overlayKey);
+                    continue;
+                }
+
+                // Displacement data normally forces its own shader onto the layer; the stain layer
+                // has to keep its own shader and only take the map, so the override is dropped.
+                var plain = new DisplacementData(displacementData) { ShaderOverride = null };
+
+                if (!_displacement.TryAddDisplacement(plain, target, overlayIndex, overlayKey, out var mapKey))
+                {
+                    _sprite.RemoveLayer(target, overlayKey);
+                    continue;
+                }
+
+                args.RevealedLayers.Add(mapKey);
+            }
+
             // Register the overlay with the clothing renderer so the next render removes it again.
             args.RevealedLayers.Add(overlayKey);
-            AddOverlay(target, index, overlayKey, shader, color);
         }
+    }
+
+    /// <summary>
+    /// Adds stain layers for the item's in-hand sprite. The layers mirror the item's own in-hand
+    /// layers, so multi-layer items keep their shape, and the hands system cleans them up with the
+    /// rest of the in-hand layers.
+    /// </summary>
+    private void OnGetInhandVisuals(Entity<ContaminationComponent> ent, ref GetInhandVisualsEvent args)
+    {
+        if (!TryGetStain(ent, out _, out var color))
+            return;
+
+        var snapshot = args.Layers.ToArray();
+        var index = 0;
+
+        foreach (var (key, data) in snapshot)
+        {
+            var copy = _serialization.CreateCopy(data, notNullableOverride: true);
+            copy.MapKeys = null;
+            copy.Shader = ShaderId;
+            copy.Color = color;
+
+            args.Layers.Add(($"{InhandOverlayPrefix}-{key}-{index}", copy));
+            index++;
+        }
+    }
+
+    /// <summary>
+    /// The hands system adds a displacement map to every in-hand layer, which replaces the layer's
+    /// shader with the displacement pass. Hand layers are therefore fixed up after the fact: the
+    /// stain shader is restored and, when the layer got a displacement map, the displaced variant is
+    /// used so the stain lines up with the item.
+    /// </summary>
+    private void OnHeldVisuals(Entity<ContaminationComponent> ent, ref HeldVisualsUpdatedEvent args)
+    {
+        if (!TryGetStain(ent, out var plainShader, out var color))
+            return;
+
+        if (!TryComp<SpriteComponent>(args.User, out var sprite))
+            return;
+
+        var target = (args.User, sprite);
+
+        foreach (var key in args.RevealedLayers)
+        {
+            if (!key.StartsWith(InhandOverlayPrefix))
+                continue;
+
+            if (!_sprite.LayerMapTryGet(target, key, out var index, false))
+                continue;
+
+            var displaced = sprite.LayerData[index].ShaderPrototype?.Id.StartsWith(DisplacedPrefix) == true;
+            var shader = displaced ? GetDisplacedShader(ent) : plainShader;
+
+            sprite.LayerSetShader(index, shader, displaced ? DisplacedShaderId : ShaderId);
+            sprite.LayerSetColor(index, color);
+        }
+    }
+
+    private ShaderInstance GetDisplacedShader(Entity<ContaminationComponent> ent)
+    {
+        var shader = _prototypes.Index<ShaderPrototype>(DisplacedShaderId).InstanceUnique();
+        shader.SetParameter("stain_seed", ent.Owner.Id % 97 * 0.137f);
+        return shader;
+    }
+
+    /// <summary>
+    /// Looks up the displacement map the wearer uses for a slot, mirroring the clothing renderer's
+    /// selection (including sex-specific maps).
+    /// </summary>
+    private DisplacementData? GetDisplacement(EntityUid equipee, string slot)
+    {
+        if (!TryComp<InventoryComponent>(equipee, out var inventory))
+            return null;
+
+        var data = inventory.Displacements.GetValueOrDefault(slot);
+
+        if (TryComp<HumanoidProfileComponent>(equipee, out var profile))
+        {
+            switch (profile.Sex)
+            {
+                case Sex.Male when inventory.MaleDisplacements.Count > 0:
+                    data = inventory.MaleDisplacements.GetValueOrDefault(slot);
+                    break;
+                case Sex.Female when inventory.FemaleDisplacements.Count > 0:
+                    data = inventory.FemaleDisplacements.GetValueOrDefault(slot);
+                    break;
+            }
+        }
+
+        return data;
+    }
+
+    private static bool IsDisplacedLayer(SpriteComponent.Layer layer)
+    {
+        return layer.Visible
+               && layer.ActualRsi != null
+               && layer.CopyToShaderParameters == null
+               && layer.ShaderPrototype?.Id.StartsWith(DisplacedPrefix) == true;
     }
 
     private bool TryGetStain(Entity<ContaminationComponent> ent, out ShaderInstance shader, out Color color)
@@ -198,11 +347,12 @@ public sealed partial class StainSystem : EntitySystem
         return true;
     }
 
-    private void AddOverlay(
+    private int AddOverlay(
         Entity<SpriteComponent> target,
         int sourceIndex,
         string key,
         ShaderInstance shader,
+        string shaderId,
         Color color)
     {
         var sprite = target.Comp;
@@ -218,8 +368,9 @@ public sealed partial class StainSystem : EntitySystem
         sprite.LayerSetRotation(index, source.Rotation);
         sprite.LayerSetDirOffset(index, source.DirOffset);
         sprite.LayerSetVisible(index, source.Visible);
-        sprite.LayerSetShader(index, shader, ShaderId);
+        sprite.LayerSetShader(index, shader, shaderId);
         sprite.LayerSetColor(index, color);
+        return index;
     }
 
     private static bool IsStainable(SpriteComponent.Layer layer)

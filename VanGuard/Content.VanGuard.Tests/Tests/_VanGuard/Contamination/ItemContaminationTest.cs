@@ -12,6 +12,7 @@ using Content.Shared.StepTrigger.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Forensics.Components;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.FixedPoint;
 using Content.Shared.Interaction.Events;
@@ -168,7 +169,7 @@ public sealed class ItemContaminationTest : GameTest
             var clientCrowbar = ToClientUid(crowbar);
             Assert.That(CEntMan.TryGetComponent<SpriteComponent>(clientCrowbar, out var sprite), Is.True);
 
-            var stained = sprite!.LayerData.Any(layer => layer.ShaderPrototype?.Id == StainShader);
+            var stained = sprite!.LayerData.Any(layer => layer.ShaderPrototype?.Id.StartsWith(StainShader) == true);
             Assert.That(stained, Is.True,
                 "stained items must draw the stain shader over their own sprite instead of a tinted square");
         });
@@ -197,9 +198,40 @@ public sealed class ItemContaminationTest : GameTest
             var clientMob = ToClientUid(mob);
             Assert.That(CEntMan.TryGetComponent<SpriteComponent>(clientMob, out var sprite), Is.True);
 
-            var stained = sprite!.LayerData.Any(layer => layer.ShaderPrototype?.Id == StainShader);
+            var stained = sprite!.LayerData.Any(layer => layer.ShaderPrototype?.Id.StartsWith(StainShader) == true);
             Assert.That(stained, Is.True,
                 "worn clothing must be stained through the layer the wearer renders, not only on the item itself");
+        });
+    }
+
+    [Test]
+    public async Task StainedItemIsDrawnStainedInHand()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid crowbar = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);
+
+            var contamination = SEntMan.EnsureComponent<ContaminationComponent>(crowbar);
+            SEntMan.System<SharedContaminationSystem>().TryAddContamination(
+                (crowbar, contamination), 0.6f, Color.Red, BloodReagent);
+
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryForcePickupAnyHand(mob, crowbar), Is.True);
+        });
+
+        await RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientMob = ToClientUid(mob);
+            Assert.That(CEntMan.TryGetComponent<SpriteComponent>(clientMob, out var sprite), Is.True);
+
+            var stained = sprite!.LayerData.Any(layer => layer.ShaderPrototype?.Id.StartsWith(StainShader) == true);
+            Assert.That(stained, Is.True, "an item held in a hand must be drawn stained");
         });
     }
 
