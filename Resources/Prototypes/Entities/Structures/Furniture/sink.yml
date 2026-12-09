@@ -32,6 +32,9 @@
   - type: DrainableSolution
     solution: tank
   - type: ReagentTank
+  # VG-Tweak Start
+  - type: WashingStation
+  # VG-Tweak End
   - type: Drain
     autoDrain: false
   - type: DumpableSolution
