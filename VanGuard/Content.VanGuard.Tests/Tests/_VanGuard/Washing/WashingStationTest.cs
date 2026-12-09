@@ -212,6 +212,33 @@ public sealed class WashingStationTest : GameTest
     }
 
     [Test]
+    public async Task TowelDriesAWetPerson()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid towel = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            towel = SSpawnAtPosition("TowelColorWhite", map.GridCoords);
+
+            var wetness = SEntMan.GetComponent<WetnessComponent>(mob);
+            SEntMan.System<SharedWetnessSystem>().SetWetness((mob, wetness), 1f);
+
+            var ev = new AfterInteractUsingEvent(mob, towel, mob, SEntMan.GetComponent<TransformComponent>(mob).Coordinates, true);
+            SEntMan.EventBus.RaiseLocalEvent(mob, ev);
+            Assert.That(ev.Handled, Is.True, "using a towel on a wet person must dry them");
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<WetnessComponent>(mob).Level, Is.LessThan(1f),
+                "the towel must remove some wetness");
+        });
+    }
+
+    [Test]
     public async Task EmptySinkOffersNoWashVerb()
     {
         var map = await Pair.CreateTestMap();

@@ -34,6 +34,11 @@
   - type: ReagentTank
   # VG-Tweak Start
   - type: WashingStation
+    washSound:
+      path: /Audio/_VanGuard/Machines/sink/sink_faucet.ogg
+      params:
+        volume: -4
+        variation: 0.05
   # VG-Tweak End
   - type: Drain
     autoDrain: false
