@@ -10,9 +10,13 @@
   - type: Sprite
     sprite: _VanGuard/Structures/Furniture/shower.rsi
     drawdepth: WallMountedItems
+    offset: 0, -0.2
     layers:
     - state: shower_frame
     - state: shower
+    - state: water
+      map: ["shower_water"]
+      visible: false
   - type: ItemToggle
     soundActivate:
       path: /Audio/_VanGuard/Machines/shower/shower_start.ogg
@@ -51,15 +55,3 @@
       behaviors:
       - !type:DoActsBehavior
         acts: [ "Destruction" ]
-
-- type: entity
-  id: EffectShowerSpray
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    sprite: _VanGuard/Structures/Furniture/shower.rsi
-    state: water
-    drawdepth: Effects
-  - type: Tag
-    tags:
-    - HideContextMenu

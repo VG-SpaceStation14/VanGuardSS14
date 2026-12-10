@@ -1,5 +1,3 @@
-using Robust.Shared.Prototypes;
-
 namespace Content.Shared._VanGuard.Washing;
 
 /// <summary>
@@ -45,11 +43,11 @@ public sealed partial class ShowerComponent : Component
     public float Range = 0.6f;
 
     /// <summary>
-    /// How far in front of the fixture (towards the room) the fixture is drawn and its water stream
-    /// falls. The shower head sits on the wall edge, so the water lands on the floor tile.
+    /// How far the water layer is shifted towards the room on side views. The water art is drawn on
+    /// the wall side of the pipe, so east and west showers need it moved onto the room side.
     /// </summary>
     [DataField]
-    public float FrontOffset = 0.5f;
+    public float WaterSideOffset = 0.5f;
 
     /// <summary>
     /// Time between spray ticks.
@@ -62,16 +60,4 @@ public sealed partial class ShowerComponent : Component
     /// </summary>
     [DataField]
     public TimeSpan NextUpdate;
-
-    /// <summary>
-    /// Visual water stream spawned while the shower is running.
-    /// </summary>
-    [DataField]
-    public EntProtoId SprayPrototype = "EffectShowerSpray";
-
-    /// <summary>
-    /// The running spray entity, if any.
-    /// </summary>
-    [ViewVariables]
-    public EntityUid? Spray;
 }

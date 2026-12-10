@@ -12,8 +12,7 @@ namespace Content.Server._VanGuard.Washing;
 
 /// <summary>
 /// Sprays water on everyone standing under a running shower, wetting them gradually and rinsing
-/// contamination off their body and clothing. The running water stream is a separate client-visible
-/// entity so it can be drawn above the people under it, like in the reference.
+/// contamination off their body and clothing. The water itself is a sprite layer of the fixture.
 /// </summary>
 public sealed partial class ShowerSystem : EntitySystem
 {
@@ -31,10 +30,6 @@ public sealed partial class ShowerSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-
-        SubscribeLocalEvent<ShowerComponent, ItemToggledEvent>(OnToggled);
-        SubscribeLocalEvent<ShowerComponent, ComponentStartup>(OnStartup);
-        SubscribeLocalEvent<ShowerComponent, ComponentShutdown>(OnShutdown);
     }
 
     public override void Update(float frameTime)
@@ -95,48 +90,8 @@ public sealed partial class ShowerSystem : EntitySystem
     }
 
     /// <summary>
-    /// A shower saved in the running state still needs its water stream.
-    /// </summary>
-    private void OnStartup(Entity<ShowerComponent> ent, ref ComponentStartup args)
-    {
-        if (TryComp<ItemToggleComponent>(ent.Owner, out var toggle) && toggle.Activated)
-            StartSpray(ent);
-    }
-
-    private void OnToggled(Entity<ShowerComponent> ent, ref ItemToggledEvent args)
-    {
-        if (args.Activated)
-            StartSpray(ent);
-        else
-            StopSpray(ent);
-    }
-
-    private void OnShutdown(Entity<ShowerComponent> ent, ref ComponentShutdown args)
-    {
-        StopSpray(ent);
-    }
-
-    private void StartSpray(Entity<ShowerComponent> shower)
-    {
-        if (shower.Comp.Spray is { } existing && !TerminatingOrDeleted(existing))
-            return;
-
-        if (!ProtoMan.HasIndex<EntityPrototype>(shower.Comp.SprayPrototype))
-            return;
-
-        var showerXform = Transform(shower.Owner);
-        var position = showerXform.Coordinates.Offset(GetFront(showerXform) * shower.Comp.FrontOffset);
-        var spray = Spawn(shower.Comp.SprayPrototype, position);
-
-        var sprayXform = Transform(spray);
-        sprayXform.LocalRotation = showerXform.LocalRotation;
-
-        shower.Comp.Spray = spray;
-    }
-
-    /// <summary>
-    /// The direction the fixture faces. Rotation 0 draws the south-facing sprite in Robust, so the
-    /// front vector has to use the same mapping to stay in sync with the sprite and the water stream.
+    /// The direction the fixture faces, used to wet the tile in front of a wall-mounted shower.
+    /// Rotation 0 draws the south-facing sprite in Robust, so the vector uses the same mapping.
     /// </summary>
     private static Vector2 GetFront(TransformComponent xform)
     {
@@ -149,16 +104,5 @@ public sealed partial class ShowerSystem : EntitySystem
             2 => new Vector2(0f, 1f),
             _ => new Vector2(-1f, 0f),
         };
-    }
-
-    private void StopSpray(Entity<ShowerComponent> shower)
-    {
-        if (shower.Comp.Spray is not { } spray)
-            return;
-
-        shower.Comp.Spray = null;
-
-        if (!TerminatingOrDeleted(spray))
-            QueueDel(spray);
     }
 }

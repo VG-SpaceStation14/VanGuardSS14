@@ -9,6 +9,7 @@ using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Item.ItemToggle;
 using Content.IntegrationTests.Fixtures;
 using NUnit.Framework;
+using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -131,69 +132,48 @@ public sealed class ShowerTest : GameTest
         await SetShowerActive(shower, true);
         await RunTicksSync(3);
 
-        await Server.WaitAssertion(() =>
+        await Client.WaitAssertion(() =>
         {
-            Assert.That(FindSpray(), Is.Not.Null, "a shower on a wall must be able to run");
+            Assert.That(WaterLayerVisible(shower), Is.True, "a shower on a wall must be able to run");
         });
     }
 
     [Test]
-    public async Task TogglingTheShowerSpawnsAndRemovesTheWaterStream()
+    public async Task TogglingTheShowerShowsAndHidesTheWaterLayer()
     {
         var (_, shower, _) = await SpawnShower();
 
-        Assert.That(await CountSprays(), Is.Zero, "an idle shower must not have a water stream");
-
-        await Server.WaitPost(() =>
+        await Client.WaitAssertion(() =>
         {
-            SEntMan.System<SharedTransformSystem>().SetLocalRotation(shower, Angle.FromDegrees(90));
+            Assert.That(WaterLayerVisible(shower), Is.False, "an idle shower must not show water");
         });
 
         await SetShowerActive(shower, true);
         await RunTicksSync(3);
-        Assert.That(await CountSprays(), Is.EqualTo(1), "a running shower must show its water stream");
 
-        await Server.WaitAssertion(() =>
+        await Client.WaitAssertion(() =>
         {
-            var showerRotation = SEntMan.GetComponent<TransformComponent>(shower).LocalRotation;
-            var spray = FindSpray();
-            Assert.That(spray, Is.Not.Null, "the water stream entity must exist");
-            var sprayRotation = SEntMan.GetComponent<TransformComponent>(spray!.Value).LocalRotation;
-            Assert.That(sprayRotation.Theta, Is.EqualTo(showerRotation.Theta).Within(0.01),
-                "the water stream must face the same way as the shower");
+            Assert.That(WaterLayerVisible(shower), Is.True, "a running shower must show its water layer");
         });
 
         await SetShowerActive(shower, false);
         await RunTicksSync(3);
-        Assert.That(await CountSprays(), Is.Zero, "the water stream must disappear when the shower is turned off");
-    }
 
-    private EntityUid? FindSpray()
-    {
-        var query = SEntMan.EntityQueryEnumerator<MetaDataComponent>();
-        while (query.MoveNext(out var uid, out var meta))
+        await Client.WaitAssertion(() =>
         {
-            if (meta.EntityPrototype?.ID == "EffectShowerSpray")
-                return uid;
-        }
-
-        return null;
-    }
-
-    private async Task<int> CountSprays()
-    {
-        var count = 0;
-        await Server.WaitAssertion(() =>
-        {
-            var query = SEntMan.EntityQueryEnumerator<MetaDataComponent>();
-            while (query.MoveNext(out _, out var meta))
-            {
-                if (meta.EntityPrototype?.ID == "EffectShowerSpray")
-                    count++;
-            }
+            Assert.That(WaterLayerVisible(shower), Is.False, "the water layer must disappear when the shower is off");
         });
+    }
 
-        return count;
+    private bool WaterLayerVisible(EntityUid shower)
+    {
+        var clientShower = ToClientUid(shower);
+        var sprite = CEntMan.GetComponent<SpriteComponent>(clientShower);
+
+        Assert.That(sprite.LayerMapTryGet("shower_water", out var index, false), Is.True,
+            "the shower must have a water layer in its sprite");
+
+        return sprite[index].Visible;
     }
 
     private async Task SetShowerActive(EntityUid shower, bool active)
