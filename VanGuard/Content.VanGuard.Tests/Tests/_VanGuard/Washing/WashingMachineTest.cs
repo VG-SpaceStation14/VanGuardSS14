@@ -1,0 +1,67 @@
+#nullable enable
+using System.Numerics;
+using Content.Shared._VanGuard.Contamination;
+using Content.Shared._VanGuard.Washing;
+using Content.Server._VanGuard.Washing;
+using Content.Shared.Interaction;
+using Content.IntegrationTests.Fixtures;
+using NUnit.Framework;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+
+namespace Content.IntegrationTests.Tests._VanGuard.Washing;
+
+[TestFixture]
+public sealed class WashingMachineTest : GameTest
+{
+    [Test]
+    public async Task WashingMachineCleansTheLaundry()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid machine = default;
+        EntityUid jumpsuit = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            machine = SSpawnAtPosition("VGWashingMachine", new EntityCoordinates(map.Grid, new Vector2(1f, 0f)));
+            jumpsuit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+
+            var contamination = SEntMan.EnsureComponent<ContaminationComponent>(jumpsuit);
+            SEntMan.System<SharedContaminationSystem>().TryAddContamination(
+                (jumpsuit, contamination), 0.9f, Color.Red, "Blood");
+
+            var ev = new InteractUsingEvent(mob, jumpsuit, machine,
+                SEntMan.GetComponent<TransformComponent>(jumpsuit).Coordinates);
+            SEntMan.EventBus.RaiseLocalEvent(machine, ev);
+        });
+
+        await RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<WashingMachineComponent>(machine).HasItems, Is.True,
+                "the machine must accept laundry");
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var system = SEntMan.System<WashingMachineSystem>();
+            var component = SEntMan.GetComponent<WashingMachineComponent>(machine);
+            Assert.That(system.TryStartWash((machine, component), mob), Is.True,
+                "the machine must start a wash cycle");
+        });
+
+        await RunSeconds(21f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(jumpsuit).Level, Is.Zero,
+                "the washing machine must clean the laundry");
+            Assert.That(SEntMan.GetComponent<WashingMachineComponent>(machine).Busy, Is.False,
+                "the cycle must finish");
+        });
+    }
+}

@@ -1,0 +1,22 @@
+- type: entity
+  id: VGWashingMachine
+  parent: BaseStructure
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Structures/Machines/washing_machine.rsi
+    drawdepth: Objects
+    layers:
+    - state: wm_0_0
+      map: ["machine"]
+  - type: WashingMachine
+  - type: InteractionOutline
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
