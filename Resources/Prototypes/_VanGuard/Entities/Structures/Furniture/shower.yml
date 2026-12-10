@@ -13,6 +13,7 @@
   - type: Sprite
     sprite: _VanGuard/Structures/Furniture/shower.rsi
     drawdepth: Effects
+    offset: 0, -0.2
     layers:
     - state: shower_frame
     - state: shower
