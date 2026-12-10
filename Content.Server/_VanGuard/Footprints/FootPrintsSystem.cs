@@ -138,12 +138,20 @@ public sealed partial class FootprintSystem : EntitySystem
     /// </summary>
     private void OnFootwearChanged(Entity<FootprintEmitterComponent> ent, ref DidEquipEvent args)
     {
+        // Unequipping happens while an inventory or even the whole map is being torn down, and the
+        // mob may already be terminating.
+        if (TerminatingOrDeleted(ent.Owner))
+            return;
+
         if (args.Slot == "shoes")
             DropCarriedLiquids(ent);
     }
 
     private void OnFootwearChanged(Entity<FootprintEmitterComponent> ent, ref DidUnequipEvent args)
     {
+        if (TerminatingOrDeleted(ent.Owner))
+            return;
+
         if (args.Slot == "shoes")
             DropCarriedLiquids(ent);
     }
@@ -321,14 +329,27 @@ public sealed partial class FootprintSystem : EntitySystem
 
     private void ClearCarrierSolution(EntityUid uid, string name, ref Entity<SolutionComponent>? cache)
     {
-        if (!_solutions.ResolveSolution(uid, name, ref cache, out var solution))
+        if (TerminatingOrDeleted(uid))
+        {
+            cache = null;
             return;
+        }
+
+        // Do not use a cached solution entity here: during inventory or map teardown the solution
+        // entity can already be gone, and the cached overload asserts on that mismatch.
+        if (!_solutions.TryGetSolution(uid, name, out var solutionEnt, out var solution))
+        {
+            cache = null;
+            return;
+        }
+
+        cache = solutionEnt;
 
         if (solution.Volume <= 0)
             return;
 
         solution.RemoveAllSolution();
-        _solutions.UpdateChemicals(cache!.Value);
+        _solutions.UpdateChemicals(solutionEnt.Value);
     }
 
     /// <summary>
