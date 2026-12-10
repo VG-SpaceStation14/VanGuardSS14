@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client.Items.Systems;
+using Content.Client._VanGuard.Staining;
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared.Item;
 using Content.Shared.Storage;
@@ -7,6 +8,7 @@ using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.CustomControls;
+using Robust.Shared.Prototypes;
 
 namespace Content.Client.UserInterface.Systems.Storage.Controls;
 
@@ -170,12 +172,7 @@ public sealed class ItemGridPiece : Control, IEntityControl
             (boundingGrid.Height + 1) * size.Y + iconOffset.Y);
         var iconRotation = Location.Rotation + Angle.FromDegrees(itemComponent.StoredRotation);
 
-        // VG-Tweak Start
-        // A stored sprite is a static texture, so stains drawn as sprite layers would be invisible.
-        // Stained items are drawn as the live entity instead, which keeps the stain visible in
-        // storage windows.
-        if (itemComponent.StoredSprite is { } storageSprite && !IsStained(Entity))
-        // VG-Tweak End
+        if (itemComponent.StoredSprite is { } storageSprite)
         {
             var scale = 2 * UIScale;
             var sprite = _entityManager.System<SpriteSystem>().Frame0(storageSprite);
@@ -194,7 +191,18 @@ public sealed class ItemGridPiece : Control, IEntityControl
 
             handle.SetTransform(pos, iconRotation);
             var box = new UIBox2(root, root + sprite.Size * scale);
-            handle.DrawTextureRect(sprite, box);
+
+            // VG-Tweak Start
+            // Stored sprites are static textures, so contamination is drawn through the same stain
+            // shader used for the item's sprite layers, tinted by the layer modulation.
+            var stainShader = GetStainShader(out var stainColor);
+            if (stainShader != null)
+                handle.UseShader(stainShader);
+            handle.DrawTextureRect(sprite, box, stainColor);
+            if (stainShader != null)
+                handle.UseShader(null);
+            // VG-Tweak End
+
             handle.SetTransform(GlobalPixelPosition, Angle.Zero);
         }
         else
@@ -252,10 +260,29 @@ public sealed class ItemGridPiece : Control, IEntityControl
     }
 
     // VG-Tweak Start
-    private bool IsStained(EntityUid uid)
+    private ShaderInstance? _stainShader;
+    private EntityUid _stainShaderOwner;
+
+    /// <summary>
+    /// Stain overlay for the item's stored icon, or null when the item is clean.
+    /// </summary>
+    private ShaderInstance? GetStainShader(out Color? color)
     {
-        return _entityManager.TryGetComponent<ContaminationComponent>(uid, out var contamination)
-               && contamination.Level >= 0.05f;
+        color = null;
+
+        if (!_entityManager.TryGetComponent<ContaminationComponent>(Entity, out var contamination)
+            || contamination.Level < StainVisuals.MinVisibleStain)
+            return null;
+
+        if (_stainShader == null || _stainShaderOwner != Entity)
+        {
+            _stainShader = StainVisuals.CreateShader(
+                IoCManager.Resolve<IPrototypeManager>(), Entity);
+            _stainShaderOwner = Entity;
+        }
+
+        color = StainVisuals.GetColor(contamination);
+        return _stainShader;
     }
 
     // VG-Tweak End

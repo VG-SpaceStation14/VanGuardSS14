@@ -33,7 +33,6 @@ namespace Content.Client._VanGuard.Staining;
 /// </remarks>
 public sealed partial class StainSystem : EntitySystem
 {
-    private const string ShaderId = "VGStain";
     private const string DisplacedShaderId = "VGStainDisplaced";
     private const string DisplacedPrefix = "Displaced";
 
@@ -46,15 +45,6 @@ public sealed partial class StainSystem : EntitySystem
     private const string IconOverlayPrefix = "vg-stain-icon";
     private const string InhandOverlayPrefix = "vg-stain-inhand";
 
-    /// <summary>
-    /// Stains weaker than this are not worth a layer.
-    /// </summary>
-    private const float MinVisibleStain = 0.03f;
-
-    /// <summary>
-    /// Stain opacity at full contamination.
-    /// </summary>
-    private const float MaxStainAlpha = 0.8f;
 
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
@@ -131,7 +121,7 @@ public sealed partial class StainSystem : EntitySystem
                 continue;
 
             var key = $"{IconOverlayPrefix}-{index}";
-            AddOverlay(target, index, key, shader, ShaderId, color);
+            AddOverlay(target, index, key, shader, StainVisuals.ShaderId, color);
             keys.Add(key);
         }
 
@@ -201,7 +191,7 @@ public sealed partial class StainSystem : EntitySystem
                 _sprite.RemoveLayer(target, overlayKey);
 
             var overlayShader = displaced ? GetDisplacedShader(ent) : shader;
-            var overlayIndex = AddOverlay(target, index, overlayKey, overlayShader, displaced ? DisplacedShaderId : ShaderId, color);
+            var overlayIndex = AddOverlay(target, index, overlayKey, overlayShader, displaced ? DisplacedShaderId : StainVisuals.ShaderId, color);
 
             if (displaced)
             {
@@ -248,7 +238,7 @@ public sealed partial class StainSystem : EntitySystem
         {
             var copy = _serialization.CreateCopy(data, notNullableOverride: true);
             copy.MapKeys = null;
-            copy.Shader = ShaderId;
+            copy.Shader = StainVisuals.ShaderId;
             copy.Color = color;
 
             args.Layers.Add(($"{InhandOverlayPrefix}-{key}-{index}", copy));
@@ -283,7 +273,7 @@ public sealed partial class StainSystem : EntitySystem
             var displaced = sprite.LayerData[index].ShaderPrototype?.Id.StartsWith(DisplacedPrefix) == true;
             var shader = displaced ? GetDisplacedShader(ent) : plainShader;
 
-            sprite.LayerSetShader(index, shader, displaced ? DisplacedShaderId : ShaderId);
+            sprite.LayerSetShader(index, shader, displaced ? DisplacedShaderId : StainVisuals.ShaderId);
             sprite.LayerSetColor(index, color);
         }
     }
@@ -335,18 +325,13 @@ public sealed partial class StainSystem : EntitySystem
         shader = default!;
         color = default;
 
-        if (ent.Comp.Level < MinVisibleStain)
+        if (ent.Comp.Level < StainVisuals.MinVisibleStain)
             return false;
 
-        shader = _prototypes.Index<ShaderPrototype>(ShaderId).InstanceUnique();
-
         // Same item keeps the same blotch pattern, different items do not share it.
-        shader.SetParameter("stain_seed", ent.Owner.Id % 97 * 0.137f);
+        shader = StainVisuals.CreateShader(_prototypes, ent.Owner);
 
-        // Square root makes a light splash clearly visible while still letting a soaked garment get
-        // much darker, which is what repeated steps through a puddle should look like.
-        var level = Math.Clamp(ent.Comp.Level, 0f, 1f);
-        color = ent.Comp.StainColor.WithAlpha(MathF.Sqrt(level) * MaxStainAlpha);
+        color = StainVisuals.GetColor(ent.Comp);
         return true;
     }
 
