@@ -2,18 +2,18 @@ using System.Numerics;
 using Content.Shared._VanGuard.Washing;
 using Content.Shared.Item.ItemToggle.Components;
 using Robust.Client.GameObjects;
-using Robust.Shared.GameObjects;
 
 namespace Content.Client._VanGuard.Washing;
 
 /// <summary>
-/// Shows the shower's water layer while it is running and lines it up with the fixture.
+/// Shows the shower's water layer while it is running and positions both the fixture and the water
+/// like the reference: the fixture is nudged towards the wall and the water overlay towards the
+/// room, so the stream falls in front of the shower head.
 /// </summary>
 /// <remarks>
-/// The water is a normal sprite layer of the shower rather than a separate entity, so it is visible
-/// and adjustable in the sprite component and follows the fixture's offset. The water art sits at a
-/// different spot in every direction, so each direction has its own offset on
-/// <see cref="ShowerComponent"/>; those values are networked and can be tweaked live on the server
+/// The water is a normal sprite layer of the shower rather than a separate entity, so it follows
+/// the fixture automatically. Every direction has its own pair of offsets on
+/// <see cref="ShowerComponent"/>; those values are networked and can be tuned live on the server
 /// entity.
 /// </remarks>
 public sealed partial class ShowerWaterVisualsSystem : EntitySystem
@@ -48,19 +48,36 @@ public sealed partial class ShowerWaterVisualsSystem : EntitySystem
             if (!_sprite.LayerMapTryGet(target, WaterLayerKey, out var index, false))
                 continue;
 
+            var cardinal = GetCardinal(_transforms.GetWorldRotation(uid));
+
+            _sprite.SetOffset((uid, (SpriteComponent?) sprite), GetFixtureOffset(shower, cardinal));
+            _sprite.LayerSetOffset(target, index, GetWaterOffset(shower, cardinal));
             _sprite.LayerSetVisible(target, index, toggle.Activated);
-            _sprite.LayerSetOffset(target, index, GetWaterOffset(shower, _transforms.GetWorldRotation(uid)));
         }
     }
 
-    /// <summary>
-    /// Picks the offset that matches the direction the sprite is drawn in. Rotation zero draws the
-    /// south-facing sprite in Robust, matching the same cardinal mapping used for the sprite art.
-    /// </summary>
-    public static Vector2 GetWaterOffset(ShowerComponent shower, Angle worldRotation)
+    private static int GetCardinal(Angle worldRotation)
     {
-        var cardinal = (int) Math.Round(worldRotation.Theta / (Math.PI / 2)) % 4;
+        return (int) Math.Round(worldRotation.Theta / (Math.PI / 2)) % 4;
+    }
 
+    /// <summary>
+    /// Rotation zero draws the south-facing sprite in Robust, matching the same cardinal mapping
+    /// used for the sprite art.
+    /// </summary>
+    private static Vector2 GetFixtureOffset(ShowerComponent shower, int cardinal)
+    {
+        return cardinal switch
+        {
+            1 => shower.FixtureOffsetEast,
+            2 => shower.FixtureOffsetNorth,
+            3 => shower.FixtureOffsetWest,
+            _ => shower.FixtureOffsetSouth,
+        };
+    }
+
+    private static Vector2 GetWaterOffset(ShowerComponent shower, int cardinal)
+    {
         return cardinal switch
         {
             1 => shower.WaterOffsetEast,
