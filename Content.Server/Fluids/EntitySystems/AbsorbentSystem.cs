@@ -1,6 +1,7 @@
 // VG-Tweak Start
 using System.Numerics;
 using Content.Shared._VanGuard.Footprints;
+using Content.Shared._VanGuard.WallBlood;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.FixedPoint;
@@ -55,13 +56,14 @@ public sealed partial class AbsorbentSystem : SharedAbsorbentSystem
         if (!args.Handled && args.CanReach)
         {
             EntityCoordinates? center = null;
-            if (args.Target is { } target)
+            if (args.Target is { } target
+                && (HasComp<PuddleComponent>(target) || HasComp<FootprintComponent>(target)))
             {
-                if (HasComp<PuddleComponent>(target) || HasComp<FootprintComponent>(target))
-                    center = Transform(target).Coordinates;
+                center = Transform(target).Coordinates;
             }
             else
             {
+                // Wall blood is a child of the wall, so the target is the wall itself.
                 center = args.ClickLocation;
             }
 
@@ -118,8 +120,23 @@ public sealed partial class AbsorbentSystem : SharedAbsorbentSystem
         if (!SolutionContainer.TryGetSolution(ent.Owner, ent.Comp.SolutionName, out var absorberSoln))
             return false;
 
-        var candidates = _lookup.GetEntitiesInRange(center, radius);
+        // Wall blood is a child of the wall without physics, so the physics lookup cannot see it.
+        // Enumerate the components directly instead.
+        var centerPosition = _transform.ToWorldPosition(center);
         var cleaned = 0;
+
+        var bloodQuery = EntityQueryEnumerator<WallBloodComponent>();
+        while (bloodQuery.MoveNext(out var bloodUid, out _))
+        {
+            var position = _transform.GetWorldPosition(Transform(bloodUid));
+            if ((position - centerPosition).Length() > radius)
+                continue;
+
+            QueueDel(bloodUid);
+            cleaned++;
+        }
+
+        var candidates = _lookup.GetEntitiesInRange(center, radius);
 
         foreach (var uid in candidates)
         {
