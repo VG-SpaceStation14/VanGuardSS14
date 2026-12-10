@@ -506,7 +506,7 @@ public sealed partial class FootprintSystem : EntitySystem
 
             color = crawling.StainColor;
             dna = crawling.Dna.FirstOrDefault() ?? string.Empty;
-            reagent = crawling.Reagents.Count > 0 ? crawling.Reagents.First() : (ProtoId<ReagentPrototype>?) null;
+            reagent = _contamination.GetAppearanceReagent(crawling);
             source = wearer;
             return true;
         }
@@ -520,7 +520,7 @@ public sealed partial class FootprintSystem : EntitySystem
 
             color = shoeContamination.StainColor;
             dna = shoeContamination.Dna.FirstOrDefault() ?? string.Empty;
-            reagent = shoeContamination.Reagents.Count > 0 ? shoeContamination.Reagents.First() : (ProtoId<ReagentPrototype>?) null;
+            reagent = _contamination.GetAppearanceReagent(shoeContamination);
             source = shoes.Value;
             return true;
         }
@@ -532,7 +532,7 @@ public sealed partial class FootprintSystem : EntitySystem
         {
             color = body.FeetColor;
             dna = body.Dna.FirstOrDefault() ?? string.Empty;
-            reagent = body.Reagents.Count > 0 ? body.Reagents.First() : (ProtoId<ReagentPrototype>?) null;
+            reagent = _contamination.GetAppearanceReagent(body);
             source = wearer;
             feetSource = true;
             return true;

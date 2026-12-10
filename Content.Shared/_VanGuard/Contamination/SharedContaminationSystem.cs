@@ -184,6 +184,39 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         return true;
     }
 
+    /// <summary>
+    /// Reagent whose colour best matches the blended stain, used when a track has to name the
+    /// substance it was left by.
+    /// </summary>
+    public ProtoId<ReagentPrototype>? GetAppearanceReagent(ContaminationComponent contamination)
+    {
+        if (contamination.Reagents.Count == 0)
+            return null;
+
+        ProtoId<ReagentPrototype>? best = null;
+        var bestDistance = float.MaxValue;
+
+        foreach (var reagent in contamination.Reagents)
+        {
+            if (!ProtoMan.TryIndex(reagent, out var prototype))
+                continue;
+
+            var colour = prototype.SubstanceColor;
+            var dr = colour.R - contamination.StainColor.R;
+            var dg = colour.G - contamination.StainColor.G;
+            var db = colour.B - contamination.StainColor.B;
+            var distance = dr * dr + dg * dg + db * db;
+
+            if (distance >= bestDistance)
+                continue;
+
+            bestDistance = distance;
+            best = reagent;
+        }
+
+        return best;
+    }
+
     private void AddForensicDna(EntityUid uid, string dna)
     {
         var forensics = EnsureComp<ForensicsComponent>(uid);
