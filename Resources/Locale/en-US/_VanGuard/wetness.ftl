@@ -4,3 +4,6 @@ wetness-examine-soaked = {CAPITALIZE(SUBJECT($entity))} {CONJUGATE-BE($entity)} 
 wetness-examine-drenched = {CAPITALIZE(SUBJECT($entity))} {CONJUGATE-BE($entity)} dripping wet.
 contamination-examine = {CAPITALIZE(SUBJECT($entity))} {CONJUGATE-BE($entity)} covered in grime.
 contamination-examine-stained = {CAPITALIZE(SUBJECT($entity))} {CONJUGATE-BE($entity)} covered in { $reagents }.
+
+contamination-examine-worn = Stained: { $item } ({ $reagents }).
+contamination-examine-grime = grime

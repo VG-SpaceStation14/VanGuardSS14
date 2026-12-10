@@ -35,19 +35,55 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         SubscribeLocalEvent<ContaminationComponent, ExaminedEvent>(OnExamined);
     }
 
+    /// <summary>
+    /// Stains weaker than this are not worth mentioning when examining.
+    /// </summary>
+    private const float MinExamineLevel = 0.05f;
+
     private void OnExamined(Entity<ContaminationComponent> ent, ref ExaminedEvent args)
     {
-        if (!args.IsInDetailsRange || ent.Comp.Level < 0.05f)
+        if (!args.IsInDetailsRange)
             return;
 
-        if (ent.Comp.Reagents.Count == 0)
+        if (ent.Comp.Level >= MinExamineLevel)
         {
-            args.PushMarkup(Loc.GetString("contamination-examine", ("entity", ent.Owner)));
-            return;
+            if (ent.Comp.Reagents.Count == 0)
+            {
+                args.PushMarkup(Loc.GetString("contamination-examine", ("entity", ent.Owner)));
+            }
+            else
+            {
+                args.PushMarkup(Loc.GetString("contamination-examine-stained",
+                    ("entity", ent.Owner),
+                    ("reagents", DescribeReagents(ent.Comp))));
+            }
         }
 
-        var names = string.Join(", ", ent.Comp.Reagents.Select(reagent => ProtoMan.Index(reagent).LocalizedName));
-        args.PushMarkup(Loc.GetString("contamination-examine-stained", ("entity", ent.Owner), ("reagents", names)));
+        // For a person, name the dirty clothes as well, so it is clear what exactly is stained and
+        // with what it looks like it is stained.
+        if (!HasComp<InventoryComponent>(ent.Owner))
+            return;
+
+        foreach (var slot in StainableSlots)
+        {
+            if (!_inventory.TryGetSlotEntity(ent.Owner, slot, out var item))
+                continue;
+
+            if (!TryComp<ContaminationComponent>(item, out var worn) || worn.Level < MinExamineLevel)
+                continue;
+
+            args.PushMarkup(Loc.GetString("contamination-examine-worn",
+                ("item", MetaData(item.Value).EntityName),
+                ("reagents", DescribeReagents(worn))));
+        }
+    }
+
+    private string DescribeReagents(ContaminationComponent contamination)
+    {
+        if (contamination.Reagents.Count == 0)
+            return Loc.GetString("contamination-examine-grime");
+
+        return string.Join(", ", contamination.Reagents.Select(reagent => ProtoMan.Index(reagent).LocalizedName));
     }
 
     /// <summary>
