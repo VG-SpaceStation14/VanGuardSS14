@@ -37,19 +37,6 @@
       path: /Audio/_VanGuard/Machines/shower/shower_mid1.ogg
       params:
         volume: -8
-  - type: Solution
-    id: tank
-    solution:
-      maxVol: 200
-      reagents:
-      - ReagentId: Water
-        Quantity: 200
-  - type: SolutionRegeneration
-    duration: 2
-    generated:
-      reagents:
-      - ReagentId: Water
-        Quantity: 4
   - type: Shower
   - type: Destructible
     thresholds:

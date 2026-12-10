@@ -13,18 +13,6 @@ namespace Content.Shared._VanGuard.Washing;
 public sealed partial class ShowerComponent : Component
 {
     /// <summary>
-    /// Solution that supplies the water.
-    /// </summary>
-    [DataField]
-    public string SolutionName = "tank";
-
-    /// <summary>
-    /// Water consumed per spray tick.
-    /// </summary>
-    [DataField]
-    public float WaterPerTick = 2f;
-
-    /// <summary>
     /// Wetness added per spray tick, so a shower soaks gradually instead of instantly.
     /// </summary>
     [DataField]

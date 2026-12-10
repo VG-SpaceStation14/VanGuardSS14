@@ -2,6 +2,7 @@
 using System.Numerics;
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared._VanGuard.Washing;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Rotatable;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Interaction;
@@ -102,6 +103,18 @@ public sealed class ShowerTest : GameTest
         {
             Assert.That(SEntMan.GetComponent<WetnessComponent>(mob).Level, Is.Zero,
                 "a disabled shower must not wet anyone");
+        });
+    }
+
+    [Test]
+    public async Task ShowerHasNoTankSoItCannotRunDry()
+    {
+        var (_, shower, _) = await SpawnShower();
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<SolutionComponent>(shower), Is.False,
+                "a shower without a tank can never run dry");
         });
     }
 
