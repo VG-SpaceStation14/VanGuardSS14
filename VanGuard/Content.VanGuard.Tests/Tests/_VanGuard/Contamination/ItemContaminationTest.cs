@@ -403,6 +403,56 @@ public sealed class ItemContaminationTest : GameTest
     }
 
     [Test]
+    public async Task WalkingBarefootStainsTheSoles()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            var puddle = SSpawnAtPosition("PuddleBlood", map.GridCoords);
+            var step = new StepTriggeredOnEvent(puddle, mob);
+            SEntMan.EventBus.RaiseLocalEvent(puddle, ref step);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var contamination = SEntMan.GetComponent<ContaminationComponent>(mob);
+            Assert.That(contamination.FeetLevel, Is.GreaterThan(0f),
+                "bare feet walking through blood must carry the stain on the soles");
+        });
+    }
+
+    [Test]
+    public async Task WalkingInShoesLeavesTheFeetClean()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid shoes = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            shoes = SSpawnAtPosition("ClothingShoesColorBlack", map.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, shoes, "shoes", silent: true), Is.True);
+
+            var puddle = SSpawnAtPosition("PuddleBlood", map.GridCoords);
+            var step = new StepTriggeredOnEvent(puddle, mob);
+            SEntMan.EventBus.RaiseLocalEvent(puddle, ref step);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var contamination = SEntMan.GetComponent<ContaminationComponent>(mob);
+            Assert.That(GetLevel(shoes), Is.GreaterThan(0f), "the shoes must get bloody");
+            Assert.That(contamination.Level, Is.Zero, "the body must stay clean");
+            Assert.That(contamination.FeetLevel, Is.Zero,
+                "the soles must stay clean, so taking the shoes off leaves no barefoot tracks");
+        });
+    }
+
+    [Test]
     public async Task FallingIntoBloodPuddleStainsTheBody()
     {
         var map = await Pair.CreateTestMap();

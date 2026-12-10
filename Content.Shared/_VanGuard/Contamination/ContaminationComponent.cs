@@ -40,6 +40,19 @@ public sealed partial class ContaminationComponent : Component
     public Color StainColor = Color.Gray;
 
     /// <summary>
+    /// Contamination on the soles of the feet. Barefoot tracks come from this instead of the body
+    /// stain, so handling bloody shoes cannot make clean bare feet leave bloody prints.
+    /// </summary>
+    [DataField]
+    public float FeetLevel;
+
+    /// <summary>
+    /// Colour of the contamination on the soles.
+    /// </summary>
+    [DataField]
+    public Color FeetColor = Color.White;
+
+    /// <summary>
     /// Contamination gained per unit of staining reagent that touches the entity.
     /// </summary>
     [DataField]

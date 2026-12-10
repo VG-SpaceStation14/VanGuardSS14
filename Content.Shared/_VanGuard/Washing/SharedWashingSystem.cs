@@ -53,6 +53,7 @@ public abstract partial class SharedWashingSystem : EntitySystem
         if (contamination > 0f)
         {
             _contamination.TryWash((target, (ContaminationComponent?) null), contamination);
+            WashFeet(target, contamination);
 
             if (washEquipment)
                 WashEquipment(target, contamination);
@@ -64,6 +65,23 @@ public abstract partial class SharedWashingSystem : EntitySystem
         // footprint emitter lives on the wearer, not on the item, so its reservoir is cleared here.
         if (_container.TryGetContainingContainer(target, out var container) && container.Owner != target)
             ClearFootprintLiquids(container.Owner);
+    }
+
+    /// <summary>
+    /// Clears the soles together with the body, so a washed character does not keep leaving
+    /// barefoot tracks.
+    /// </summary>
+    private void WashFeet(EntityUid target, float amount)
+    {
+        if (!TryComp<ContaminationComponent>(target, out var contamination) || contamination.FeetLevel <= 0f)
+            return;
+
+        contamination.FeetLevel = MathF.Max(0f, contamination.FeetLevel - amount);
+
+        if (contamination.FeetLevel <= 0f)
+            contamination.FeetColor = Color.White;
+
+        Dirty(target, contamination);
     }
 
     private void WashEquipment(EntityUid wearer, float amount)

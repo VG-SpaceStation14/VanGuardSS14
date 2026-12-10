@@ -170,8 +170,17 @@ public sealed partial class FootprintSystem : EntitySystem
 
         if (solution == null && trackSource != default)
         {
-            // Every print wears the stain down, so dirty shoes leave a few tracks and then stop.
-            _contamination.TryWash((trackSource, (ContaminationComponent?) null), TrackContaminationCost);
+            // Every print wears the stain down, so dirty shoes or feet leave a few tracks and then
+            // stop instead of tracking forever.
+            if (trackSource == ent.Owner && TryComp<ContaminationComponent>(ent.Owner, out var feet))
+            {
+                feet.FeetLevel = MathF.Max(0f, feet.FeetLevel - TrackContaminationCost);
+                Dirty(ent.Owner, feet);
+            }
+            else
+            {
+                _contamination.TryWash((trackSource, (ContaminationComponent?) null), TrackContaminationCost);
+            }
         }
     }
 
@@ -375,10 +384,12 @@ public sealed partial class FootprintSystem : EntitySystem
             return true;
         }
 
+        // Barefoot: only the soles count, so a body stain picked up from handling bloody shoes does
+        // not turn clean feet into bloody footprints.
         if (TryComp<ContaminationComponent>(wearer, out var body)
-            && body.Level >= MinTrackContamination)
+            && body.FeetLevel >= MinTrackContamination)
         {
-            color = body.StainColor;
+            color = body.FeetColor;
             dna = body.Dna.FirstOrDefault() ?? string.Empty;
             source = wearer;
             return true;

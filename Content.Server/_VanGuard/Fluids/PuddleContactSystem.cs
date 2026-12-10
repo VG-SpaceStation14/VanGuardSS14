@@ -219,6 +219,10 @@ public sealed partial class PuddleContactSystem : EntitySystem
         {
             _contamination.TryAddContamination((tripper, contamination), amount, color);
             _contamination.TryStainEquipment(tripper, amount, color);
+
+            if (!_inventory.TryGetSlotEntity(tripper, "shoes", out _))
+                AddFeetContamination(contamination, amount, color);
+
             return;
         }
 
@@ -231,6 +235,23 @@ public sealed partial class PuddleContactSystem : EntitySystem
         }
 
         _contamination.TryAddContamination((tripper, contamination), amount, color);
+
+        // Bare feet carry the stain on the soles; that is what barefoot tracks come from.
+        AddFeetContamination(contamination, amount, color);
+    }
+
+    private void AddFeetContamination(ContaminationComponent contamination, float amount, Color color)
+    {
+        var total = contamination.FeetLevel + amount;
+
+        contamination.FeetColor = contamination.FeetLevel <= 0f
+            ? color
+            : Color.InterpolateBetween(contamination.FeetColor, color, amount / total);
+
+        contamination.FeetLevel = Math.Clamp(total, 0f, ContaminationComponent.MaxLevel);
+
+        var owner = contamination.Owner;
+        Dirty(owner, contamination);
     }
 
     private static bool IsWater(Solution solution)
