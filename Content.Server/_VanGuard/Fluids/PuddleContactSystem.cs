@@ -144,7 +144,9 @@ public sealed partial class PuddleContactSystem : EntitySystem
     /// </summary>
     private void OnPuddleEntered(Entity<PuddleComponent> puddle, ref StartCollideEvent args)
     {
-        TryApplyPuddleContact(puddle, args.OtherEntity, fullBody: true);
+        // Entering the puddle is just walking into it: only the feet get dirty. Falling over in it
+        // is handled by the downed event and does dirty the whole body.
+        TryApplyPuddleContact(puddle, args.OtherEntity, fullBody: false);
     }
 
     /// <summary>

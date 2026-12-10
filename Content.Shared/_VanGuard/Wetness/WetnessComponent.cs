@@ -37,7 +37,7 @@ public sealed partial class WetnessComponent : Component
     /// The default dries a completely soaked entity in 90 seconds.
     /// </remarks>
     [DataField]
-    public float DryingRate = 1f / 20f;
+    public float DryingRate = 1f / 90f;
 
     /// <summary>
     /// Wetness gained per unit of water reagent that touches the entity.
