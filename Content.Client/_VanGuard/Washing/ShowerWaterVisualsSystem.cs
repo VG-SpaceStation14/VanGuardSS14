@@ -61,10 +61,6 @@ public sealed partial class ShowerWaterVisualsSystem : EntitySystem
         return (int) Math.Round(worldRotation.Theta / (Math.PI / 2)) % 4;
     }
 
-    /// <summary>
-    /// Rotation zero draws the south-facing sprite in Robust, matching the same cardinal mapping
-    /// used for the sprite art.
-    /// </summary>
     private static Vector2 GetFixtureOffset(ShowerComponent shower, int cardinal)
     {
         return cardinal switch

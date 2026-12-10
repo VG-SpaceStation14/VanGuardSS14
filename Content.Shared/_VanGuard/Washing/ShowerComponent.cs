@@ -45,8 +45,8 @@ public sealed partial class ShowerComponent : Component
     [DataField]
     public float Range = 0.6f;
 
-    // Offsets per direction, tuned in game so the stream leaves the shower head. Editable on the
-    // server entity for fine tuning.
+    // Offsets per direction, tuned in game so the stream leaves the shower head. The side views
+    // also nudge the fixture, which is what makes them line up. Editable on the server entity.
 
     [DataField, AutoNetworkedField]
     public Vector2 FixtureOffsetSouth = new(0f, 0f);
