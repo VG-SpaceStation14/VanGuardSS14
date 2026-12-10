@@ -123,7 +123,7 @@ public sealed class BloodSplatTest : GameTest
 
         await Server.WaitPost(() =>
         {
-            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(10));
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(25));
             var ev = new MeleeHitEvent(new HashSet<EntityUid> { victim }, attacker, attacker, damage,
                 new Vector2(1f, 0f));
             SEntMan.EventBus.RaiseLocalEvent(attacker, ev);
@@ -137,6 +137,56 @@ public sealed class BloodSplatTest : GameTest
                 "a bloody hit must leave a splash on the floor under the victim");
             Assert.That(FindWallSplat(wall), Is.Not.Null,
                 "the splash flying forward must land on the wall ahead");
+        });
+    }
+
+    [Test]
+    public async Task BloodyHitSplattersOnlyAfterEnoughDamage()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid attacker = default;
+        EntityUid victim = default;
+        EntityUid knife = default;
+
+        await Server.WaitPost(() =>
+        {
+            attacker = SSpawnAtPosition("MobHuman", map.GridCoords);
+            victim = SSpawnAtPosition("MobHuman", map.GridCoords);
+            knife = SSpawnAtPosition("CombatKnife", map.GridCoords);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(10));
+            var ev = new MeleeHitEvent(new HashSet<EntityUid> { victim }, attacker, knife, damage,
+                new Vector2(1f, 0f));
+            SEntMan.EventBus.RaiseLocalEvent(knife, ev);
+        });
+
+        await RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountFloorSplats(victim), Is.Zero,
+                "one light hit is not enough blood loss to throw a splash");
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(10));
+            var ev = new MeleeHitEvent(new HashSet<EntityUid> { victim }, attacker, knife, damage,
+                new Vector2(1f, 0f));
+            SEntMan.EventBus.RaiseLocalEvent(knife, ev);
+        });
+
+        await RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountFloorSplats(victim), Is.GreaterThan(0),
+                "enough accumulated damage must throw blood");
         });
     }
 
@@ -255,7 +305,8 @@ public sealed class BloodSplatTest : GameTest
         var query = SEntMan.EntityQueryEnumerator<BloodSplatComponent>();
         while (query.MoveNext(out var uid, out _))
         {
-            if (SEntMan.GetComponent<TransformComponent>(uid).ParentUid == victim)
+            var parent = SEntMan.GetComponent<TransformComponent>(uid).ParentUid;
+            if (parent == victim || SEntMan.HasComponent<Content.Shared.Wall.WallComponent>(parent))
                 continue;
 
             var position = SEntMan.GetComponent<TransformComponent>(uid).Coordinates;

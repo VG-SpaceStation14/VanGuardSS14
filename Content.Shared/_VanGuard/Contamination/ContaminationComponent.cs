@@ -113,4 +113,11 @@ public sealed partial class ContaminationComponent : Component
     /// </summary>
     [DataField]
     public TimeSpan NextBleedStain;
+
+    /// <summary>
+    /// Damage taken since the last blood splash. A hit does not throw blood on its own; enough
+    /// damage has to build up first, like the reference where only some hits splatter.
+    /// </summary>
+    [DataField]
+    public float SplatterDamage;
 }

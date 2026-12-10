@@ -13,6 +13,7 @@ using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory;
 using Content.Shared.Wall;
+using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -48,6 +49,12 @@ public sealed partial class BloodSplatSystem : EntitySystem
     /// How many splashes one tile can hold before the oldest one is replaced.
     /// </summary>
     public const int MaxSplatsPerTile = 4;
+
+    /// <summary>
+    /// Damage a victim has to take before a hit throws blood, like the reference where only some
+    /// hits splatter instead of every single one.
+    /// </summary>
+    public const float SplatterDamageThreshold = 20f;
 
     /// <summary>
     /// Only blood leaves splashes; juice or oil on the hands just makes them dirty.
@@ -92,7 +99,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
         SubscribeLocalEvent<WallComponent, InteractHandEvent>(OnWallTouched);
         SubscribeLocalEvent<WallComponent, CleanForensicsDoAfterEvent>(OnWallCleaned,
             after: [typeof(ForensicsSystem)]);
-        SubscribeLocalEvent<BloodstreamComponent, MeleeHitEvent>(OnMeleeHit);
+        SubscribeLocalEvent<MeleeWeaponComponent, MeleeHitEvent>(OnMeleeHit);
         SubscribeLocalEvent<BloodSplatComponent, CleanForensicsDoAfterEvent>(OnSplatCleaned,
             after: [typeof(ForensicsSystem)]);
     }
@@ -145,10 +152,12 @@ public sealed partial class BloodSplatSystem : EntitySystem
     /// A bloody hit throws blood forwards: an impact animation on the victim, a floor splash under
     /// them and another splash in the direction of the hit, or a wall splash if a wall is in the way.
     /// </summary>
-    private void OnMeleeHit(Entity<BloodstreamComponent> attacker, ref MeleeHitEvent args)
+    private void OnMeleeHit(Entity<MeleeWeaponComponent> weapon, ref MeleeHitEvent args)
     {
         if (!args.IsHit || !HasBloodyDamage(args.BaseDamage))
             return;
+
+        var damage = args.BaseDamage.GetTotal().Float();
 
         foreach (var hit in args.HitEntities)
         {
@@ -158,6 +167,14 @@ public sealed partial class BloodSplatSystem : EntitySystem
             if (!_solutions.ResolveSolution(hit, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
                 || solution.Contents.Count == 0)
                 continue;
+
+            // Blood does not spray from every scratch: damage has to add up before a hit throws it.
+            var contamination = EnsureComp<ContaminationComponent>(hit);
+            contamination.SplatterDamage += damage;
+            if (contamination.SplatterDamage < SplatterDamageThreshold)
+                return;
+
+            contamination.SplatterDamage -= SplatterDamageThreshold;
 
             var color = solution.GetColor(ProtoMan);
             var dna = SharedContaminationSystem.GetSolutionDna(solution);
