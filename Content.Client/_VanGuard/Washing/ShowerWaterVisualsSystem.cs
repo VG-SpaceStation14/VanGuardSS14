@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Shared._VanGuard.Washing;
 using Content.Shared.Item.ItemToggle.Components;
 using Robust.Client.GameObjects;
+using Robust.Shared.GameObjects;
 
 namespace Content.Client._VanGuard.Washing;
 
@@ -10,14 +11,17 @@ namespace Content.Client._VanGuard.Washing;
 /// </summary>
 /// <remarks>
 /// The water is a normal sprite layer of the shower rather than a separate entity, so it is visible
-/// and adjustable in the sprite component, follows the fixture's offset and is drawn for every
-/// direction by the same art, so no per-direction adjustment is needed.
+/// and adjustable in the sprite component and follows the fixture's offset. The water art sits at a
+/// different spot in every direction, so each direction has its own offset on
+/// <see cref="ShowerComponent"/>; those values are networked and can be tweaked live on the server
+/// entity.
 /// </remarks>
 public sealed partial class ShowerWaterVisualsSystem : EntitySystem
 {
     private const string WaterLayerKey = "shower_water";
 
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private SharedTransformSystem _transforms = default!;
 
     private EntityQuery<SpriteComponent> _sprites;
 
@@ -45,24 +49,24 @@ public sealed partial class ShowerWaterVisualsSystem : EntitySystem
                 continue;
 
             _sprite.LayerSetVisible(target, index, toggle.Activated);
-            _sprite.LayerSetOffset(target, index, GetWaterOffset(Transform(uid)));
+            _sprite.LayerSetOffset(target, index, GetWaterOffset(shower, _transforms.GetWorldRotation(uid)));
         }
     }
 
     /// <summary>
-    /// The water art sits at a different spot in every direction, so the layer is nudged per
-    /// rotation. These values were tuned in game against the fixture offset.
+    /// Picks the offset that matches the direction the sprite is drawn in. Rotation zero draws the
+    /// south-facing sprite in Robust, matching the same cardinal mapping used for the sprite art.
     /// </summary>
-    private static Vector2 GetWaterOffset(TransformComponent xform)
+    public static Vector2 GetWaterOffset(ShowerComponent shower, Angle worldRotation)
     {
-        var cardinal = (int) Math.Round(xform.LocalRotation.Theta / (Math.PI / 2)) % 4;
+        var cardinal = (int) Math.Round(worldRotation.Theta / (Math.PI / 2)) % 4;
 
         return cardinal switch
         {
-            1 => new Vector2(0f, -0.5f),
-            2 => new Vector2(0f, -0.7f),
-            3 => new Vector2(0f, -0.5f),
-            _ => Vector2.Zero,
+            1 => shower.WaterOffsetEast,
+            2 => shower.WaterOffsetNorth,
+            3 => shower.WaterOffsetWest,
+            _ => shower.WaterOffsetSouth,
         };
     }
 }

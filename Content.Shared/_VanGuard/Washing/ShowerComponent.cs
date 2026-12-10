@@ -1,3 +1,6 @@
+using System.Numerics;
+using Robust.Shared.GameStates;
+
 namespace Content.Shared._VanGuard.Washing;
 
 /// <summary>
@@ -8,7 +11,7 @@ namespace Content.Shared._VanGuard.Washing;
 /// how fast they get wet. Washing itself goes through <see cref="SharedWashingSystem"/>, so showers,
 /// sinks and water splashes all produce the same result.
 /// </remarks>
-[RegisterComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class ShowerComponent : Component
 {
     /// <summary>
@@ -41,6 +44,21 @@ public sealed partial class ShowerComponent : Component
     /// </summary>
     [DataField]
     public float Range = 0.6f;
+
+    // Water layer offsets per direction, tuned in game so the stream leaves the shower head.
+    // These are editable on the server entity, which lets the offsets be adjusted live.
+
+    [DataField, AutoNetworkedField]
+    public Vector2 WaterOffsetSouth = new(0f, 0f);
+
+    [DataField, AutoNetworkedField]
+    public Vector2 WaterOffsetNorth = new(0f, -0.7f);
+
+    [DataField, AutoNetworkedField]
+    public Vector2 WaterOffsetEast = new(0f, -0.5f);
+
+    [DataField, AutoNetworkedField]
+    public Vector2 WaterOffsetWest = new(0f, -0.5f);
 
     /// <summary>
     /// Time between spray ticks.
