@@ -603,6 +603,40 @@ public sealed class ItemContaminationTest : GameTest
     }
 
     [Test]
+    public async Task SplashesStainBackpacksAndBelts()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid backpack = default;
+        EntityUid belt = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            backpack = SSpawnAtPosition("ClothingBackpack", map.GridCoords);
+            belt = SSpawnAtPosition("ClothingBeltUtility", map.GridCoords);
+
+            var inventory = SEntMan.System<InventorySystem>();
+            Assert.That(inventory.TryEquip(mob, mob, backpack, "back", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(mob, mob, belt, "belt", silent: true), Is.True);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var reactive = SEntMan.System<ReactiveSystem>();
+            reactive.DoEntityReaction(mob, new Solution("Blood", 10), ReactionMethod.Touch);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(GetLevel(backpack), Is.GreaterThan(0f), "a backpack must get dirty with the rest of the outfit");
+            Assert.That(GetLevel(belt), Is.GreaterThan(0f), "a belt must get dirty with the rest of the outfit");
+        });
+    }
+
+    [Test]
     public async Task WaterPuddleDoesNotStainItems()
     {
         var map = await Pair.CreateTestMap();

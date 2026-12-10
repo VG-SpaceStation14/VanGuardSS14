@@ -193,14 +193,18 @@ public sealed class ItemGridPiece : Control, IEntityControl
             var box = new UIBox2(root, root + sprite.Size * scale);
 
             // VG-Tweak Start
-            // Stored sprites are static textures, so contamination is drawn through the same stain
-            // shader used for the item's sprite layers, tinted by the layer modulation.
+            // Draw the stored icon itself first, then the stain overlay on top of it through the
+            // same shader used for sprite layers. Without the base draw a dirty item would show
+            // only the stain mask.
+            handle.DrawTextureRect(sprite, box, null);
+
             var stainShader = GetStainShader(out var stainColor);
             if (stainShader != null)
+            {
                 handle.UseShader(stainShader);
-            handle.DrawTextureRect(sprite, box, stainColor);
-            if (stainShader != null)
+                handle.DrawTextureRect(sprite, box, stainColor);
                 handle.UseShader(null);
+            }
             // VG-Tweak End
 
             handle.SetTransform(GlobalPixelPosition, Angle.Zero);

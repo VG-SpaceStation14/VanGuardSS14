@@ -25,6 +25,9 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         "shoes",
         "mask",
         "head",
+        "back",
+        "belt",
+        "suitstorage",
     ];
 
     [Dependency] private InventorySystem _inventory = default!;
