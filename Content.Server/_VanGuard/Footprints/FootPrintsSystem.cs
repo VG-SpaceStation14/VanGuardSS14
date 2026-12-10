@@ -13,6 +13,7 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
 using Content.Shared.Forensics.Components;
 using Content.Shared.Inventory;
+using Content.Shared.Inventory.Events;
 using Content.Shared.Standing;
 using Robust.Server.GameObjects;
 using Robust.Shared.Map;
@@ -75,6 +76,8 @@ public sealed partial class FootprintSystem : EntitySystem
         _chasms = GetEntityQuery<ChasmComponent>();
 
         SubscribeLocalEvent<FootprintEmitterComponent, ComponentStartup>(OnEmitterStarted);
+        SubscribeLocalEvent<FootprintEmitterComponent, DidEquipEvent>(OnFootwearChanged);
+        SubscribeLocalEvent<FootprintEmitterComponent, DidUnequipEvent>(OnFootwearChanged);
         SubscribeLocalEvent<FootprintEmitterComponent, MapInitEvent>(OnEmitterMapInit);
         SubscribeLocalEvent<FootprintEmitterComponent, MoveEvent>(OnEmitterMoved);
         SubscribeLocalEvent<FootprintComponent, SolutionChangedEvent>(OnFootprintSolutionChanged);
@@ -108,6 +111,28 @@ public sealed partial class FootprintSystem : EntitySystem
         body.Comp.Solution.MaxVolume = FixedPoint2.New(15);
     }
 
+    /// <summary>
+    /// Swapping shoes drops the liquids the previous pair was carrying, so tracks cannot turn from
+    /// shoeprints into barefoot prints after taking the shoes off.
+    /// </summary>
+    private void OnFootwearChanged(Entity<FootprintEmitterComponent> ent, ref DidEquipEvent args)
+    {
+        if (args.Slot == "shoes")
+            DropCarriedLiquids(ent);
+    }
+
+    private void OnFootwearChanged(Entity<FootprintEmitterComponent> ent, ref DidUnequipEvent args)
+    {
+        if (args.Slot == "shoes")
+            DropCarriedLiquids(ent);
+    }
+
+    private void DropCarriedLiquids(Entity<FootprintEmitterComponent> ent)
+    {
+        ClearCarriedLiquids(ent.Owner, ent.Comp);
+        ent.Comp.FootwearSource = null;
+    }
+
     private void OnEmitterStarted(Entity<FootprintEmitterComponent> ent, ref ComponentStartup args)
     {
         ent.Comp.WalkStepInterval = MathF.Max(0f, ent.Comp.WalkStepInterval + _random.NextFloat(-0.05f, 0.05f));
@@ -117,6 +142,14 @@ public sealed partial class FootprintSystem : EntitySystem
     {
         if (TerminatingOrDeleted(ent.Owner) || !_solutionManagers.TryComp(ent, out var manager))
             return;
+
+        // Whatever the previous footwear picked up leaves with it.
+        var footwear = _inventory.TryGetSlotEntity(ent.Owner, "shoes", out var shoes) ? shoes : null;
+        if (ent.Comp.FootwearSource != footwear)
+        {
+            ClearCarriedLiquids(ent.Owner, ent.Comp);
+            ent.Comp.FootwearSource = footwear;
+        }
 
         var standing = !_standing.TryComp(ent, out var pose) || pose.Standing;
 
@@ -182,6 +215,28 @@ public sealed partial class FootprintSystem : EntitySystem
                 _contamination.TryWash((trackSource, (ContaminationComponent?) null), TrackContaminationCost);
             }
         }
+    }
+
+    /// <summary>
+    /// Empties the liquids an emitter is carrying, so the next tracks come from its current
+    /// footwear instead of whatever was picked up before.
+    /// </summary>
+    public void ClearCarriedLiquids(EntityUid walker, FootprintEmitterComponent emitter)
+    {
+        ClearCarrierSolution(walker, emitter.FootsSolutionName, ref emitter.FootsSolution);
+        ClearCarrierSolution(walker, emitter.BodySurfaceSolutionName, ref emitter.BodySurfaceSolution);
+    }
+
+    private void ClearCarrierSolution(EntityUid uid, string name, ref Entity<SolutionComponent>? cache)
+    {
+        if (!_solutions.ResolveSolution(uid, name, ref cache, out var solution))
+            return;
+
+        if (solution.Volume <= 0)
+            return;
+
+        solution.RemoveAllSolution();
+        _solutions.UpdateChemicals(cache!.Value);
     }
 
     /// <summary>

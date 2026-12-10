@@ -58,6 +58,13 @@ public sealed partial class PuddleFootprintComponent : Component
 public sealed partial class FootprintEmitterComponent : Component
 {
     /// <summary>
+    /// Footwear the carried liquids were picked up with. Prints are dropped when the shoes are
+    /// swapped, so a liquid picked up in boots never turns into barefoot prints.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public EntityUid? FootwearSource;
+
+    /// <summary>
     /// State ID for left bare footprint
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), DataField]
@@ -119,13 +126,13 @@ public sealed partial class FootprintEmitterComponent : Component
     /// Distance between footprints when walking
     /// </summary>
     [DataField]
-    public float WalkStepInterval = 0.7f;
+    public float WalkStepInterval = 0.5f;
 
     /// <summary>
     /// Distance between marks when being dragged
     /// </summary>
     [DataField]
-    public float DragMarkInterval = 0.5f;
+    public float DragMarkInterval = 1.0f;
 
     [ViewVariables(VVAccess.ReadOnly), DataField]
     public string FootsSolutionName = "foots";

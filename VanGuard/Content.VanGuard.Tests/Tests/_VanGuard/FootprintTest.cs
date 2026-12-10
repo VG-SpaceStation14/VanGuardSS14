@@ -10,6 +10,8 @@ using Content.Shared.Fluids;
 using Robust.Server.GameObjects;
 using Robust.Shared.Maths;
 using Content.Shared.Gravity;
+using Content.Shared.Inventory;
+using Content.Shared.StepTrigger.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Robust.Shared.GameObjects;
@@ -99,22 +101,47 @@ public sealed class FootprintTest : GameTest
         await Server.WaitPost(() =>
         {
             puddle = SEntMan.SpawnAtPosition("PuddleBloodSmall", SEntMan.GetComponent<TransformComponent>(mob).Coordinates);
-            var ev = new EndCollideEvent(
-                puddle,
-                mob,
-                string.Empty,
-                string.Empty,
-                null!,
-                null!,
-                null!,
-                null!);
+            var ev = new StepTriggeredOnEvent(puddle, mob);
             SEntMan.EventBus.RaiseLocalEvent(puddle, ref ev);
         });
 
         Assert.That(await GetVolume(solutions, foots), Is.GreaterThan(0f),
-            "Leaving a reagent puddle should transfer liquid to the walker");
+            "Stepping into a reagent puddle should transfer liquid to the walker immediately");
     }
 
+
+    [Test]
+    public async Task TakingShoesOffDropsTheCarriedLiquid()
+    {
+        var (solutions, mob) = await PrepareWalker();
+        var foots = GetFoots(solutions, mob);
+
+        EntityUid shoes = default;
+        await Server.WaitPost(() =>
+        {
+            shoes = SEntMan.SpawnAtPosition("ClothingShoesColorBlack", SEntMan.GetComponent<TransformComponent>(mob).Coordinates);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, shoes, "shoes", silent: true), Is.True);
+
+            var puddle = SEntMan.SpawnAtPosition("PuddleBloodSmall", SEntMan.GetComponent<TransformComponent>(mob).Coordinates);
+            var ev = new StepTriggeredOnEvent(puddle, mob);
+            SEntMan.EventBus.RaiseLocalEvent(puddle, ref ev);
+        });
+
+        Assert.That(await GetVolume(solutions, foots), Is.GreaterThan(0f),
+            "walking into the puddle in boots should fill the carrier");
+
+        await Server.WaitPost(() =>
+        {
+            Assert.That(SEntMan.System<InventorySystem>().TryUnequip(mob, mob, "shoes", silent: true), Is.True);
+        });
+
+        // The liquid belonged to the boots: the carrier is dropped and clean bare feet leave nothing.
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(GetVolumeSync(solutions, foots), Is.Zero,
+                "taking the boots off must drop the liquid they picked up");
+        });
+    }
 
     [Test]
     public async Task CleaningFootprintRecomputesTrackColor()
@@ -227,6 +254,11 @@ public sealed class FootprintTest : GameTest
         var emitter = SEntMan.GetComponent<FootprintEmitterComponent>(mob);
         Assert.That(solutions.ResolveSolution(mob, emitter.FootsSolutionName, ref emitter.FootsSolution, out var foots), Is.True);
         return emitter.FootsSolution!.Value;
+    }
+
+    private float GetVolumeSync(SharedSolutionContainerSystem solutions, Entity<SolutionComponent> foots)
+    {
+        return foots.Comp.Solution.Volume.Float();
     }
 
     private async Task<float> GetVolume(SharedSolutionContainerSystem solutions, Entity<SolutionComponent> foots)
