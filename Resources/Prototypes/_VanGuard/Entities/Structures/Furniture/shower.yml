@@ -13,7 +13,8 @@
     layers:
     - state: shower_frame
     - state: shower
-    - state: water
+    - sprite: _VanGuard/Structures/Furniture/shower_water.rsi
+      state: water
       map: ["shower_water"]
       visible: false
   - type: ItemToggle
