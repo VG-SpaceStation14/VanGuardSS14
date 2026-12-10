@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client.Items.Systems;
+using Content.Shared._VanGuard.Contamination;
 using Content.Shared.Item;
 using Content.Shared.Storage;
 using Robust.Client.GameObjects;
@@ -169,7 +170,12 @@ public sealed class ItemGridPiece : Control, IEntityControl
             (boundingGrid.Height + 1) * size.Y + iconOffset.Y);
         var iconRotation = Location.Rotation + Angle.FromDegrees(itemComponent.StoredRotation);
 
-        if (itemComponent.StoredSprite is { } storageSprite)
+        // VG-Tweak Start
+        // A stored sprite is a static texture, so stains drawn as sprite layers would be invisible.
+        // Stained items are drawn as the live entity instead, which keeps the stain visible in
+        // storage windows.
+        if (itemComponent.StoredSprite is { } storageSprite && !IsStained(Entity))
+        // VG-Tweak End
         {
             var scale = 2 * UIScale;
             var sprite = _entityManager.System<SpriteSystem>().Frame0(storageSprite);
@@ -245,6 +251,14 @@ public sealed class ItemGridPiece : Control, IEntityControl
         OnPieceUnpressed?.Invoke(args, this);
     }
 
+    // VG-Tweak Start
+    private bool IsStained(EntityUid uid)
+    {
+        return _entityManager.TryGetComponent<ContaminationComponent>(uid, out var contamination)
+               && contamination.Level >= 0.05f;
+    }
+
+    // VG-Tweak End
     private Texture? GetTexture(IReadOnlyList<Box2i> boxes, Vector2i position, Direction corner)
     {
         var top = !boxes.Contains(position - Vector2i.Up);

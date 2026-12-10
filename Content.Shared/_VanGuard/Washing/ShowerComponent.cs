@@ -45,15 +45,14 @@ public sealed partial class ShowerComponent : Component
     [DataField]
     public float Range = 0.6f;
 
-    // Offsets per direction, following the reference: the fixture is drawn towards the wall and
-    // the water overlay towards the room, so the stream falls in front of the shower.
-    // Editable on the server entity for fine tuning.
+    // Offsets per direction, tuned in game so the stream leaves the shower head. Editable on the
+    // server entity for fine tuning.
 
     [DataField, AutoNetworkedField]
-    public Vector2 FixtureOffsetSouth = new(0f, 0.5f);
+    public Vector2 FixtureOffsetSouth = new(0f, 0f);
 
     [DataField, AutoNetworkedField]
-    public Vector2 FixtureOffsetNorth = new(0f, -0.5f);
+    public Vector2 FixtureOffsetNorth = new(0f, 0f);
 
     [DataField, AutoNetworkedField]
     public Vector2 FixtureOffsetEast = new(-0.5f, 0f);
@@ -62,10 +61,10 @@ public sealed partial class ShowerComponent : Component
     public Vector2 FixtureOffsetWest = new(0.5f, 0f);
 
     [DataField, AutoNetworkedField]
-    public Vector2 WaterOffsetSouth = new(0f, -0.5f);
+    public Vector2 WaterOffsetSouth = new(0f, 0f);
 
     [DataField, AutoNetworkedField]
-    public Vector2 WaterOffsetNorth = new(0f, 0.5f);
+    public Vector2 WaterOffsetNorth = new(0f, -0.7f);
 
     [DataField, AutoNetworkedField]
     public Vector2 WaterOffsetEast = new(0.5f, 0f);

@@ -1,6 +1,6 @@
 - type: entity
   id: VGWashingMachine
-  parent: [ BaseStructure, ConstructibleMachine, BaseConstructibleMachineDestructible ]
+  parent: [ BaseMachine, ConstructibleMachine, BaseConstructibleMachineDestructible ]
   placement:
     mode: SnapgridCenter
   components:

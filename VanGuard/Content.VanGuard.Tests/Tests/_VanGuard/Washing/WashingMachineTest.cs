@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared._VanGuard.Washing;
 using Content.Server._VanGuard.Washing;
+using Content.Shared.Construction.Components;
 using Content.Shared.Interaction;
 using Robust.Shared.Containers;
 using Content.IntegrationTests.Fixtures;
@@ -48,6 +49,9 @@ public sealed class WashingMachineTest : GameTest
         {
             var component = SEntMan.GetComponent<WashingMachineComponent>(machine);
             Assert.That(component.HasItems, Is.True, "the machine must accept laundry");
+
+            Assert.That(SEntMan.HasComponent<AnchorableComponent>(machine), Is.True,
+                "the machine must be unboltable from the floor like other machines");
 
             // Tools must not be swallowed by the drum; they are for construction instead.
             var crowbar = SSpawnAtPosition("Crowbar", map.GridCoords);

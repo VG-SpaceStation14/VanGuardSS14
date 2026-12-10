@@ -159,30 +159,6 @@ public sealed partial class WashingMachineSystem : EntitySystem
                 DoContactInteraction = false,
             });
         }
-
-        if (ent.Comp.HasItems && !ent.Comp.Busy)
-        {
-            args.Verbs.Add(new InteractionVerb
-            {
-                Act = () => TryStartWash(ent, user),
-                Icon = IconWash,
-                Text = Loc.GetString("washing-machine-verb-start"),
-                Message = Loc.GetString("washing-machine-verb-start-message"),
-                DoContactInteraction = false,
-            });
-        }
-
-        if (ent.Comp.HasItems && ent.Comp.Open && !ent.Comp.Busy)
-        {
-            args.Verbs.Add(new InteractionVerb
-            {
-                Act = () => TakeOut(ent, user),
-                Icon = IconTake,
-                Text = Loc.GetString("washing-machine-verb-take"),
-                Message = Loc.GetString("washing-machine-verb-take-message"),
-                DoContactInteraction = false,
-            });
-        }
     }
 
     /// <summary>
