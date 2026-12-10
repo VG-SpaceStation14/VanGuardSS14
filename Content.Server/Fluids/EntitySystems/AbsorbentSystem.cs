@@ -1,7 +1,7 @@
 // VG-Tweak Start
 using System.Numerics;
 using Content.Shared._VanGuard.Footprints;
-using Content.Shared._VanGuard.WallBlood;
+using Content.Shared._VanGuard.Blood;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.FixedPoint;
@@ -125,7 +125,7 @@ public sealed partial class AbsorbentSystem : SharedAbsorbentSystem
         var centerPosition = _transform.ToWorldPosition(center);
         var cleaned = 0;
 
-        var bloodQuery = EntityQueryEnumerator<WallBloodComponent>();
+        var bloodQuery = EntityQueryEnumerator<BloodSplatComponent>();
         while (bloodQuery.MoveNext(out var bloodUid, out _))
         {
             var position = _transform.GetWorldPosition(Transform(bloodUid));

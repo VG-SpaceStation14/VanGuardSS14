@@ -1,0 +1,109 @@
+- type: entity
+  abstract: true
+  id: VGBloodSplatBase
+  name: blood splatter
+  description: A splash of blood.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: BloodSplat
+  - type: BloodTint
+
+# Splashes on walls are drawn just above the wall and below windows.
+- type: entity
+  abstract: true
+  parent: VGBloodSplatBase
+  id: VGBloodSplatWallBase
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Effects/blood_splats.rsi
+    drawdepth: VGWallBlood
+
+- type: entity
+  parent: VGBloodSplatWallBase
+  id: VGBloodSplatWall1
+  components:
+  - type: Sprite
+    state: splatter1
+
+- type: entity
+  parent: VGBloodSplatWallBase
+  id: VGBloodSplatWall2
+  components:
+  - type: Sprite
+    state: splatter2
+
+- type: entity
+  parent: VGBloodSplatWallBase
+  id: VGBloodSplatWall3
+  components:
+  - type: Sprite
+    state: splatter3
+
+# Splashes on the floor sit above the puddles and can be investigated directly.
+- type: entity
+  abstract: true
+  parent: VGBloodSplatBase
+  id: VGBloodSplatFloorBase
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Effects/blood_splats.rsi
+    drawdepth: FloorObjects
+  - type: Clickable
+  - type: Forensics
+    canDnaBeCleaned: true
+
+- type: entity
+  parent: VGBloodSplatFloorBase
+  id: VGBloodSplatFloor1
+  components:
+  - type: Sprite
+    state: splatter1
+
+- type: entity
+  parent: VGBloodSplatFloorBase
+  id: VGBloodSplatFloor2
+  components:
+  - type: Sprite
+    state: splatter2
+
+- type: entity
+  parent: VGBloodSplatFloorBase
+  id: VGBloodSplatFloor3
+  components:
+  - type: Sprite
+    state: splatter3
+
+# The flying impact animation played when a bloody hit throws blood.
+- type: entity
+  abstract: true
+  id: VGBloodImpactBase
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: TimedDespawn
+    lifetime: 1.2
+  - type: Sprite
+    sprite: _VanGuard/Effects/blood_splats.rsi
+    drawdepth: Effects
+  - type: AnimationPlayer
+  - type: BloodTint
+
+- type: entity
+  parent: VGBloodImpactBase
+  id: VGBloodImpact1
+  components:
+  - type: Sprite
+    state: impact1
+
+- type: entity
+  parent: VGBloodImpactBase
+  id: VGBloodImpact2
+  components:
+  - type: Sprite
+    state: impact2
+
+- type: entity
+  parent: VGBloodImpactBase
+  id: VGBloodImpact3
+  components:
+  - type: Sprite
+    state: impact3

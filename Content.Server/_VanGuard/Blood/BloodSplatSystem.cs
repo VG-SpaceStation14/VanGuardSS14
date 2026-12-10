@@ -1,0 +1,330 @@
+using System.Linq;
+using System.Numerics;
+using Content.Shared._VanGuard.Blood;
+using Content.Shared._VanGuard.Contamination;
+using Content.Shared.Body.Components;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Reagent;
+using Content.Shared.Damage;
+using Content.Shared.Forensics;
+using Content.Shared.Forensics.Components;
+using Content.Shared.Forensics.Systems;
+using Content.Shared.Interaction;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Inventory;
+using Content.Shared.Wall;
+using Content.Shared.Weapons.Melee.Events;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
+using Robust.Shared.Timing;
+
+namespace Content.Server._VanGuard.Blood;
+
+/// <summary>
+/// Leaves blood splashes on walls and floors: touching a wall with bloody hands, and the splatter
+/// that flies off a bleeding victim when they are hit.
+/// </summary>
+/// <remarks>
+/// Wall splashes are parented to the wall and drawn just above it. Floor splashes sit on the grid
+/// just above the puddles. Evidence is stored on the wall for wall splashes and on the splash itself
+/// for floor splashes. Cleaning with a mop wipes both, and soap or space cleaner wipes the evidence
+/// together with the visible splash.
+/// </remarks>
+public sealed partial class BloodSplatSystem : EntitySystem
+{
+    /// <summary>
+    /// Minimum blood on the hands for a touch to leave a splash.
+    /// </summary>
+    public const float HandThreshold = 0.15f;
+
+    /// <summary>
+    /// Blood removed from the hands by one splash.
+    /// </summary>
+    public const float HandCost = 0.1f;
+
+    /// <summary>
+    /// How many splashes one tile can hold before the oldest one is replaced.
+    /// </summary>
+    public const int MaxSplatsPerTile = 4;
+
+    /// <summary>
+    /// Only blood leaves splashes; juice or oil on the hands just makes them dirty.
+    /// </summary>
+    private static readonly ProtoId<ReagentPrototype> BloodReagent = "Blood";
+
+    private static readonly string[] WallSplats =
+    [
+        "VGBloodSplatWall1",
+        "VGBloodSplatWall2",
+        "VGBloodSplatWall3",
+    ];
+
+    private static readonly string[] FloorSplats =
+    [
+        "VGBloodSplatFloor1",
+        "VGBloodSplatFloor2",
+        "VGBloodSplatFloor3",
+    ];
+
+    private static readonly string[] Impacts =
+    [
+        "VGBloodImpact1",
+        "VGBloodImpact2",
+        "VGBloodImpact3",
+    ];
+
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private SharedSolutionContainerSystem _solutions = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private SharedContaminationSystem _contamination = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IRobustRandom _random = default!;
+
+    private readonly HashSet<EntityUid> _nearby = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<WallComponent, InteractHandEvent>(OnWallTouched);
+        SubscribeLocalEvent<WallComponent, CleanForensicsDoAfterEvent>(OnWallCleaned,
+            after: [typeof(ForensicsSystem)]);
+        SubscribeLocalEvent<BloodstreamComponent, MeleeHitEvent>(OnMeleeHit);
+        SubscribeLocalEvent<BloodSplatComponent, CleanForensicsDoAfterEvent>(OnSplatCleaned,
+            after: [typeof(ForensicsSystem)]);
+    }
+
+    /// <summary>
+    /// Touching a wall with bloody bare hands leaves a splash and evidence on the wall.
+    /// </summary>
+    private void OnWallTouched(Entity<WallComponent> wall, ref InteractHandEvent args)
+    {
+        if (args.Handled || TerminatingOrDeleted(args.User))
+            return;
+
+        if (!TryComp<ContaminationComponent>(args.User, out var contamination)
+            || contamination.HandLevel < HandThreshold
+            || !contamination.HandReagents.Contains(BloodReagent))
+            return;
+
+        // Blood on gloves stays on the gloves; it does not print the wall.
+        if (_inventory.TryGetSlotEntity(args.User, "gloves", out _))
+            return;
+
+        var wallXform = Transform(wall);
+        var userXform = Transform(args.User);
+
+        var delta = _transform.GetWorldPosition(userXform) - _transform.GetWorldPosition(wallXform);
+        if (delta.LengthSquared() <= 0.001f)
+            return;
+
+        var color = contamination.HandColor;
+        var dna = contamination.HandDna.ToList();
+
+        if (SpawnWallSplat(wall.Owner, delta.ToAngle(), color, dna) is null)
+            return;
+
+        var forensics = EnsureComp<ForensicsComponent>(wall.Owner);
+        forensics.DNAs.UnionWith(contamination.HandDna);
+
+        if (TryComp<FingerprintComponent>(args.User, out var fingerprint)
+            && fingerprint.Fingerprint is { } print)
+        {
+            forensics.Fingerprints.Add(print);
+        }
+
+        _contamination.TryWashHands(args.User, HandCost);
+
+        args.Handled = true;
+    }
+
+    /// <summary>
+    /// A bloody hit throws blood forwards: an impact animation on the victim, a floor splash under
+    /// them and another splash in the direction of the hit, or a wall splash if a wall is in the way.
+    /// </summary>
+    private void OnMeleeHit(Entity<BloodstreamComponent> attacker, ref MeleeHitEvent args)
+    {
+        if (!args.IsHit || !HasBloodyDamage(args.BaseDamage))
+            return;
+
+        foreach (var hit in args.HitEntities)
+        {
+            if (!TryComp<BloodstreamComponent>(hit, out var blood))
+                continue;
+
+            if (!_solutions.ResolveSolution(hit, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
+                || solution.Contents.Count == 0)
+                continue;
+
+            var color = solution.GetColor(ProtoMan);
+            var dna = SharedContaminationSystem.GetSolutionDna(solution);
+            var hitXform = Transform(hit);
+
+            var direction = args.Direction ?? (_transform.GetWorldPosition(hitXform)
+                                              - _transform.GetWorldPosition(Transform(args.User)));
+            if (direction.LengthSquared() <= 0.001f)
+                direction = new Vector2(0f, -1f);
+
+            direction = direction.Normalized();
+
+            SpawnImpact(hitXform.Coordinates, direction, color);
+            SpawnFloorSplat(hitXform.Coordinates, direction.ToAngle(), color, dna);
+            SpawnSplashInDirection(hitXform.Coordinates, direction, color, dna);
+
+            break;
+        }
+    }
+
+    /// <summary>
+    /// Puts a splash on the floor and, if a wall is ahead, another one on that wall.
+    /// </summary>
+    private void SpawnSplashInDirection(EntityCoordinates from, Vector2 direction, Color color, List<string>? dna)
+    {
+        var target = from.Offset(direction);
+
+        if (TryFindWall(target, out var wall) && TryComp<WallComponent>(wall, out _))
+        {
+            SpawnWallSplat(wall, direction.ToAngle(), color, dna);
+
+            var forensics = EnsureComp<ForensicsComponent>(wall);
+            if (dna != null)
+                forensics.DNAs.UnionWith(dna);
+
+            return;
+        }
+
+        SpawnFloorSplat(target, direction.ToAngle(), color, dna);
+    }
+
+    /// <summary>
+    /// Finds the wall entity on the tile the coordinates point at.
+    /// </summary>
+    private bool TryFindWall(EntityCoordinates coordinates, out EntityUid wall)
+    {
+        wall = EntityUid.Invalid;
+
+        _nearby.Clear();
+        _lookup.GetEntitiesInRange(coordinates, 0.6f, _nearby);
+
+        foreach (var uid in _nearby)
+        {
+            if (!HasComp<WallComponent>(uid))
+                continue;
+
+            wall = uid;
+            return true;
+        }
+
+        return false;
+    }
+
+    private EntityUid? SpawnWallSplat(EntityUid wall, Angle rotation, Color color, List<string>? dna)
+    {
+        if (!HasRoomForSplat(Transform(wall).Coordinates))
+            return null;
+
+        var splat = Spawn(_random.Pick(WallSplats), Transform(wall).Coordinates);
+        _transform.SetParent(splat, wall);
+        _transform.SetWorldRotation(splat, rotation);
+
+        return ConfigureSplat(splat, color, dna);
+    }
+
+    private EntityUid? SpawnFloorSplat(EntityCoordinates coordinates, Angle rotation, Color color, List<string>? dna)
+    {
+        if (!HasRoomForSplat(coordinates))
+            return null;
+
+        var splat = Spawn(_random.Pick(FloorSplats), coordinates);
+        _transform.SetWorldRotation(splat, rotation);
+
+        return ConfigureSplat(splat, color, dna);
+    }
+
+    private EntityUid ConfigureSplat(EntityUid splat, Color color, List<string>? dna)
+    {
+        var comp = EnsureComp<BloodSplatComponent>(splat);
+        comp.Color = color;
+        comp.CreatedAt = _timing.CurTime;
+        Dirty(splat, comp);
+
+        var tint = EnsureComp<BloodTintComponent>(splat);
+        tint.Color = color;
+        Dirty(splat, tint);
+
+        if (dna is { Count: > 0 })
+        {
+            var forensics = EnsureComp<ForensicsComponent>(splat);
+            forensics.DNAs.UnionWith(dna);
+            Dirty(splat, forensics);
+        }
+
+        return splat;
+    }
+
+    private void SpawnImpact(EntityCoordinates coordinates, Vector2 direction, Color color)
+    {
+        var impact = Spawn(_random.Pick(Impacts), coordinates);
+        _transform.SetWorldRotation(impact, direction.ToAngle());
+
+        var tint = EnsureComp<BloodTintComponent>(impact);
+        tint.Color = color;
+        Dirty(impact, tint);
+    }
+
+    /// <summary>
+    /// Whether a tile still has room for another splash.
+    /// </summary>
+    private bool HasRoomForSplat(EntityCoordinates coordinates)
+    {
+        var center = _transform.ToWorldPosition(coordinates);
+        var count = 0;
+
+        var query = EntityQueryEnumerator<BloodSplatComponent>();
+        while (query.MoveNext(out var uid, out _))
+        {
+            var position = _transform.GetWorldPosition(Transform(uid));
+            if ((position - center).Length() <= 0.5f)
+                count++;
+        }
+
+        return count < MaxSplatsPerTile;
+    }
+
+    /// <summary>
+    /// Soap or space cleaner has just wiped a wall's evidence; remove its splashes too.
+    /// </summary>
+    private void OnWallCleaned(Entity<WallComponent> wall, ref CleanForensicsDoAfterEvent args)
+    {
+        if (args.Cancelled)
+            return;
+
+        var children = Transform(wall).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (HasComp<BloodSplatComponent>(child))
+                QueueDel(child);
+        }
+
+        children.Dispose();
+    }
+
+    /// <summary>
+    /// A floor splash that has been cleaned of evidence disappears with the evidence.
+    /// </summary>
+    private void OnSplatCleaned(Entity<BloodSplatComponent> splat, ref CleanForensicsDoAfterEvent args)
+    {
+        if (!args.Cancelled)
+            QueueDel(splat.Owner);
+    }
+
+    private static bool HasBloodyDamage(DamageSpecifier damage)
+    {
+        return damage.DamageDict.TryGetValue("Blunt", out var blunt) && blunt.Value > 0
+               || damage.DamageDict.TryGetValue("Slash", out var slash) && slash.Value > 0
+               || damage.DamageDict.TryGetValue("Piercing", out var pierce) && pierce.Value > 0;
+    }
+}
