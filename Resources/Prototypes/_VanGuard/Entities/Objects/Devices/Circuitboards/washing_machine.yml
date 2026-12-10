@@ -1,0 +1,11 @@
+- type: entity
+  id: VGWashingMachineCircuitboard
+  parent: BaseMachineCircuitboard
+  components:
+  - type: Sprite
+    state: service
+  - type: MachineBoard
+    prototype: VGWashingMachine
+    stackRequirements:
+      Manipulator: 1
+      Steel: 5

@@ -1,0 +1,16 @@
+- type: entity
+  id: EffectDroplet
+  categories: [ HideSpawnMenu ]
+  description: A single falling droplet.
+  components:
+  - type: TimedDespawn
+    lifetime: 1
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    sprite: _VanGuard/Effects/water_droplets.rsi
+    state: drop
+  - type: AnimationPlayer
+  - type: Tag
+    tags:
+    - HideContextMenu

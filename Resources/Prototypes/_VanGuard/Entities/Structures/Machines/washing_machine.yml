@@ -1,0 +1,17 @@
+- type: entity
+  id: VGWashingMachine
+  parent: [ BaseMachine, ConstructibleMachine, BaseConstructibleMachineDestructible ]
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Structures/Machines/washing_machine.rsi
+    drawdepth: Objects
+    layers:
+    - state: wm_0_0
+      map: ["machine"]
+  - type: WashingMachine
+  - type: Machine
+    board: VGWashingMachineCircuitboard
+  - type: WiresPanel
+  - type: InteractionOutline

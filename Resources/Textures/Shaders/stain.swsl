@@ -1,0 +1,48 @@
+// Pixel-art stain overlay for VG contamination.
+//
+// The layer samples the item's own sprite, so stains are clipped to the item's shape, transparency
+// and bounds no matter which sprite, state, direction or layer the item uses.
+//
+// The blotch pattern is value noise sampled on a coarse grid aligned to the sprite's pixel grid and
+// thresholded hard, so it reads as SS13-style pixel blotches instead of a soft cloud.
+//
+// The tint and the intensity come from the sprite layer colour (MODULATE), so this shader only has
+// to output white pixels with the noise mask in the alpha channel.
+
+uniform highp float stain_seed;
+
+highp float vg_hash(highp vec2 p)
+{
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+highp float vg_noise(highp vec2 p)
+{
+    highp vec2 i = floor(p);
+    highp vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+
+    highp float a = vg_hash(i);
+    highp float b = vg_hash(i + vec2(1.0, 0.0));
+    highp float c = vg_hash(i + vec2(0.0, 1.0));
+    highp float d = vg_hash(i + vec2(1.0, 1.0));
+
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+highp float vg_stain_mask()
+{
+    highp vec2 pixel = floor(UV2 * 32.0);
+    highp vec2 p = pixel / 4.0 + vec2(stain_seed * 23.0, stain_seed * 11.0);
+
+    highp float n = vg_noise(floor(p)) * 0.65 + vg_noise(floor(p * 2.0 + 7.0)) * 0.35;
+    return step(0.42, n);
+}
+
+void fragment()
+{
+    highp vec4 color = zTexture(UV);
+    COLOR = vec4(1.0, 1.0, 1.0, vg_stain_mask() * color.a);
+}

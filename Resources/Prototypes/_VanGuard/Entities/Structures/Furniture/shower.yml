@@ -1,0 +1,48 @@
+- type: entity
+  id: VGShower
+  parent: BaseWallmount
+  components:
+  # Anchored structures cannot be rotated by hand by default, which left every shower facing south.
+  - type: Rotatable
+    rotateWhileAnchored: true
+  # Mounted on a wall and usable from any side, so it can be reached even when the wall itself
+  # would normally block interaction.
+  - type: WallMount
+    arc: 360
+    directionalVisibility: false
+  - type: Sprite
+    sprite: _VanGuard/Structures/Furniture/shower.rsi
+    drawdepth: Effects
+    offset: 0, -0.2
+    layers:
+    - state: shower_frame
+    - state: shower
+    - sprite: _VanGuard/Structures/Furniture/shower_water.rsi
+      state: water
+      map: ["shower_water"]
+      visible: false
+  - type: ItemToggle
+    soundActivate:
+      path: /Audio/_VanGuard/Machines/shower/shower_start.ogg
+      params:
+        volume: -6
+        variation: 0.05
+    soundDeactivate:
+      path: /Audio/_VanGuard/Machines/shower/shower_end.ogg
+      params:
+        volume: -6
+        variation: 0.05
+  - type: ItemToggleActiveSound
+    activeSound:
+      path: /Audio/_VanGuard/Machines/shower/shower_mid1.ogg
+      params:
+        volume: -8
+  - type: Shower
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 80
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]

@@ -77,6 +77,10 @@
       methods: [Touch]
       effects:
       - !type:WashCreamPie
+      # VG-Tweak Start
+      - !type:AddWetness
+      - !type:WashContamination
+      # VG-Tweak End
   - type: StatusEffects
     allowed:
     - Electrocution

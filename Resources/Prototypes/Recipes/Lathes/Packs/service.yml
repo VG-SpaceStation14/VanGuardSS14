@@ -38,6 +38,9 @@
   - ElectricGrillMachineCircuitboard
   - SmartFridgeCircuitboard
   - PrinterDocMachineCircuitboard # Corvax-Printer
+  # VG-Tweak Start
+  - VGWashingMachineCircuitboard
+  # VG-Tweak End
 
 - type: latheRecipePack
   id: HydroponicsStatic

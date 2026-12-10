@@ -1,0 +1,7 @@
+- files:
+  - shower_start.ogg
+  - shower_end.ogg
+  - shower_mid1.ogg
+  license: "CC-BY-SA-3.0"
+  copyright: "Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/59ab535a0204d61b1117e9f4c0616f40a3fe1d70, sound/machines/shower"
+  source: "https://github.com/tgstation/tgstation/tree/59ab535a0204d61b1117e9f4c0616f40a3fe1d70/sound/machines/shower"

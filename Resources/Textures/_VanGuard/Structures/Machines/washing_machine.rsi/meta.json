@@ -1,0 +1,55 @@
+{
+    "version": 1,
+    "license": "CC-BY-SA-3.0",
+    "copyright": "Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/59ab535a0204d61b1117e9f4c0616f40a3fe1d70, icons/obj/machines/washing_machine.dmi. Converted to an RSI by VanGuardSS14.",
+    "size": {
+        "x": 32,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "wm_1_0"
+        },
+        {
+            "name": "wm_0_0"
+        },
+        {
+            "name": "wm_1_1"
+        },
+        {
+            "name": "wm_0_1"
+        },
+        {
+            "name": "wm_running_0",
+            "delays": [
+                [
+                    0.1,
+                    0.1,
+                    0.1,
+                    0.1,
+                    0.1,
+                    0.1
+                ]
+            ]
+        },
+        {
+            "name": "wm_1_blood"
+        },
+        {
+            "name": "wm_0_blood"
+        },
+        {
+            "name": "wm_running_1",
+            "delays": [
+                [
+                    0.1,
+                    0.1,
+                    0.1,
+                    0.1,
+                    0.1,
+                    0.1
+                ]
+            ]
+        }
+    ]
+}
