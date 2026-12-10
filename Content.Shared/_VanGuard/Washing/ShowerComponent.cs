@@ -43,13 +43,6 @@ public sealed partial class ShowerComponent : Component
     public float Range = 0.6f;
 
     /// <summary>
-    /// How far the water layer is shifted towards the room on side views. The water art is drawn on
-    /// the wall side of the pipe, so east and west showers need it moved onto the room side.
-    /// </summary>
-    [DataField]
-    public float WaterSideOffset = 0.5f;
-
-    /// <summary>
     /// Time between spray ticks.
     /// </summary>
     [DataField]
