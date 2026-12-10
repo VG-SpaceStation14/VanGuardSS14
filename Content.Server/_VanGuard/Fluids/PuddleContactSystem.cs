@@ -187,6 +187,10 @@ public sealed partial class PuddleContactSystem : EntitySystem
         if (!TryComp<WetnessComponent>(tripper, out var wetness))
             return;
 
+        // Crawling through a puddle soaks the whole body, not just the soles.
+        if (TryComp<StandingStateComponent>(tripper, out var standing) && !standing.Standing)
+            fullBody = true;
+
         var now = _timing.CurTime;
         if (now < wetness.NextPuddleContact)
             return;

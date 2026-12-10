@@ -453,6 +453,35 @@ public sealed class ItemContaminationTest : GameTest
     }
 
     [Test]
+    public async Task CrawlingThroughBloodDittiesTheBody()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid shoes = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            shoes = SSpawnAtPosition("ClothingShoesColorBlack", map.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, shoes, "shoes", silent: true), Is.True);
+
+            Assert.That(SEntMan.System<StandingStateSystem>().Down(mob, force: true), Is.True,
+                "the test mob must go prone");
+
+            var puddle = SSpawnAtPosition("PuddleBlood", map.GridCoords);
+            var step = new StepTriggeredOnEvent(puddle, mob);
+            SEntMan.EventBus.RaiseLocalEvent(puddle, ref step);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(GetLevel(mob), Is.GreaterThan(0f),
+                "crawling through blood must dirty the whole body, not just the soles");
+            Assert.That(GetLevel(shoes), Is.GreaterThan(0f), "the shoes must be bloody too");
+        });
+    }
+
+    [Test]
     public async Task FallingIntoBloodPuddleStainsTheBody()
     {
         var map = await Pair.CreateTestMap();
