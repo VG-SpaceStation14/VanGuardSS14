@@ -2,6 +2,9 @@
   id: VGShower
   parent: BaseWallmount
   components:
+  # Anchored structures cannot be rotated by hand by default, which left every shower facing south.
+  - type: Rotatable
+    rotateWhileAnchored: true
   # Mounted on a wall and usable from any side, so it can be reached even when the wall itself
   # would normally block interaction.
   - type: WallMount

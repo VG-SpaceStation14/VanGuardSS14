@@ -2,6 +2,7 @@
 using System.Numerics;
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared._VanGuard.Washing;
+using Content.Shared.Rotatable;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Interaction;
 using Content.Shared.Item.ItemToggle.Components;
@@ -101,6 +102,19 @@ public sealed class ShowerTest : GameTest
         {
             Assert.That(SEntMan.GetComponent<WetnessComponent>(mob).Level, Is.Zero,
                 "a disabled shower must not wet anyone");
+        });
+    }
+
+    [Test]
+    public async Task ShowerCanBeRotatedWhileAnchored()
+    {
+        var (_, shower, _) = await SpawnShower();
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.TryGetComponent<RotatableComponent>(shower, out var rotatable), Is.True);
+            Assert.That(rotatable!.RotateWhileAnchored, Is.True,
+                "a wall-mounted shower must be rotatable by hand, otherwise every shower stays south");
         });
     }
 
