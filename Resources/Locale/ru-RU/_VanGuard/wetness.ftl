@@ -6,4 +6,6 @@ contamination-examine = На поверхности видны следы гря
 contamination-examine-stained = На поверхности видны следы: { $reagents }.
 
 contamination-examine-worn = Испачкано: { $item } ({ $reagents }).
+contamination-examine-hands = На руках есть следы.
+contamination-examine-hands-stained = На руках: { $reagents }.
 contamination-examine-grime = грязь

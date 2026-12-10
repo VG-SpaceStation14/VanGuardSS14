@@ -338,6 +338,37 @@ public sealed class ItemContaminationTest : GameTest
             Assert.That(GetLevel(knife), Is.GreaterThan(0f), "a knife that cut someone must be bloody");
             Assert.That(GetLevel(gloves), Is.GreaterThan(0f), "the attacker's gloves must be bloody");
             Assert.That(GetLevel(victimSuit), Is.GreaterThan(0f), "the victim's clothing must be bloody");
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(attacker).HandLevel, Is.Zero,
+                "gloves must keep the blood off the attacker's hands");
+        });
+    }
+
+    [Test]
+    public async Task BareHandsGetBloodyWhenHittingSomeone()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid attacker = default;
+        EntityUid victim = default;
+
+        await Server.WaitPost(() =>
+        {
+            attacker = SSpawnAtPosition("MobHuman", map.GridCoords);
+            victim = SSpawnAtPosition("MobHuman", map.GridCoords);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(10));
+            var ev = new MeleeHitEvent(new HashSet<EntityUid> { victim }, attacker, attacker, damage, null);
+            SEntMan.EventBus.RaiseLocalEvent(attacker, ev);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(attacker).HandLevel, Is.GreaterThan(0f),
+                "punching a bleeding person with bare hands must leave blood on them");
         });
     }
 
@@ -534,6 +565,8 @@ public sealed class ItemContaminationTest : GameTest
         {
             Assert.That(GetLevel(mob), Is.GreaterThan(0f),
                 "falling over in a blood puddle must dirty the whole body");
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(mob).HandLevel, Is.GreaterThan(0f),
+                "falling into blood must also bloody the hands");
         });
     }
 

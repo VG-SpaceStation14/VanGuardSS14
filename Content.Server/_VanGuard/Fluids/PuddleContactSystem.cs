@@ -265,6 +265,8 @@ public sealed partial class PuddleContactSystem : EntitySystem
         {
             _contamination.TryAddContamination((tripper, contamination), amount, color, stainReagent);
             _contamination.TryStainEquipment(tripper, amount, color, stainReagent);
+            _contamination.TryAddHandContamination(tripper, amount, color, stainReagent,
+                SharedContaminationSystem.GetSolutionDna(solution));
 
             if (!_inventory.TryGetSlotEntity(tripper, "shoes", out _))
                 AddFeetContamination(contamination, amount, color);

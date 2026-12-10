@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Examine;
 using Content.Shared.Forensics.Components;
@@ -63,6 +64,17 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         // with what it looks like it is stained.
         if (!HasComp<InventoryComponent>(ent.Owner))
             return;
+
+        if (ent.Comp.HandLevel >= MinExamineLevel)
+        {
+            var hands = ent.Comp.HandReagents.Count == 0
+                ? Loc.GetString("contamination-examine-hands", ("entity", ent.Owner))
+                : Loc.GetString("contamination-examine-hands-stained",
+                    ("entity", ent.Owner),
+                    ("reagents", string.Join(", ", ent.Comp.HandReagents.Select(reagent => ProtoMan.Index(reagent).LocalizedName))));
+
+            args.PushMarkup(hands);
+        }
 
         foreach (var slot in StainableSlots)
         {
@@ -156,6 +168,80 @@ public abstract partial class SharedContaminationSystem : EntitySystem
             var contamination = EnsureComp<ContaminationComponent>(item.Value);
             TryAddContamination((item.Value, contamination), amount, color, reagent, dna);
         }
+    }
+
+    /// <summary>
+    /// Adds blood to a pair of bare hands, blending the colour and remembering the DNA.
+    /// </summary>
+    public bool TryAddHandContamination(
+        EntityUid uid,
+        float amount,
+        Color color,
+        ProtoId<ReagentPrototype>? reagent = null,
+        IReadOnlyCollection<string>? dna = null)
+    {
+        if (!TryComp<ContaminationComponent>(uid, out var comp) || amount <= 0f)
+            return false;
+
+        var total = comp.HandLevel + amount;
+        comp.HandColor = comp.HandLevel <= 0f
+            ? color
+            : Color.InterpolateBetween(comp.HandColor, color, amount / total);
+        comp.HandLevel = Math.Clamp(total, 0f, ContaminationComponent.MaxLevel);
+
+        if (reagent != null)
+            comp.HandReagents.Add(reagent.Value);
+
+        if (dna != null)
+            comp.HandDna.UnionWith(dna);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Washes blood off a pair of hands. When the blood is gone, its evidence goes with it.
+    /// </summary>
+    public bool TryWashHands(EntityUid uid, float amount)
+    {
+        if (!TryComp<ContaminationComponent>(uid, out var comp) || amount <= 0f || comp.HandLevel <= 0f)
+            return false;
+
+        comp.HandLevel = MathF.Max(0f, comp.HandLevel - amount);
+
+        if (comp.HandLevel <= 0f)
+        {
+            comp.HandColor = Color.White;
+            comp.HandDna.Clear();
+            comp.HandReagents.Clear();
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Collects the DNA carried by a solution, so hands and tracks can store it as evidence.
+    /// </summary>
+    public static List<string>? GetSolutionDna(Solution solution)
+    {
+        List<string>? dna = null;
+
+        foreach (var quantity in solution.Contents)
+        {
+            if (quantity.Reagent.Data is not { } data)
+                continue;
+
+            foreach (var reagentData in data)
+            {
+                if (reagentData is not DnaData dnaData || string.IsNullOrEmpty(dnaData.DNA))
+                    continue;
+
+                dna ??= [];
+                if (!dna.Contains(dnaData.DNA))
+                    dna.Add(dnaData.DNA);
+            }
+        }
+
+        return dna;
     }
 
     /// <summary>

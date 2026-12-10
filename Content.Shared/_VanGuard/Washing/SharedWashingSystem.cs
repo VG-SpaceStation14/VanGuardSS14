@@ -54,6 +54,7 @@ public abstract partial class SharedWashingSystem : EntitySystem
         {
             _contamination.TryWash((target, (ContaminationComponent?) null), contamination);
             WashFeet(target, contamination);
+            WashHands(target, contamination);
 
             if (washEquipment)
                 WashEquipment(target, contamination);
@@ -65,6 +66,15 @@ public abstract partial class SharedWashingSystem : EntitySystem
         // footprint emitter lives on the wearer, not on the item, so its reservoir is cleared here.
         if (_container.TryGetContainingContainer(target, out var container) && container.Owner != target)
             ClearFootprintLiquids(container.Owner);
+    }
+
+    /// <summary>
+    /// Clears the palms together with the body, so a washed character cannot keep printing walls.
+    /// </summary>
+    private void WashHands(EntityUid target, float amount)
+    {
+        if (TryComp<ContaminationComponent>(target, out var contamination) && contamination.HandLevel > 0f)
+            _contamination.TryWashHands(target, amount);
     }
 
     /// <summary>

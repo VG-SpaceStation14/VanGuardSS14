@@ -53,6 +53,31 @@ public sealed partial class ContaminationComponent : Component
     public Color FeetColor = Color.White;
 
     /// <summary>
+    /// Blood on the palms. Filled only when bare hands touch blood; gloves take the stain instead.
+    /// Bloody hands leave splashes on walls and are washed away together with the body.
+    /// </summary>
+    [DataField]
+    public float HandLevel;
+
+    /// <summary>
+    /// Colour of the blood on the hands.
+    /// </summary>
+    [DataField]
+    public Color HandColor = Color.White;
+
+    /// <summary>
+    /// DNA of the blood on the hands, copied onto any evidence left with those hands.
+    /// </summary>
+    [DataField]
+    public HashSet<string> HandDna = [];
+
+    /// <summary>
+    /// Reagents that make up the blood on the hands, used when examining.
+    /// </summary>
+    [DataField]
+    public HashSet<ProtoId<ReagentPrototype>> HandReagents = [];
+
+    /// <summary>
     /// Contamination gained per unit of staining reagent that touches the entity.
     /// </summary>
     [DataField]
