@@ -89,6 +89,8 @@ public sealed partial class PuddleContactSystem : EntitySystem
     private void OnDowned(Entity<StandingStateComponent> ent, ref DownedEvent args)
     {
         var xform = Transform(ent.Owner);
+        if (!IsLookupSafe(ent.Owner, xform))
+            return;
 
         _nearbyPuddles.Clear();
         _lookup.GetEntitiesInRange(xform.Coordinates, 0.4f, _nearbyPuddles);
@@ -112,7 +114,7 @@ public sealed partial class PuddleContactSystem : EntitySystem
         var query = EntityQueryEnumerator<WetnessComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var wetness, out var xform))
         {
-            if (TryComp<PuddleComponent>(uid, out _))
+            if (TryComp<PuddleComponent>(uid, out _) || !IsLookupSafe(uid, xform))
                 continue;
 
             _nearbySolutions.Clear();
@@ -132,6 +134,24 @@ public sealed partial class PuddleContactSystem : EntitySystem
                 break;
             }
         }
+    }
+
+    /// <summary>
+    /// Entity lookups walk the physics broadphase of the grid, which is gone once the grid or map is
+    /// being torn down. Falling over while a round restarts must not throw during that window.
+    /// </summary>
+    private bool IsLookupSafe(EntityUid uid, TransformComponent xform)
+    {
+        if (TerminatingOrDeleted(uid))
+            return false;
+
+        if (xform.GridUid is { } grid && TerminatingOrDeleted(grid))
+            return false;
+
+        if (xform.MapUid is { } map && TerminatingOrDeleted(map))
+            return false;
+
+        return true;
     }
 
     private void OnPuddleStepped(Entity<PuddleComponent> puddle, ref StepTriggeredOnEvent args)
@@ -163,6 +183,9 @@ public sealed partial class PuddleContactSystem : EntitySystem
     /// </summary>
     private void OnLiquidTileStepped(Entity<StepTriggerComponent> tile, ref StepTriggeredOnEvent args)
     {
+        if (TerminatingOrDeleted(tile.Owner) || TerminatingOrDeleted(args.Tripper))
+            return;
+
         if (HasComp<PuddleComponent>(tile.Owner))
             return;
 
@@ -177,6 +200,9 @@ public sealed partial class PuddleContactSystem : EntitySystem
 
     private void TryApplyPuddleContact(Entity<PuddleComponent> puddle, EntityUid tripper, bool fullBody)
     {
+        if (TerminatingOrDeleted(puddle.Owner) || TerminatingOrDeleted(tripper))
+            return;
+
         if (!_solutions.ResolveSolution(puddle.Owner, puddle.Comp.SolutionName, ref puddle.Comp.Solution, out var solution))
             return;
 
@@ -185,6 +211,9 @@ public sealed partial class PuddleContactSystem : EntitySystem
 
     private void ApplyContact(EntityUid tripper, Solution solution, bool fullBody)
     {
+        if (TerminatingOrDeleted(tripper))
+            return;
+
         if (!TryComp<WetnessComponent>(tripper, out var wetness))
             return;
 
