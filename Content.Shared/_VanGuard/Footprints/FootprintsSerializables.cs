@@ -132,7 +132,7 @@ public sealed partial class FootprintEmitterComponent : Component
     /// Distance between marks when being dragged
     /// </summary>
     [DataField]
-    public float DragMarkInterval = 1.0f;
+    public float DragMarkInterval = 0.4f;
 
     [ViewVariables(VVAccess.ReadOnly), DataField]
     public string FootsSolutionName = "foots";

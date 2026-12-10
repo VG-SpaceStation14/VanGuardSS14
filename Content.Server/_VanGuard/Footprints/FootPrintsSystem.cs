@@ -30,7 +30,7 @@ namespace Content.Server._VanGuard.Footprints;
 public sealed partial class FootprintSystem : EntitySystem
 {
     private const int MaxFootprintsOnTile = 6;
-    private const int MaxDragMarksOnTile = 3;
+    private const int MaxDragMarksOnTile = 10;
 
     /// <summary>
     /// Contamination above this leaves visible tracks even when no liquid is on the feet.
@@ -81,6 +81,7 @@ public sealed partial class FootprintSystem : EntitySystem
         bool Standing,
         Color Color,
         string Dna,
+        ProtoId<ReagentPrototype>? Reagent,
         Solution? Solution,
         Entity<SolutionComponent>? SolutionEntity);
 
@@ -177,7 +178,9 @@ public sealed partial class FootprintSystem : EntitySystem
         Entity<SolutionComponent>? solutionEnt = null;
         var stainColor = Color.White;
         var stainDna = string.Empty;
+        ProtoId<ReagentPrototype>? stainReagent = null;
         EntityUid trackSource = default;
+        var feetSource = false;
         var hasSource = false;
 
         if (TryResolveEmitterSolution(ent, manager, standing, out var emitterSolution, out var emitterSolutionEnt)
@@ -187,7 +190,7 @@ public sealed partial class FootprintSystem : EntitySystem
             solutionEnt = emitterSolutionEnt;
             hasSource = true;
         }
-        else if (TryGetStainTrack(ent.Owner, out stainColor, out stainDna, out trackSource))
+        else if (TryGetStainTrack(ent.Owner, standing, out stainColor, out stainDna, out stainReagent, out trackSource, out feetSource))
         {
             // A bloody or dirty character tracks the stain itself, not only liquids picked up from
             // puddles, so washing the shoes stops the prints even without a puddle involved.
@@ -237,6 +240,7 @@ public sealed partial class FootprintSystem : EntitySystem
             standing,
             color,
             stainDna,
+            stainReagent,
             solution,
             solutionEnt));
 
@@ -246,7 +250,7 @@ public sealed partial class FootprintSystem : EntitySystem
         {
             // Every print wears the stain down, so dirty shoes or feet leave a few tracks and then
             // stop instead of tracking forever.
-            if (trackSource == ent.Owner && TryComp<ContaminationComponent>(ent.Owner, out var feet))
+            if (feetSource && TryComp<ContaminationComponent>(ent.Owner, out var feet))
             {
                 feet.FeetLevel = MathF.Max(0f, feet.FeetLevel - TrackContaminationCost);
                 Dirty(ent.Owner, feet);
@@ -285,7 +289,7 @@ public sealed partial class FootprintSystem : EntitySystem
 
             if (pending.Solution == null)
             {
-                AddBloodEvidence(print, pending.Dna);
+                AddStainEvidence(print, pending.Reagent, pending.Dna);
                 continue;
             }
 
@@ -450,10 +454,10 @@ public sealed partial class FootprintSystem : EntitySystem
     }
 
     /// <summary>
-    /// A track left by a stained character carries blood and the matching DNA, so it can be swabbed
-    /// like any other piece of evidence.
+    /// A track left by a stained character carries the reagent that stained it and the matching DNA,
+    /// so it can be swabbed like any other piece of evidence.
     /// </summary>
-    private void AddBloodEvidence(EntityUid print, string dna)
+    private void AddStainEvidence(EntityUid print, ProtoId<ReagentPrototype>? reagent, string dna)
     {
         if (TryComp<FootprintComponent>(print, out var printComp)
             && _solutions.ResolveSolution(print, printComp.ContainerName, ref printComp.SolutionContainer, out _)
@@ -463,7 +467,7 @@ public sealed partial class FootprintSystem : EntitySystem
                 ? new List<ReagentData> { new DnaData { DNA = dna } }
                 : null;
 
-            _solutions.TryAddReagent(solutionEnt, BloodReagent, FixedPoint2.New(1), null, data);
+            _solutions.TryAddReagent(solutionEnt, reagent ?? BloodReagent, FixedPoint2.New(1), null, data);
         }
 
         if (dna.Length > 0)
@@ -475,17 +479,39 @@ public sealed partial class FootprintSystem : EntitySystem
     }
 
     /// <summary>
-    /// Contamination of the shoes (or, if the feet are bare, of the body) that a track can come
-    /// from.
+    /// Contamination a track can come from: the shoes while walking, the soles when barefoot, and
+    /// the whole body while crawling.
     /// </summary>
-    private bool TryGetStainTrack(EntityUid wearer, out Color color, out string dna, out EntityUid source)
+    private bool TryGetStainTrack(
+        EntityUid wearer,
+        bool standing,
+        out Color color,
+        out string dna,
+        out ProtoId<ReagentPrototype>? reagent,
+        out EntityUid source,
+        out bool feetSource)
     {
         color = Color.White;
         dna = string.Empty;
+        reagent = null;
         source = default;
+        feetSource = false;
 
-        // Wearing shoes means the shoes decide: clean shoes on a dirty body leave clean prints,
-        // which is what "take the dirty shoes off" should feel like. Bare feet use the body stain.
+        // Crawling drags the body, so it is the body stain that matters.
+        if (!standing)
+        {
+            if (!TryComp<ContaminationComponent>(wearer, out var crawling)
+                || crawling.Level < MinTrackContamination)
+                return false;
+
+            color = crawling.StainColor;
+            dna = crawling.Dna.FirstOrDefault() ?? string.Empty;
+            reagent = crawling.Reagents.Count > 0 ? crawling.Reagents.First() : (ProtoId<ReagentPrototype>?) null;
+            source = wearer;
+            return true;
+        }
+
+        // Wearing shoes means the shoes decide: clean shoes on a dirty body leave clean prints.
         if (_inventory.TryGetSlotEntity(wearer, "shoes", out var shoes))
         {
             if (!TryComp<ContaminationComponent>(shoes, out var shoeContamination)
@@ -494,6 +520,7 @@ public sealed partial class FootprintSystem : EntitySystem
 
             color = shoeContamination.StainColor;
             dna = shoeContamination.Dna.FirstOrDefault() ?? string.Empty;
+            reagent = shoeContamination.Reagents.Count > 0 ? shoeContamination.Reagents.First() : (ProtoId<ReagentPrototype>?) null;
             source = shoes.Value;
             return true;
         }
@@ -505,7 +532,9 @@ public sealed partial class FootprintSystem : EntitySystem
         {
             color = body.FeetColor;
             dna = body.Dna.FirstOrDefault() ?? string.Empty;
+            reagent = body.Reagents.Count > 0 ? body.Reagents.First() : (ProtoId<ReagentPrototype>?) null;
             source = wearer;
+            feetSource = true;
             return true;
         }
 

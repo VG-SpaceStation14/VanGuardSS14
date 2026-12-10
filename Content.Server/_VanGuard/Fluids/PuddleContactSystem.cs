@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Chemistry.Components;
@@ -219,10 +220,22 @@ public sealed partial class PuddleContactSystem : EntitySystem
 
         var amount = MathF.Min(total * ContaminationPerUnit, contamination.MaxPickupPerContact);
 
+        // Remember what the liquid looks like, so tracks and evidence carry the right reagent
+        // instead of defaulting to blood.
+        ProtoId<ReagentPrototype>? stainReagent = null;
+        if (solution.Contents.Count > 0)
+        {
+            stainReagent = solution.Contents
+                .OrderByDescending(reagent => reagent.Quantity)
+                .First()
+                .Reagent
+                .Prototype;
+        }
+
         if (fullBody)
         {
-            _contamination.TryAddContamination((tripper, contamination), amount, color);
-            _contamination.TryStainEquipment(tripper, amount, color);
+            _contamination.TryAddContamination((tripper, contamination), amount, color, stainReagent);
+            _contamination.TryStainEquipment(tripper, amount, color, stainReagent);
 
             if (!_inventory.TryGetSlotEntity(tripper, "shoes", out _))
                 AddFeetContamination(contamination, amount, color);
@@ -234,11 +247,11 @@ public sealed partial class PuddleContactSystem : EntitySystem
         // feet on the body. Taking dirty shoes off must leave clean bare footprints.
         if (_inventory.TryGetSlotEntity(tripper, "shoes", out _))
         {
-            _contamination.TryStainEquipment(tripper, amount, color, slots: ["shoes"]);
+            _contamination.TryStainEquipment(tripper, amount, color, stainReagent, slots: ["shoes"]);
             return;
         }
 
-        _contamination.TryAddContamination((tripper, contamination), amount, color);
+        _contamination.TryAddContamination((tripper, contamination), amount, color, stainReagent);
 
         // Bare feet carry the stain on the soles; that is what barefoot tracks come from.
         AddFeetContamination(contamination, amount, color);

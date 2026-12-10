@@ -284,7 +284,11 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
         if (color.A <= 0f)
             return;
 
-        var reagent = solution.Contents[0].Reagent.Prototype;
+        var reagent = solution.Contents
+            .OrderByDescending(quantity => quantity.Quantity)
+            .First()
+            .Reagent
+            .Prototype;
         var dna = GetSolutionDna(solution);
 
         _puddleItems.Clear();

@@ -8,15 +8,18 @@ using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.FixedPoint;
+using Content.Shared.Fluids;
 using Content.Shared.StepTrigger.Systems;
+using Content.Server.Fluids.EntitySystems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Forensics.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Standing;
 using Content.Shared.Weapons.Melee.Events;
-using Content.Shared.FixedPoint;
 using Content.Shared.Interaction.Events;
+using Robust.Shared.Prototypes;
 using Content.Shared.Inventory;
 using Content.IntegrationTests.Fixtures;
 using NUnit.Framework;
@@ -24,7 +27,6 @@ using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
-using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Contamination;
 
@@ -34,6 +36,7 @@ public sealed class ItemContaminationTest : GameTest
 {
     private static readonly ProtoId<ReagentPrototype> BloodReagent = "Blood";
     private static readonly ProtoId<DamageTypePrototype> SlashDamage = "Slash";
+    private static readonly ProtoId<ReagentPrototype> JuiceReagent = "JuiceWatermelon";
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
 
     private const string StainShader = "VGStain";
@@ -421,6 +424,38 @@ public sealed class ItemContaminationTest : GameTest
             var contamination = SEntMan.GetComponent<ContaminationComponent>(mob);
             Assert.That(contamination.FeetLevel, Is.GreaterThan(0f),
                 "bare feet walking through blood must carry the stain on the soles");
+        });
+    }
+
+    [Test]
+    public async Task JuiceStainsKeepTheirOwnReagent()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid shoes = default;
+        EntityUid puddle = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            shoes = SSpawnAtPosition("ClothingShoesColorBlack", map.GridCoords);
+            Assert.That(SEntMan.System<InventorySystem>().TryEquip(mob, mob, shoes, "shoes", silent: true), Is.True);
+
+            puddle = SSpawnAtPosition("Puddle", map.GridCoords);
+            var solution = new Solution();
+            solution.AddReagent(JuiceReagent, FixedPoint2.New(30));
+            Assert.That(SEntMan.System<PuddleSystem>().TryAddSolution(puddle, solution, sound: false), Is.True);
+
+            var step = new StepTriggeredOnEvent(puddle, mob);
+            SEntMan.EventBus.RaiseLocalEvent(puddle, ref step);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.TryGetComponent<ContaminationComponent>(shoes, out var contamination), Is.True);
+            Assert.That(contamination!.Reagents, Does.Contain(JuiceReagent),
+                "juice on the shoes must stay juice, not turn into blood");
+            Assert.That(contamination.Reagents, Does.Not.Contain(BloodReagent));
         });
     }
 
