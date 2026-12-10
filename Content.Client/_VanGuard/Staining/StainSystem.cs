@@ -54,7 +54,7 @@ public sealed partial class StainSystem : EntitySystem
     /// <summary>
     /// Stain opacity at full contamination.
     /// </summary>
-    private const float MaxStainAlpha = 0.55f;
+    private const float MaxStainAlpha = 0.8f;
 
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
@@ -343,7 +343,10 @@ public sealed partial class StainSystem : EntitySystem
         // Same item keeps the same blotch pattern, different items do not share it.
         shader.SetParameter("stain_seed", ent.Owner.Id % 97 * 0.137f);
 
-        color = ent.Comp.StainColor.WithAlpha(Math.Clamp(ent.Comp.Level, 0f, 1f) * MaxStainAlpha);
+        // Square root makes a light splash clearly visible while still letting a soaked garment get
+        // much darker, which is what repeated steps through a puddle should look like.
+        var level = Math.Clamp(ent.Comp.Level, 0f, 1f);
+        color = ent.Comp.StainColor.WithAlpha(MathF.Sqrt(level) * MaxStainAlpha);
         return true;
     }
 

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared._VanGuard.Washing;
 using Content.Shared.Item.ItemToggle.Components;
 using Robust.Client.GameObjects;
@@ -44,6 +45,24 @@ public sealed partial class ShowerWaterVisualsSystem : EntitySystem
                 continue;
 
             _sprite.LayerSetVisible(target, index, toggle.Activated);
+            _sprite.LayerSetOffset(target, index, GetWaterOffset(Transform(uid)));
         }
+    }
+
+    /// <summary>
+    /// The water art sits at a different spot in every direction, so the layer is nudged per
+    /// rotation. These values were tuned in game against the fixture offset.
+    /// </summary>
+    private static Vector2 GetWaterOffset(TransformComponent xform)
+    {
+        var cardinal = (int) Math.Round(xform.LocalRotation.Theta / (Math.PI / 2)) % 4;
+
+        return cardinal switch
+        {
+            1 => new Vector2(0f, -0.5f),
+            2 => new Vector2(0f, -0.7f),
+            3 => new Vector2(0f, -0.5f),
+            _ => Vector2.Zero,
+        };
     }
 }
