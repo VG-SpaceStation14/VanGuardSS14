@@ -29,6 +29,9 @@ public sealed class WashingMachineTest : GameTest
             machine = SSpawnAtPosition("VGWashingMachine", new EntityCoordinates(map.Grid, new Vector2(1f, 0f)));
             jumpsuit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
 
+            // The door has to be open to load laundry.
+            SEntMan.GetComponent<WashingMachineComponent>(machine).Open = true;
+
             var contamination = SEntMan.EnsureComponent<ContaminationComponent>(jumpsuit);
             SEntMan.System<SharedContaminationSystem>().TryAddContamination(
                 (jumpsuit, contamination), 0.9f, Color.Red, "Blood");
@@ -42,8 +45,14 @@ public sealed class WashingMachineTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.GetComponent<WashingMachineComponent>(machine).HasItems, Is.True,
-                "the machine must accept laundry");
+            var component = SEntMan.GetComponent<WashingMachineComponent>(machine);
+            Assert.That(component.HasItems, Is.True, "the machine must accept laundry");
+
+            var system = SEntMan.System<WashingMachineSystem>();
+            Assert.That(system.TryStartWash((machine, component), mob), Is.False,
+                "an open machine must not start washing");
+
+            component.Open = false;
         });
 
         await Server.WaitPost(() =>

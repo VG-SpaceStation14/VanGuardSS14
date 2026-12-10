@@ -1,3 +1,4 @@
+using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
 
 namespace Content.Shared._VanGuard.Washing;
@@ -43,6 +44,9 @@ public sealed partial class WashingMachineComponent : Component
     public float BloodyThreshold = 0.1f;
 
     [DataField, AutoNetworkedField]
+    public bool Open;
+
+    [DataField, AutoNetworkedField]
     public bool Busy;
 
     [DataField, AutoNetworkedField]
@@ -50,6 +54,12 @@ public sealed partial class WashingMachineComponent : Component
 
     [DataField, AutoNetworkedField]
     public bool Bloody;
+
+    [DataField]
+    public SoundSpecifier DoorSound = new SoundPathSpecifier("/Audio/_VanGuard/Machines/washing_machine/click.ogg");
+
+    [DataField]
+    public SoundSpecifier WashSound = new SoundPathSpecifier("/Audio/_VanGuard/Machines/washing_machine/slosh.ogg");
 
     [ViewVariables]
     public TimeSpan NextUpdate;
