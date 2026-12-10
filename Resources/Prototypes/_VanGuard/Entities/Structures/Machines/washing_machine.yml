@@ -1,6 +1,6 @@
 - type: entity
   id: VGWashingMachine
-  parent: BaseStructure
+  parent: [ BaseStructure, ConstructibleMachine, BaseConstructibleMachineDestructible ]
   placement:
     mode: SnapgridCenter
   components:
@@ -11,12 +11,7 @@
     - state: wm_0_0
       map: ["machine"]
   - type: WashingMachine
+  - type: Machine
+    board: VGWashingMachineCircuitboard
+  - type: WiresPanel
   - type: InteractionOutline
-  - type: Destructible
-    thresholds:
-    - trigger:
-        !type:DamageTrigger
-        damage: 100
-      behaviors:
-      - !type:DoActsBehavior
-        acts: [ "Destruction" ]

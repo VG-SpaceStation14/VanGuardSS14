@@ -30,3 +30,6 @@ washing-machine-verb-open = Open door
 washing-machine-verb-open-message = Open the drum door.
 washing-machine-verb-close = Close door
 washing-machine-verb-close-message = Close the drum door.
+
+ent-VGWashingMachineCircuitboard = washing machine board
+    .desc = A printed circuit board for a washing machine.

@@ -1,5 +1,7 @@
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared._VanGuard.Washing;
+using Content.Shared.Clothing.Components;
+using Content.Shared.Inventory;
 using Content.Shared.Interaction;
 using Content.Shared.Item;
 using Content.Shared.Popups;
@@ -29,6 +31,14 @@ public sealed partial class WashingMachineSystem : EntitySystem
 
     private static readonly SpriteSpecifier IconWash =
         new SpriteSpecifier.Texture(new ResPath("/Textures/Interface/VerbIcons/bubbles.svg.192dpi.png"));
+
+    /// <summary>
+    /// Clothing slots that count as laundry. A crowbar is wearable on the belt, so the clothing
+    /// component alone is not enough to tell laundry from tools.
+    /// </summary>
+    private const SlotFlags LaundrySlots =
+        SlotFlags.HEAD | SlotFlags.MASK | SlotFlags.OUTERCLOTHING |
+        SlotFlags.INNERCLOTHING | SlotFlags.GLOVES | SlotFlags.FEET;
 
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SharedWashingSystem _washing = default!;
@@ -90,7 +100,11 @@ public sealed partial class WashingMachineSystem : EntitySystem
 
     private void OnInteractUsing(Entity<WashingMachineComponent> ent, ref InteractUsingEvent args)
     {
-        if (args.Handled || !HasComp<ItemComponent>(args.Used))
+        // Only laundry goes in. Tools and other solid objects would wreck the drum, and tools also
+        // need to reach the machine for construction and deconstruction.
+        if (args.Handled
+            || !TryComp<ClothingComponent>(args.Used, out var clothing)
+            || (clothing.Slots & LaundrySlots) == 0)
             return;
 
         args.Handled = true;

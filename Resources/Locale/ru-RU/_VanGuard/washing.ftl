@@ -30,3 +30,6 @@ washing-machine-verb-open = Открыть дверцу
 washing-machine-verb-open-message = Открыть дверцу барабана.
 washing-machine-verb-close = Закрыть дверцу
 washing-machine-verb-close-message = Закрыть дверцу барабана.
+
+ent-VGWashingMachineCircuitboard = плата стиральной машины
+    .desc = Печатная плата для стиральной машины.
