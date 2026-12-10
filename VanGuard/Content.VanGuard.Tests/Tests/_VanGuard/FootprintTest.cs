@@ -7,11 +7,13 @@ using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Fluids;
+using Content.Shared.Fluids.Components;
 using Robust.Server.GameObjects;
 using Robust.Shared.Maths;
 using Content.Shared.Gravity;
 using Content.Shared.Inventory;
 using Content.Shared.StepTrigger.Systems;
+using Content.Shared.Standing;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Robust.Shared.GameObjects;
@@ -140,6 +142,70 @@ public sealed class FootprintTest : GameTest
         {
             Assert.That(GetVolumeSync(solutions, foots), Is.Zero,
                 "taking the boots off must drop the liquid they picked up");
+        });
+    }
+
+    [Test]
+    public async Task CrawlingLeavesAContinuousDragMark()
+    {
+        var (solutions, mob) = await PrepareWalker();
+        var emitter = SEntMan.GetComponent<FootprintEmitterComponent>(mob);
+        Assert.That(solutions.ResolveSolution(mob, emitter.BodySurfaceSolutionName,
+            ref emitter.BodySurfaceSolution, out _), Is.True);
+        var body = emitter.BodySurfaceSolution!.Value;
+
+        await Server.WaitPost(() => solutions.ForceAddSolution(body, new Solution("JuiceBanana", 4)));
+
+        await Server.WaitPost(() =>
+        {
+            Assert.That(SEntMan.System<StandingStateSystem>().Down(mob, force: true), Is.True);
+        });
+
+        await Move(mob);
+
+        var drags = 0;
+        await Server.WaitAssertion(() =>
+        {
+            var prints = SEntMan.EntityQueryEnumerator<FootprintComponent>();
+            while (prints.MoveNext(out _, out var print))
+            {
+                if (print.PrintType == PrintType.DragMark)
+                    drags++;
+            }
+        });
+
+        Assert.That(drags, Is.GreaterThan(1), "crawling must leave a trail of drag marks");
+    }
+
+    [Test]
+    public async Task JuiceFootprintsKeepTheJuiceColour()
+    {
+        var (solutions, mob) = await PrepareWalker();
+        var foots = GetFoots(solutions, mob);
+
+        await Server.WaitPost(() => solutions.ForceAddSolution(foots, new Solution("JuiceBanana", 2)));
+        await Move(mob);
+
+        await Server.WaitAssertion(() =>
+        {
+            var appearance = SEntMan.System<SharedAppearanceSystem>();
+
+            var prints = SEntMan.EntityQueryEnumerator<FootprintComponent>();
+            var checkedPrint = false;
+
+            while (prints.MoveNext(out var uid, out _))
+            {
+                if (!appearance.TryGetData(uid, FootprintVisualParameter.TrackColor, out Color color))
+                    continue;
+
+                checkedPrint = true;
+                Assert.That(color.G, Is.GreaterThan(0.8f),
+                    "a juice footprint must stay yellow-ish instead of turning red");
+                Assert.That(color.B, Is.GreaterThan(0.3f));
+                break;
+            }
+
+            Assert.That(checkedPrint, Is.True, "a tracked juice footprint must exist");
         });
     }
 

@@ -269,7 +269,8 @@ public sealed partial class FootprintSystem : EntitySystem
         foreach (var pending in _pendingPrints)
         {
             if (!TryComp<MapGridComponent>(pending.Grid, out _)
-                || !TryComp<FootprintEmitterComponent>(pending.Emitter, out var emitter))
+                || !TryComp<FootprintEmitterComponent>(pending.Emitter, out var emitter)
+                || !pending.Coordinates.IsValid(EntityManager))
                 continue;
 
             if (!HasRoomForAnotherPrint(pending.Grid, pending.Tile, pending.Standing))

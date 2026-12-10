@@ -18,6 +18,34 @@ namespace Content.IntegrationTests.Tests._VanGuard.Washing;
 public sealed class WashingMachineTest : GameTest
 {
     [Test]
+    public async Task WashingMachineCanBeUnanchored()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid machine = default;
+        EntityUid wrench = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            machine = SSpawnAtPosition("VGWashingMachine", new EntityCoordinates(map.Grid, new Vector2(1f, 0f)));
+            wrench = SSpawnAtPosition("Wrench", map.GridCoords);
+
+            var ev = new InteractUsingEvent(mob, wrench, machine,
+                SEntMan.GetComponent<TransformComponent>(machine).Coordinates);
+            SEntMan.EventBus.RaiseLocalEvent(machine, ev);
+        });
+
+        await RunSeconds(3f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<TransformComponent>(machine).Anchored, Is.False,
+                "a wrench must unbolt the machine from the floor");
+        });
+    }
+
+    [Test]
     public async Task WashingMachineCleansTheLaundry()
     {
         var map = await Pair.CreateTestMap();
