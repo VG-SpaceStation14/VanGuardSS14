@@ -64,6 +64,26 @@ public sealed partial class FootprintSystem : EntitySystem
     private readonly HashSet<Entity<FootprintComponent>> _nearbyPrints = new();
     private readonly List<EntityUid> _printsToRemove = new();
 
+    /// <summary>
+    /// Prints waiting to be spawned. Spawning during a move event would add a new entity to the
+    /// grid in the middle of its traversal, which makes the grid complain about moving entities
+    /// while another entity is being moved, so prints are created on the next update instead.
+    /// </summary>
+    private readonly List<PendingPrint> _pendingPrints = new();
+
+    private readonly record struct PendingPrint(
+        EntityUid Emitter,
+        EntityUid Grid,
+        Vector2i Tile,
+        EntityCoordinates Coordinates,
+        Angle Rotation,
+        string State,
+        bool Standing,
+        Color Color,
+        string Dna,
+        Solution? Solution,
+        Entity<SolutionComponent>? SolutionEntity);
+
     public override void Initialize()
     {
         base.Initialize();
@@ -197,8 +217,29 @@ public sealed partial class FootprintSystem : EntitySystem
             return;
 
         ent.Comp.IsRightStep = !ent.Comp.IsRightStep;
-        var print = CreatePrint(gridUid, ent, solution, stainColor, stainDna, xform, standing);
-        ConfigurePrint(print, ent, solution, solutionEnt, xform, standing);
+
+        var type = standing ? ClassifyPrint(ent.Owner) : FootprintVisualType.DragMark;
+        var state = RandomState(type, ent.Comp);
+
+        var rotation = standing
+            ? xform.LocalRotation + Angle.FromDegrees(180f)
+            : (xform.LocalPosition - ent.Comp.LastStepPosition).ToAngle() + Angle.FromDegrees(-90f);
+
+        var color = solution != null ? _puddles.GetSolutionColor(solution) : stainColor;
+
+        _pendingPrints.Add(new PendingPrint(
+            ent.Owner,
+            gridUid,
+            tile.GridIndices,
+            PrintCoordinates(gridUid, ent.Comp, xform, standing),
+            rotation,
+            state,
+            standing,
+            color,
+            stainDna,
+            solution,
+            solutionEnt));
+
         ent.Comp.LastStepPosition = xform.LocalPosition;
 
         if (solution == null && trackSource != default)
@@ -215,6 +256,52 @@ public sealed partial class FootprintSystem : EntitySystem
                 _contamination.TryWash((trackSource, (ContaminationComponent?) null), TrackContaminationCost);
             }
         }
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        foreach (var pending in _pendingPrints)
+        {
+            if (!TryComp<MapGridComponent>(pending.Grid, out _)
+                || !TryComp<FootprintEmitterComponent>(pending.Emitter, out var emitter))
+                continue;
+
+            if (!HasRoomForAnotherPrint(pending.Grid, pending.Tile, pending.Standing))
+                continue;
+
+            var print = Spawn(pending.Standing ? emitter.FootprintPrototype : emitter.DragMarkPrototype,
+                pending.Coordinates);
+
+            if (TryComp(print, out AppearanceComponent? appearance))
+            {
+                _appearance.SetData(print, FootprintVisualParameter.VisualState, pending.State, appearance);
+                _appearance.SetData(print, FootprintVisualParameter.TrackColor, pending.Color, appearance);
+            }
+
+            if (Transform(print) is { } printXform)
+                printXform.LocalRotation = pending.Rotation;
+
+            if (pending.Solution == null)
+            {
+                AddBloodEvidence(print, pending.Dna);
+                continue;
+            }
+
+            if (pending.SolutionEntity is not { } emitterSolution
+                || TerminatingOrDeleted(emitterSolution)
+                || !TryComp<FootprintComponent>(print, out var printComp)
+                || !_solutions.ResolveSolution(print, printComp.ContainerName, ref printComp.SolutionContainer, out _)
+                || printComp.SolutionContainer is not { } printSolution)
+                continue;
+
+            var volume = pending.Standing ? emitter.TransferVolumeFoot : emitter.TransferVolumeDragMark;
+            var split = _solutions.SplitSolution(emitterSolution, volume);
+            _solutions.AddSolution(printSolution, split);
+        }
+
+        _pendingPrints.Clear();
     }
 
     /// <summary>
@@ -362,34 +449,6 @@ public sealed partial class FootprintSystem : EntitySystem
         return standing ? feet < MaxFootprintsOnTile : drags < MaxDragMarksOnTile;
     }
 
-    private EntityUid CreatePrint(
-        EntityUid grid,
-        Entity<FootprintEmitterComponent> emitter,
-        Solution? solution,
-        Color stainColor,
-        string stainDna,
-        TransformComponent xform,
-        bool standing)
-    {
-        var coordinates = PrintCoordinates(grid, emitter.Comp, xform, standing);
-        var print = Spawn(standing ? emitter.Comp.FootprintPrototype : emitter.Comp.DragMarkPrototype, coordinates);
-
-        var color = solution != null ? _puddles.GetSolutionColor(solution) : stainColor;
-
-        if (!TryComp<AppearanceComponent>(print, out var appearance))
-            return print;
-
-        var type = standing ? ClassifyPrint(emitter.Owner) : FootprintVisualType.DragMark;
-        var state = RandomState(type, emitter.Comp);
-        _appearance.SetData(print, FootprintVisualParameter.VisualState, state, appearance);
-        _appearance.SetData(print, FootprintVisualParameter.TrackColor, color, appearance);
-
-        if (solution == null)
-            AddBloodEvidence(print, stainDna);
-
-        return print;
-    }
-
     /// <summary>
     /// A track left by a stained character carries blood and the matching DNA, so it can be swabbed
     /// like any other piece of evidence.
@@ -494,30 +553,5 @@ public sealed partial class FootprintSystem : EntitySystem
         return _random.Pick(states);
     }
 
-    private void ConfigurePrint(
-        EntityUid print,
-        Entity<FootprintEmitterComponent> emitter,
-        Solution? solution,
-        Entity<SolutionComponent>? emitterSolution,
-        TransformComponent xform,
-        bool standing)
-    {
-        if (Transform(print) is { } printXform)
-        {
-            printXform.LocalRotation = standing
-                ? xform.LocalRotation + Angle.FromDegrees(180f)
-                : (xform.LocalPosition - emitter.Comp.LastStepPosition).ToAngle() + Angle.FromDegrees(-90f);
-        }
 
-        if (solution == null
-            || emitterSolution == null
-            || solution.Volume <= 0
-            || !_prints.TryComp(print, out var printComp)
-            || !_solutions.ResolveSolution(print, printComp.ContainerName, ref printComp.SolutionContainer, out _))
-            return;
-
-        var volume = standing ? emitter.Comp.TransferVolumeFoot : emitter.Comp.TransferVolumeDragMark;
-        var split = _solutions.SplitSolution(emitterSolution.Value, volume);
-        _solutions.AddSolution(printComp.SolutionContainer!.Value, split);
-    }
 }
