@@ -199,24 +199,3 @@ spray-painter-style-canisters-plasma = Плазма
 spray-painter-style-canisters-storage = Хранение
 spray-painter-style-canisters-tritium = Тритий
 spray-painter-style-canisters-water-vapor = Водяной пар
-
-# VG-Tweak Start
-# Lathe skins
-spray-painter-tab-category-lathes = Станки
-spray-painter-tab-group-autolathestripe = Автолаты
-spray-painter-tab-group-protolathestripe = Протолаты
-spray-painter-style-autolathestripe-basic = Базовый
-spray-painter-style-autolathestripe-engineering = Инженерия
-spray-painter-style-autolathestripe-service = Сервис
-spray-painter-style-autolathestripe-medical = Медицина
-spray-painter-style-autolathestripe-cargo = Снабжение
-spray-painter-style-autolathestripe-science = Наука
-spray-painter-style-autolathestripe-security = Безопасность
-spray-painter-style-protolathestripe-basic = Базовый
-spray-painter-style-protolathestripe-engineering = Инженерия
-spray-painter-style-protolathestripe-service = Сервис
-spray-painter-style-protolathestripe-medical = Медицина
-spray-painter-style-protolathestripe-cargo = Снабжение
-spray-painter-style-protolathestripe-science = Наука
-spray-painter-style-protolathestripe-security = Безопасность
-# VG-Tweak End
