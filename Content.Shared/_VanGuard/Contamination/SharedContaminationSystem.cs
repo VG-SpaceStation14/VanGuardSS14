@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Examine;
 using Content.Shared.Forensics.Components;
@@ -24,7 +25,22 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         "shoes",
         "mask",
         "head",
+        "eyes",
     ];
+
+    /// <summary>
+    /// Slot flags of the slots stains can land on.
+    /// </summary>
+    private static readonly Dictionary<string, SlotFlags> SlotFlagsBySlot = new()
+    {
+        ["outerClothing"] = SlotFlags.OUTERCLOTHING,
+        ["jumpsuit"] = SlotFlags.INNERCLOTHING,
+        ["gloves"] = SlotFlags.GLOVES,
+        ["shoes"] = SlotFlags.FEET,
+        ["mask"] = SlotFlags.MASK,
+        ["head"] = SlotFlags.HEAD,
+        ["eyes"] = SlotFlags.EYES,
+    };
 
     [Dependency] private InventorySystem _inventory = default!;
 
@@ -63,6 +79,17 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         // with what it looks like it is stained.
         if (!HasComp<InventoryComponent>(ent.Owner))
             return;
+
+        if (ent.Comp.HandLevel >= MinExamineLevel)
+        {
+            var hands = ent.Comp.HandReagents.Count == 0
+                ? Loc.GetString("contamination-examine-hands", ("entity", ent.Owner))
+                : Loc.GetString("contamination-examine-hands-stained",
+                    ("entity", ent.Owner),
+                    ("reagents", string.Join(", ", ent.Comp.HandReagents.Select(reagent => ProtoMan.Index(reagent).LocalizedName))));
+
+            args.PushMarkup(hands);
+        }
 
         foreach (var slot in StainableSlots)
         {
@@ -148,14 +175,136 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         if (amount <= 0f)
             return;
 
+        var covered = GetCoveredFlags(wearer);
+
         foreach (var slot in slots ?? StainableSlots)
         {
             if (!_inventory.TryGetSlotEntity(wearer, slot, out var item))
                 continue;
 
+            var factor = GetCoverageFactor(slot, covered);
+            if (factor <= 0f)
+                continue;
+
             var contamination = EnsureComp<ContaminationComponent>(item.Value);
-            TryAddContamination((item.Value, contamination), amount, color, reagent, dna);
+            TryAddContamination((item.Value, contamination), amount * factor, color, reagent, dna);
         }
+    }
+
+    /// <summary>
+    /// Adds blood to a pair of bare hands, blending the colour and remembering the DNA.
+    /// </summary>
+    public bool TryAddHandContamination(
+        EntityUid uid,
+        float amount,
+        Color color,
+        ProtoId<ReagentPrototype>? reagent = null,
+        IReadOnlyCollection<string>? dna = null)
+    {
+        if (!TryComp<ContaminationComponent>(uid, out var comp) || amount <= 0f)
+            return false;
+
+        var total = comp.HandLevel + amount;
+        comp.HandColor = comp.HandLevel <= 0f
+            ? color
+            : Color.InterpolateBetween(comp.HandColor, color, amount / total);
+        comp.HandLevel = Math.Clamp(total, 0f, ContaminationComponent.MaxLevel);
+
+        if (reagent != null)
+            comp.HandReagents.Add(reagent.Value);
+
+        if (dna != null)
+            comp.HandDna.UnionWith(dna);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Washes blood off a pair of hands. When the blood is gone, its evidence goes with it.
+    /// </summary>
+    public bool TryWashHands(EntityUid uid, float amount)
+    {
+        if (!TryComp<ContaminationComponent>(uid, out var comp) || amount <= 0f || comp.HandLevel <= 0f)
+            return false;
+
+        comp.HandLevel = MathF.Max(0f, comp.HandLevel - amount);
+
+        if (comp.HandLevel <= 0f)
+        {
+            comp.HandColor = Color.White;
+            comp.HandDna.Clear();
+            comp.HandReagents.Clear();
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Collects the DNA carried by a solution, so hands and tracks can store it as evidence.
+    /// </summary>
+    public static List<string>? GetSolutionDna(Solution solution)
+    {
+        List<string>? dna = null;
+
+        foreach (var quantity in solution.Contents)
+        {
+            if (quantity.Reagent.Data is not { } data)
+                continue;
+
+            foreach (var reagentData in data)
+            {
+                if (reagentData is not DnaData dnaData || string.IsNullOrEmpty(dnaData.DNA))
+                    continue;
+
+                dna ??= [];
+                if (!dna.Contains(dnaData.DNA))
+                    dna.Add(dnaData.DNA);
+            }
+        }
+
+        return dna;
+    }
+
+    /// <summary>
+    /// Slot flags that are currently hidden by a higher clothing layer. The reference slot-block
+    /// mechanism already records which slots an outer garment covers, so reuse it instead of
+    /// duplicating clothing rules.
+    /// </summary>
+    private SlotFlags GetCoveredFlags(EntityUid wearer)
+    {
+        if (!TryComp<InventoryComponent>(wearer, out var inventory))
+            return SlotFlags.NONE;
+
+        var covered = SlotFlags.NONE;
+
+        foreach (var slot in inventory.Slots)
+        {
+            if (!_inventory.TryGetSlotEntity(wearer, slot.Name, out var item))
+                continue;
+
+            if (TryComp<SlotBlockComponent>(item, out var block))
+                covered |= block.Slots;
+        }
+
+        return covered;
+    }
+
+    /// <summary>
+    /// How much of a stain reaches a slot that is hidden by another garment. A full suit hides the
+    /// clothing underneath completely, a jacket only covers part of it and lets some blood through.
+    /// </summary>
+    private static float GetCoverageFactor(string slot, SlotFlags covered)
+    {
+        if (!SlotFlagsBySlot.TryGetValue(slot, out var flags) || (covered & flags) == 0)
+            return 1f;
+
+        // A sealed helmet hides the face completely.
+        if ((flags & (SlotFlags.MASK | SlotFlags.EYES)) != 0)
+            return 0f;
+
+        // A suit that also covers hands or feet is a full-body suit and nothing reaches the layers
+        // underneath it. A jacket that only covers the torso lets a little blood through.
+        return (covered & (SlotFlags.GLOVES | SlotFlags.FEET)) != 0 ? 0f : 0.25f;
     }
 
     /// <summary>

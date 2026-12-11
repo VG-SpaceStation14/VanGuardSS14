@@ -6,4 +6,6 @@ contamination-examine = {CAPITALIZE(SUBJECT($entity))} {CONJUGATE-BE($entity)} c
 contamination-examine-stained = {CAPITALIZE(SUBJECT($entity))} {CONJUGATE-BE($entity)} covered in { $reagents }.
 
 contamination-examine-worn = Stained: { $item } ({ $reagents }).
+contamination-examine-hands = {CAPITALIZE(SUBJECT($entity))} {CONJUGATE-BE($entity)} got something on {POSS-ADJ($entity)} hands.
+contamination-examine-hands-stained = {CAPITALIZE(SUBJECT($entity))} {CONJUGATE-BE($entity)} got { $reagents } on {POSS-ADJ($entity)} hands.
 contamination-examine-grime = grime

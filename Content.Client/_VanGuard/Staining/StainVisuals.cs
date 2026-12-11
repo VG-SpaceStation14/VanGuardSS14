@@ -12,7 +12,7 @@ namespace Content.Client._VanGuard.Staining;
 /// </summary>
 public static class StainVisuals
 {
-    public const string ShaderId = "VGStain";
+    public const string ShaderId = "Stain";
 
     /// <summary>
     /// Stains weaker than this are not drawn.
@@ -22,7 +22,7 @@ public static class StainVisuals
     /// <summary>
     /// Stain opacity at full contamination.
     /// </summary>
-    public const float MaxStainAlpha = 0.8f;
+    public const float MaxStainAlpha = 0.68f;
 
     /// <summary>
     /// Per-item blotch pattern seed.

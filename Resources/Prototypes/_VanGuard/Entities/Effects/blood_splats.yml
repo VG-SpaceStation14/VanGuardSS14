@@ -1,0 +1,95 @@
+- type: entity
+  abstract: true
+  id: BloodSplatBase
+  name: blood splatter
+  description: A splash of blood.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Splat
+  - type: BloodTint
+
+# Floor splashes sit above the puddles, carry a puddle solution and can be investigated directly.
+- type: entity
+  abstract: true
+  parent: BloodSplatBase
+  id: BloodSplatFloorBase
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Effects/blood_splats.rsi
+    drawdepth: FloorObjects
+  - type: Clickable
+  - type: Forensics
+    canDnaBeCleaned: true
+  - type: Appearance
+  - type: Solution
+    id: splat
+    solution:
+      maxVol: 10
+      reagents:
+      - ReagentId: Blood
+        Quantity: 1
+  - type: Puddle
+    solution: splat
+
+- type: entity
+  parent: BloodSplatFloorBase
+  id: BloodSplatFloor1
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: splatter1
+
+- type: entity
+  parent: BloodSplatFloorBase
+  id: BloodSplatFloor2
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: splatter2
+
+- type: entity
+  parent: BloodSplatFloorBase
+  id: BloodSplatFloor3
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: splatter3
+
+# The landing animation played on the floor while the splash appears.
+- type: entity
+  abstract: true
+  id: BloodSplatImpactBase
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: TimedDespawn
+    lifetime: 1.2
+  - type: Sprite
+    sprite: _VanGuard/Effects/blood_splats.rsi
+    drawdepth: FloorObjects
+  - type: AnimationPlayer
+  - type: BloodTint
+
+- type: entity
+  parent: BloodSplatImpactBase
+  id: BloodSplatImpact1
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: impact1
+
+- type: entity
+  parent: BloodSplatImpactBase
+  id: BloodSplatImpact2
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: impact2
+
+- type: entity
+  parent: BloodSplatImpactBase
+  id: BloodSplatImpact3
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: impact3

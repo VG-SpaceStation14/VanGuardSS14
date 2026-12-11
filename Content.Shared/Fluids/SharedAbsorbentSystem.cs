@@ -40,7 +40,9 @@ public abstract partial class SharedAbsorbentSystem : EntitySystem
         SubscribeLocalEvent<AbsorbentComponent, SolutionChangedEvent>(OnAbsorbentSolutionChange);
     }
 
-    private void OnActivateInWorld(Entity<AbsorbentComponent> ent, ref UserActivateInWorldEvent args)
+    // VG-Tweak Start
+    protected virtual void OnActivateInWorld(Entity<AbsorbentComponent> ent, ref UserActivateInWorldEvent args)
+    // VG-Tweak End
     {
         if (args.Handled)
             return;

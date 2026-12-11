@@ -21,7 +21,7 @@ namespace Content.Client._VanGuard.Staining;
 /// </summary>
 /// <remarks>
 /// Stains are separate sprite layers that duplicate the item's own layer (same RSI, state, offset,
-/// scale, direction offset) and run the <c>VGStain</c> shader, which re-samples that texture and
+/// scale, direction offset) and run the <c>Stain</c> shader, which re-samples that texture and
 /// keeps only the blotch mask. Because the layer copies the item's sprite, stains follow any state,
 /// direction or layer and respect the item's shape and bounds, while the original sprite is never
 /// replaced.
@@ -33,7 +33,7 @@ namespace Content.Client._VanGuard.Staining;
 /// </remarks>
 public sealed partial class StainSystem : EntitySystem
 {
-    private const string DisplacedShaderId = "VGStainDisplaced";
+    private const string DisplacedShaderId = "StainDisplaced";
     private const string DisplacedPrefix = "Displaced";
 
     /// <summary>

@@ -52,6 +52,13 @@ public sealed partial class CleanDecalsReaction : ITileReaction
             amount += CleanCost;
         }
 
+        // VG-Tweak Start
+        // Blood splashes and footprints are entities rather than decal-grid decals, so cleaner
+        // foam and cleaning grenades have to remove them separately.
+        var cleaner = entityManager.System<Content.Server._VanGuard.Blood.SplatCleanerSystem>();
+        amount += cleaner.CleanTile(tile, CleanCost, reactVolume - amount);
+        // VG-Tweak End
+
         return amount;
     }
 }

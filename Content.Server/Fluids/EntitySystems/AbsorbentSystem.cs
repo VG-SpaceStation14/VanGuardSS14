@@ -1,6 +1,7 @@
 // VG-Tweak Start
 using System.Numerics;
 using Content.Shared._VanGuard.Footprints;
+using Content.Shared._VanGuard.Blood;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.FixedPoint;
@@ -55,13 +56,14 @@ public sealed partial class AbsorbentSystem : SharedAbsorbentSystem
         if (!args.Handled && args.CanReach)
         {
             EntityCoordinates? center = null;
-            if (args.Target is { } target)
+            if (args.Target is { } target
+                && (HasComp<PuddleComponent>(target) || HasComp<FootprintComponent>(target)))
             {
-                if (HasComp<PuddleComponent>(target) || HasComp<FootprintComponent>(target))
-                    center = Transform(target).Coordinates;
+                center = Transform(target).Coordinates;
             }
             else
             {
+                // Wall blood is a child of the wall, so the target is the wall itself.
                 center = args.ClickLocation;
             }
 
@@ -74,6 +76,27 @@ public sealed partial class AbsorbentSystem : SharedAbsorbentSystem
 
         base.OnAfterInteract(ent, ref args);
     }
+
+    // VG-Tweak Start
+    /// <summary>
+    /// E-key activation has to use the same area cleanup as a click, otherwise splashes and
+    /// footprints under the cursor are ignored in game even though click tests pass.
+    /// </summary>
+    protected override void OnActivateInWorld(Entity<AbsorbentComponent> ent, ref UserActivateInWorldEvent args)
+    {
+        if (args.Handled)
+            return;
+
+        if (args.Target is { } target
+            && TryCleanArea(ent, args.User, Transform(target).Coordinates))
+        {
+            args.Handled = true;
+            return;
+        }
+
+        base.OnActivateInWorld(ent, ref args);
+    }
+    // VG-Tweak End
 
     private bool HasFootprintNear(EntityCoordinates center, float radius)
     {
@@ -118,8 +141,52 @@ public sealed partial class AbsorbentSystem : SharedAbsorbentSystem
         if (!SolutionContainer.TryGetSolution(ent.Owner, ent.Comp.SolutionName, out var absorberSoln))
             return false;
 
-        var candidates = _lookup.GetEntitiesInRange(center, radius);
+        // Wall blood is a child of the wall without physics, so the physics lookup cannot see it.
+        // Enumerate the components directly instead.
+        var centerPosition = _transform.ToWorldPosition(center);
         var cleaned = 0;
+
+        var bloodQuery = EntityQueryEnumerator<SplatComponent>();
+        while (bloodQuery.MoveNext(out var bloodUid, out _))
+        {
+            var position = _transform.GetWorldPosition(Transform(bloodUid));
+            if ((position - centerPosition).Length() > radius)
+                continue;
+
+            // Floor splashes have a puddle and are cleaned through the puddle path below, which
+            // replaces the blood with water instead of deleting the entity.
+            if (HasComp<PuddleComponent>(bloodUid))
+                continue;
+
+            QueueDel(bloodUid);
+            cleaned++;
+        }
+
+        // Floor splashes and footprints are liquid puddles, so mop them with the same logic that
+        // turns their blood into water; they then evaporate like any other puddle.
+        var floorSplats = EntityQueryEnumerator<SplatComponent, PuddleComponent>();
+        while (floorSplats.MoveNext(out var splatUid, out _, out var splatPuddle))
+        {
+            var position = _transform.GetWorldPosition(Transform(splatUid));
+            if ((position - centerPosition).Length() > radius)
+                continue;
+
+            if (TryCleanPuddle(splatUid, splatPuddle, absorberSoln.Value, ent))
+                cleaned++;
+        }
+
+        var footprints = EntityQueryEnumerator<FootprintComponent, PuddleComponent>();
+        while (footprints.MoveNext(out var printUid, out _, out var printPuddle))
+        {
+            var position = _transform.GetWorldPosition(Transform(printUid));
+            if ((position - centerPosition).Length() > radius)
+                continue;
+
+            if (TryCleanPuddle(printUid, printPuddle, absorberSoln.Value, ent))
+                cleaned++;
+        }
+
+        var candidates = _lookup.GetEntitiesInRange(center, radius);
 
         foreach (var uid in candidates)
         {

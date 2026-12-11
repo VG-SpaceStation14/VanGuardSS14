@@ -154,7 +154,10 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
             TryStainEquipment(other, amount, ent.Comp.StainColor, reagent, dna, slots: ["gloves"]);
 
             if (!_inventory.TryGetSlotEntity(other, "gloves", out _))
+            {
                 Stain(other, amount * 0.4f, ent.Comp.StainColor, reagent, dna);
+                TryAddHandContamination(other, amount * 0.6f, ent.Comp.StainColor, reagent, dna);
+            }
         }
         else
         {
@@ -250,6 +253,9 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
             Stain(user, 0.08f, color, reagent, dna);
             StainEquipment(hit, 0.15f, color, reagent, dna);
 
+            if (!_inventory.TryGetSlotEntity(user, "gloves", out _))
+                TryAddHandContamination(user, 0.2f, color, reagent, dna);
+
             break;
         }
     }
@@ -296,28 +302,6 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
 
         foreach (var item in _puddleItems)
             Stain(item.Owner, 0.04f, color, reagent, dna);
-    }
-
-    private static List<string>? GetSolutionDna(Solution solution)
-    {
-        List<string>? dna = null;
-        foreach (var reagent in solution.Contents)
-        {
-            if (reagent.Reagent.Data is not { } data)
-                continue;
-
-            foreach (var reagentData in data)
-            {
-                if (reagentData is not DnaData dnaData || string.IsNullOrEmpty(dnaData.DNA))
-                    continue;
-
-                dna ??= [];
-                if (!dna.Contains(dnaData.DNA))
-                    dna.Add(dnaData.DNA);
-            }
-        }
-
-        return dna;
     }
 
     private void StainEquipment(EntityUid wearer, float amount, Color color, ProtoId<ReagentPrototype>? reagent, IReadOnlyCollection<string>? dna)

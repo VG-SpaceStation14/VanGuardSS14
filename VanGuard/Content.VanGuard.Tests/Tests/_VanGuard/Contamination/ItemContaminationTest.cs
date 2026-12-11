@@ -39,7 +39,7 @@ public sealed class ItemContaminationTest : GameTest
     private static readonly ProtoId<ReagentPrototype> JuiceReagent = "JuiceWatermelon";
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
 
-    private const string StainShader = "VGStain";
+    private const string StainShader = "Stain";
     private const string TestDna = "vanguard-test-dna";
 
     public override PoolSettings PoolSettings => new()
@@ -338,6 +338,37 @@ public sealed class ItemContaminationTest : GameTest
             Assert.That(GetLevel(knife), Is.GreaterThan(0f), "a knife that cut someone must be bloody");
             Assert.That(GetLevel(gloves), Is.GreaterThan(0f), "the attacker's gloves must be bloody");
             Assert.That(GetLevel(victimSuit), Is.GreaterThan(0f), "the victim's clothing must be bloody");
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(attacker).HandLevel, Is.Zero,
+                "gloves must keep the blood off the attacker's hands");
+        });
+    }
+
+    [Test]
+    public async Task BareHandsGetBloodyWhenHittingSomeone()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid attacker = default;
+        EntityUid victim = default;
+
+        await Server.WaitPost(() =>
+        {
+            attacker = SSpawnAtPosition("MobHuman", map.GridCoords);
+            victim = SSpawnAtPosition("MobHuman", map.GridCoords);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(10));
+            var ev = new MeleeHitEvent(new HashSet<EntityUid> { victim }, attacker, attacker, damage, null);
+            SEntMan.EventBus.RaiseLocalEvent(attacker, ev);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(attacker).HandLevel, Is.GreaterThan(0f),
+                "punching a bleeding person with bare hands must leave blood on them");
         });
     }
 
@@ -534,6 +565,8 @@ public sealed class ItemContaminationTest : GameTest
         {
             Assert.That(GetLevel(mob), Is.GreaterThan(0f),
                 "falling over in a blood puddle must dirty the whole body");
+            Assert.That(SEntMan.GetComponent<ContaminationComponent>(mob).HandLevel, Is.GreaterThan(0f),
+                "falling into blood must also bloody the hands");
         });
     }
 
@@ -567,6 +600,102 @@ public sealed class ItemContaminationTest : GameTest
         return SEntMan.TryGetComponent<ContaminationComponent>(uid, out var contamination)
             ? contamination.Level
             : 0f;
+    }
+
+    [Test]
+    public async Task SplashStainsTheSameSlotsAsTheReference()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+        EntityUid backpack = default;
+        EntityUid belt = default;
+        EntityUid mask = default;
+        EntityUid glasses = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            backpack = SSpawnAtPosition("ClothingBackpack", map.GridCoords);
+            belt = SSpawnAtPosition("ClothingBeltUtility", map.GridCoords);
+            mask = SSpawnAtPosition("ClothingMaskGas", map.GridCoords);
+            glasses = SSpawnAtPosition("ClothingEyesGlassesSunglasses", map.GridCoords);
+
+            var inventory = SEntMan.System<InventorySystem>();
+            Assert.That(inventory.TryEquip(mob, mob, backpack, "back", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(mob, mob, belt, "belt", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(mob, mob, mask, "mask", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(mob, mob, glasses, "eyes", silent: true), Is.True);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var reactive = SEntMan.System<ReactiveSystem>();
+            reactive.DoEntityReaction(mob, new Solution("Blood", 10), ReactionMethod.Touch);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(GetLevel(mask), Is.GreaterThan(0f), "a mask is stained in the reference");
+            Assert.That(GetLevel(glasses), Is.GreaterThan(0f), "glasses are stained in the reference");
+            Assert.That(GetLevel(backpack), Is.Zero,
+                "the reference only bloodies outer clothing, uniform, mask, head and glasses, not backpacks");
+            Assert.That(GetLevel(belt), Is.Zero, "the reference does not bloody belts");
+        });
+    }
+
+    [Test]
+    public async Task OuterClothingReducesStainsOnClothingUnderneath()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid bare = default;
+        EntityUid coated = default;
+        EntityUid suited = default;
+        EntityUid bareSuit = default;
+        EntityUid coatSuit = default;
+        EntityUid hardsuitSuit = default;
+
+        await Server.WaitPost(() =>
+        {
+            bare = SSpawnAtPosition("MobHuman", map.GridCoords);
+            coated = SSpawnAtPosition("MobHuman", map.GridCoords);
+            suited = SSpawnAtPosition("MobHuman", map.GridCoords);
+
+            bareSuit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+            coatSuit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+            hardsuitSuit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+            var coat = SSpawnAtPosition("ClothingOuterCoatLab", map.GridCoords);
+            var hardsuit = SSpawnAtPosition("ClothingOuterHardsuitEVA", map.GridCoords);
+
+            var inventory = SEntMan.System<InventorySystem>();
+            Assert.That(inventory.TryEquip(bare, bare, bareSuit, "jumpsuit", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(coated, coated, coatSuit, "jumpsuit", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(suited, suited, hardsuitSuit, "jumpsuit", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(coated, coated, coat, "outerClothing", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(suited, suited, hardsuit, "outerClothing", silent: true), Is.True);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var reactive = SEntMan.System<ReactiveSystem>();
+            foreach (var mob in new[] { bare, coated, suited })
+                reactive.DoEntityReaction(mob, new Solution("Blood", 10), ReactionMethod.Touch);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var bareLevel = GetLevel(bareSuit);
+            var coatedLevel = GetLevel(coatSuit);
+            var suitedLevel = GetLevel(hardsuitSuit);
+
+            Assert.That(bareLevel, Is.GreaterThan(0f), "a jumpsuit without outer clothing must get stained");
+            Assert.That(coatedLevel, Is.GreaterThan(0f), "a jacket still lets some blood through");
+            Assert.That(coatedLevel, Is.LessThan(bareLevel), "a jacket must reduce stains on the jumpsuit underneath");
+            Assert.That(suitedLevel, Is.Zero, "a full suit must keep the jumpsuit underneath clean");
+        });
     }
 
     [Test]
