@@ -1,5 +1,6 @@
 #nullable enable
 using Content.Shared._VanGuard.Lathe;
+using Content.Client.SprayPainter.UI;
 using Content.Shared.Lathe;
 using Content.Shared.SprayPainter;
 using Content.Shared.SprayPainter.Components;
@@ -7,6 +8,9 @@ using Content.Shared.SprayPainter.Prototypes;
 using Content.IntegrationTests.Fixtures;
 using NUnit.Framework;
 using Robust.Client.GameObjects;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
+using Content.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Localization;
@@ -68,22 +72,22 @@ public sealed class LatheStripeTest : GameTest
         var keys = new[]
         {
             "spray-painter-tab-category-lathes",
-            "spray-painter-tab-group-autolatestripe",
-            "spray-painter-tab-group-protolatestripe",
-            "spray-painter-style-autolatestripe-basic",
-            "spray-painter-style-autolatestripe-engineering",
-            "spray-painter-style-autolatestripe-service",
-            "spray-painter-style-autolatestripe-medical",
-            "spray-painter-style-autolatestripe-cargo",
-            "spray-painter-style-autolatestripe-science",
-            "spray-painter-style-autolatestripe-security",
-            "spray-painter-style-protolatestripe-basic",
-            "spray-painter-style-protolatestripe-engineering",
-            "spray-painter-style-protolatestripe-service",
-            "spray-painter-style-protolatestripe-medical",
-            "spray-painter-style-protolatestripe-cargo",
-            "spray-painter-style-protolatestripe-science",
-            "spray-painter-style-protolatestripe-security",
+            "spray-painter-tab-group-autolathestripe",
+            "spray-painter-tab-group-protolathestripe",
+            "spray-painter-style-autolathestripe-basic",
+            "spray-painter-style-autolathestripe-engineering",
+            "spray-painter-style-autolathestripe-service",
+            "spray-painter-style-autolathestripe-medical",
+            "spray-painter-style-autolathestripe-cargo",
+            "spray-painter-style-autolathestripe-science",
+            "spray-painter-style-autolathestripe-security",
+            "spray-painter-style-protolathestripe-basic",
+            "spray-painter-style-protolathestripe-engineering",
+            "spray-painter-style-protolathestripe-service",
+            "spray-painter-style-protolathestripe-medical",
+            "spray-painter-style-protolathestripe-cargo",
+            "spray-painter-style-protolathestripe-science",
+            "spray-painter-style-protolathestripe-security",
         };
 
         await Server.WaitAssertion(() =>
@@ -105,6 +109,40 @@ public sealed class LatheStripeTest : GameTest
                 Assert.That(value, Is.Not.EqualTo(key), $"untranslated client localization: {key}");
             }
         });
+    }
+
+    [Test]
+    public async Task SprayPainterStyleButtonsUseLocalizedText()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var group = new SprayPainterGroup();
+            var data = new SpriteListData("AutolatheStripe", "basic", Autolathe, 0);
+            var button = new ListContainerButton(data, 0);
+
+            var list = group.FindControl<ListContainer>("StyleList");
+            Assert.That(list, Is.Not.Null);
+            list!.GenerateItem!(data, button);
+
+            var label = FindLabel(button);
+            Assert.That(label, Is.Not.Null);
+            Assert.That(label!.Text, Is.Not.EqualTo("spray-painter-style-autolathestripe-basic"));
+            Assert.That(label.Text, Is.EqualTo(Client.ResolveDependency<ILocalizationManager>().GetString("spray-painter-style-autolathestripe-basic")));
+        });
+    }
+
+    private static Label? FindLabel(Control control)
+    {
+        if (control is Label label)
+            return label;
+
+        foreach (var child in control.Children)
+        {
+            if (FindLabel(child) is { } found)
+                return found;
+        }
+
+        return null;
     }
 
     [Test]
