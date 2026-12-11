@@ -11,6 +11,7 @@ using Content.Shared.Forensics.Components;
 using Content.Shared.Forensics.Systems;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
+using Content.Shared.Fluids;
 using Content.Shared.Inventory;
 using Content.Shared.Wall;
 using Content.Shared.Weapons.Melee;
@@ -63,23 +64,23 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
     private static readonly string[] WallSplats =
     [
-        "VGBloodSplatWall1",
-        "VGBloodSplatWall2",
-        "VGBloodSplatWall3",
+        "BloodSplatWall1",
+        "BloodSplatWall2",
+        "BloodSplatWall3",
     ];
 
     private static readonly string[] FloorSplats =
     [
-        "VGBloodSplatFloor1",
-        "VGBloodSplatFloor2",
-        "VGBloodSplatFloor3",
+        "BloodSplatFloor1",
+        "BloodSplatFloor2",
+        "BloodSplatFloor3",
     ];
 
     private static readonly string[] Impacts =
     [
-        "VGBloodImpact1",
-        "VGBloodImpact2",
-        "VGBloodImpact3",
+        "BloodSplatImpact1",
+        "BloodSplatImpact2",
+        "BloodSplatImpact3",
     ];
 
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -89,6 +90,11 @@ public sealed partial class BloodSplatSystem : EntitySystem
     [Dependency] private SharedContaminationSystem _contamination = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
+
+    /// <summary>
+    /// Time the landing animation plays before the static splash stays on the surface.
+    /// </summary>
+    private static readonly TimeSpan LandingDelay = TimeSpan.FromSeconds(0.6);
 
     private readonly HashSet<EntityUid> _nearby = new();
 
@@ -100,7 +106,9 @@ public sealed partial class BloodSplatSystem : EntitySystem
         SubscribeLocalEvent<WallComponent, CleanForensicsDoAfterEvent>(OnWallCleaned,
             after: [typeof(ForensicsSystem)]);
         SubscribeLocalEvent<MeleeWeaponComponent, MeleeHitEvent>(OnMeleeHit);
-        SubscribeLocalEvent<BloodSplatComponent, CleanForensicsDoAfterEvent>(OnSplatCleaned,
+        SubscribeLocalEvent<WallComponent, InteractUsingEvent>(OnWallUsed);
+        SubscribeLocalEvent<SplatComponent, InteractUsingEvent>(OnSplatUsed);
+        SubscribeLocalEvent<SplatComponent, CleanForensicsDoAfterEvent>(OnSplatCleaned,
             after: [typeof(ForensicsSystem)]);
     }
 
@@ -131,8 +139,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
         var color = contamination.HandColor;
         var dna = contamination.HandDna.ToList();
 
-        if (SpawnWallSplat(wall.Owner, delta.ToAngle(), color, dna) is null)
-            return;
+        ScheduleWallSplat(wall.Owner, delta.ToAngle(), color, dna);
 
         var forensics = EnsureComp<ForensicsComponent>(wall.Owner);
         forensics.DNAs.UnionWith(contamination.HandDna);
@@ -187,8 +194,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
             direction = direction.Normalized();
 
-            SpawnImpact(hitXform.Coordinates, direction, color);
-            SpawnFloorSplat(hitXform.Coordinates, direction.ToAngle(), color, dna);
+            ScheduleFloorSplat(hitXform.Coordinates, direction.ToAngle(), color, dna);
             SpawnSplashInDirection(hitXform.Coordinates, direction, color, dna);
 
             break;
@@ -204,7 +210,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
         if (TryFindWall(target, out var wall) && TryComp<WallComponent>(wall, out _))
         {
-            SpawnWallSplat(wall, direction.ToAngle(), color, dna);
+            ScheduleWallSplat(wall, direction.ToAngle(), color, dna);
 
             var forensics = EnsureComp<ForensicsComponent>(wall);
             if (dna != null)
@@ -213,7 +219,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
             return;
         }
 
-        SpawnFloorSplat(target, direction.ToAngle(), color, dna);
+        ScheduleFloorSplat(target, direction.ToAngle(), color, dna);
     }
 
     /// <summary>
@@ -238,6 +244,26 @@ public sealed partial class BloodSplatSystem : EntitySystem
         return false;
     }
 
+    /// <summary>
+    /// Plays the landing animation on the wall and leaves the static splash once it finishes.
+    /// </summary>
+    private void ScheduleWallSplat(EntityUid wall, Angle rotation, Color color, List<string>? dna)
+    {
+        if (TerminatingOrDeleted(wall))
+            return;
+
+        var coordinates = Transform(wall).Coordinates;
+        SpawnLanding(coordinates, rotation, color);
+
+        Timer.Spawn(LandingDelay, () =>
+        {
+            if (TerminatingOrDeleted(wall))
+                return;
+
+            SpawnWallSplat(wall, rotation, color, dna);
+        });
+    }
+
     private EntityUid? SpawnWallSplat(EntityUid wall, Angle rotation, Color color, List<string>? dna)
     {
         if (!HasRoomForSplat(Transform(wall).Coordinates))
@@ -248,6 +274,22 @@ public sealed partial class BloodSplatSystem : EntitySystem
         _transform.SetWorldRotation(splat, rotation);
 
         return ConfigureSplat(splat, color, dna);
+    }
+
+    /// <summary>
+    /// Plays the landing animation on the floor and leaves the static splash once it finishes.
+    /// </summary>
+    private void ScheduleFloorSplat(EntityCoordinates coordinates, Angle rotation, Color color, List<string>? dna)
+    {
+        SpawnLanding(coordinates, rotation, color);
+
+        Timer.Spawn(LandingDelay, () =>
+        {
+            if (!coordinates.IsValid(EntityManager))
+                return;
+
+            SpawnFloorSplat(coordinates, rotation, color, dna);
+        });
     }
 
     private EntityUid? SpawnFloorSplat(EntityCoordinates coordinates, Angle rotation, Color color, List<string>? dna)
@@ -263,7 +305,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
     private EntityUid ConfigureSplat(EntityUid splat, Color color, List<string>? dna)
     {
-        var comp = EnsureComp<BloodSplatComponent>(splat);
+        var comp = EnsureComp<SplatComponent>(splat);
         comp.Color = color;
         comp.CreatedAt = _timing.CurTime;
         Dirty(splat, comp);
@@ -282,10 +324,10 @@ public sealed partial class BloodSplatSystem : EntitySystem
         return splat;
     }
 
-    private void SpawnImpact(EntityCoordinates coordinates, Vector2 direction, Color color)
+    private void SpawnLanding(EntityCoordinates coordinates, Angle rotation, Color color)
     {
         var impact = Spawn(_random.Pick(Impacts), coordinates);
-        _transform.SetWorldRotation(impact, direction.ToAngle());
+        _transform.SetWorldRotation(impact, rotation);
 
         var tint = EnsureComp<BloodTintComponent>(impact);
         tint.Color = color;
@@ -300,7 +342,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
         var center = _transform.ToWorldPosition(coordinates);
         var count = 0;
 
-        var query = EntityQueryEnumerator<BloodSplatComponent>();
+        var query = EntityQueryEnumerator<SplatComponent>();
         while (query.MoveNext(out var uid, out _))
         {
             var position = _transform.GetWorldPosition(Transform(uid));
@@ -322,7 +364,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
         var children = Transform(wall).ChildEnumerator;
         while (children.MoveNext(out var child))
         {
-            if (HasComp<BloodSplatComponent>(child))
+            if (HasComp<SplatComponent>(child))
                 QueueDel(child);
         }
 
@@ -332,10 +374,69 @@ public sealed partial class BloodSplatSystem : EntitySystem
     /// <summary>
     /// A floor splash that has been cleaned of evidence disappears with the evidence.
     /// </summary>
-    private void OnSplatCleaned(Entity<BloodSplatComponent> splat, ref CleanForensicsDoAfterEvent args)
+    private void OnSplatCleaned(Entity<SplatComponent> splat, ref CleanForensicsDoAfterEvent args)
     {
         if (!args.Cancelled)
             QueueDel(splat.Owner);
+    }
+
+    /// <summary>
+    /// Using a mop on a wall wipes the splashes stuck to it.
+    /// </summary>
+    private void OnWallUsed(Entity<WallComponent> wall, ref InteractUsingEvent args)
+    {
+        if (args.Handled)
+            return;
+
+        var cleaner = HasComp<CleansForensicsComponent>(args.Used);
+        if (!cleaner && !HasComp<AbsorbentComponent>(args.Used))
+            return;
+
+        if (cleaner && TryComp<ForensicsComponent>(wall, out var forensics))
+        {
+            forensics.DNAs.Clear();
+            forensics.Fingerprints.Clear();
+            Dirty(wall, forensics);
+        }
+
+        var wiped = false;
+        var children = Transform(wall).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (!HasComp<SplatComponent>(child))
+                continue;
+
+            QueueDel(child);
+            wiped = true;
+        }
+
+        children.Dispose();
+
+        if (wiped)
+            args.Handled = true;
+    }
+
+    /// <summary>
+    /// Using a mop on a floor splash wipes it directly.
+    /// </summary>
+    private void OnSplatUsed(Entity<SplatComponent> splat, ref InteractUsingEvent args)
+    {
+        if (args.Handled)
+            return;
+
+        var cleaner = HasComp<CleansForensicsComponent>(args.Used);
+        if (!cleaner && !HasComp<AbsorbentComponent>(args.Used))
+            return;
+
+        if (cleaner && TryComp<ForensicsComponent>(splat, out var forensics))
+        {
+            forensics.DNAs.Clear();
+            forensics.Fingerprints.Clear();
+            Dirty(splat, forensics);
+        }
+
+        QueueDel(splat.Owner);
+        args.Handled = true;
     }
 
     private static bool HasBloodyDamage(DamageSpecifier damage)

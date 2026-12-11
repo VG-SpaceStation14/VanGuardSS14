@@ -7,7 +7,7 @@ namespace Content.Shared._VanGuard.Blood;
 /// so it disappears together with that wall or grid.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(raiseAfterAutoHandleState: true)]
-public sealed partial class BloodSplatComponent : Component
+public sealed partial class SplatComponent : Component
 {
     /// <summary>
     /// Colour of the blood, taken from whoever bled here.

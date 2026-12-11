@@ -7,6 +7,8 @@ using Content.Shared.Forensics.Components;
 using Content.Shared.Interaction;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
+using Content.Shared.Forensics.Systems;
+using Content.Shared.Medical;
 using Content.Shared.FixedPoint;
 using Content.Shared.Weapons.Melee.Events;
 using Content.IntegrationTests.Fixtures;
@@ -42,13 +44,13 @@ public sealed class BloodSplatTest : GameTest
             SEntMan.EventBus.RaiseLocalEvent(wall, new InteractHandEvent(mob, wall));
         });
 
-        await RunTicksSync(2);
+        await RunSeconds(1f);
 
         await Server.WaitAssertion(() =>
         {
             var decal = FindWallSplat(wall);
             Assert.That(decal, Is.Not.Null, "bloody hands must leave a splash on the wall");
-            Assert.That(SEntMan.GetComponent<BloodSplatComponent>(decal!.Value).Color, Is.EqualTo(Color.Red),
+            Assert.That(SEntMan.GetComponent<SplatComponent>(decal!.Value).Color, Is.EqualTo(Color.Red),
                 "the splash must keep the colour of the blood it came from");
 
             var forensics = SEntMan.GetComponent<ForensicsComponent>(wall);
@@ -69,7 +71,7 @@ public sealed class BloodSplatTest : GameTest
             SEntMan.EventBus.RaiseLocalEvent(wall, new InteractHandEvent(mob, wall));
         });
 
-        await RunTicksSync(2);
+        await RunSeconds(1f);
 
         await Server.WaitAssertion(() =>
         {
@@ -88,7 +90,7 @@ public sealed class BloodSplatTest : GameTest
             SEntMan.EventBus.RaiseLocalEvent(wall, new InteractHandEvent(mob, wall));
         });
 
-        await RunTicksSync(2);
+        await RunSeconds(1f);
 
         EntityUid? decal = null;
         await Server.WaitAssertion(() => decal = FindWallSplat(wall));
@@ -129,7 +131,7 @@ public sealed class BloodSplatTest : GameTest
             SEntMan.EventBus.RaiseLocalEvent(attacker, ev);
         });
 
-        await RunTicksSync(3);
+        await RunSeconds(1f);
 
         await Server.WaitAssertion(() =>
         {
@@ -137,6 +139,48 @@ public sealed class BloodSplatTest : GameTest
                 "a bloody hit must leave a splash on the floor under the victim");
             Assert.That(FindWallSplat(wall), Is.Not.Null,
                 "the splash flying forward must land on the wall ahead");
+        });
+    }
+
+    [Test]
+    public async Task FloorSplatAppearsAfterTheLandingAnimation()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid attacker = default;
+        EntityUid victim = default;
+        EntityUid knife = default;
+
+        await Server.WaitPost(() =>
+        {
+            attacker = SSpawnAtPosition("MobHuman", map.GridCoords);
+            victim = SSpawnAtPosition("MobHuman", map.GridCoords);
+            knife = SSpawnAtPosition("CombatKnife", map.GridCoords);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(25));
+            var ev = new MeleeHitEvent(new HashSet<EntityUid> { victim }, attacker, knife, damage,
+                new Vector2(1f, 0f));
+            SEntMan.EventBus.RaiseLocalEvent(knife, ev);
+        });
+
+        await RunTicksSync(1);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountFloorSplats(victim), Is.Zero,
+                "the static splash must not appear before the landing animation finishes");
+        });
+
+        await RunSeconds(1f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountFloorSplats(victim), Is.GreaterThan(0),
+                "the splash must appear once the landing animation is done");
         });
     }
 
@@ -165,7 +209,7 @@ public sealed class BloodSplatTest : GameTest
             SEntMan.EventBus.RaiseLocalEvent(knife, ev);
         });
 
-        await RunTicksSync(2);
+        await RunSeconds(1f);
 
         await Server.WaitAssertion(() =>
         {
@@ -181,7 +225,7 @@ public sealed class BloodSplatTest : GameTest
             SEntMan.EventBus.RaiseLocalEvent(knife, ev);
         });
 
-        await RunTicksSync(2);
+        await RunSeconds(1f);
 
         await Server.WaitAssertion(() =>
         {
@@ -203,7 +247,7 @@ public sealed class BloodSplatTest : GameTest
                 SEntMan.EventBus.RaiseLocalEvent(wall, new InteractHandEvent(mob, wall));
         });
 
-        await RunTicksSync(2);
+        await RunSeconds(1f);
 
         await Server.WaitAssertion(() =>
         {
@@ -211,13 +255,135 @@ public sealed class BloodSplatTest : GameTest
             var children = SEntMan.GetComponent<TransformComponent>(wall).ChildEnumerator;
             while (children.MoveNext(out var child))
             {
-                if (SEntMan.HasComponent<BloodSplatComponent>(child))
+                if (SEntMan.HasComponent<SplatComponent>(child))
                     count++;
             }
 
             children.Dispose();
 
             Assert.That(count, Is.LessThanOrEqualTo(4), "a wall must not accumulate an unbounded pile of splashes");
+        });
+    }
+
+    [Test]
+    public async Task ActivateInWorldWithAMopWipesWallBlood()
+    {
+        var (mob, wall) = await SpawnSetup();
+        EntityUid mop = default;
+
+        await Server.WaitPost(() =>
+        {
+            mop = SSpawnAtPosition("MopItem", SEntMan.GetComponent<TransformComponent>(mob).Coordinates);
+            MakeHandsBloody(mob, "E-DNA");
+            SEntMan.EventBus.RaiseLocalEvent(wall, new InteractHandEvent(mob, wall));
+        });
+
+        await RunSeconds(1f);
+
+        await Server.WaitPost(() =>
+        {
+            var ev = new UserActivateInWorldEvent(mob, wall, true);
+            SEntMan.EventBus.RaiseLocalEvent(mop, ev, true);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(FindWallSplat(wall), Is.Null, "E-key mopping must wipe wall blood");
+        });
+    }
+
+    [Test]
+    public async Task UsingAMopOnAFloorSplatWipesIt()
+    {
+        var (mob, _) = await SpawnSetup();
+        EntityUid splat = default;
+        EntityUid mop = default;
+
+        await Server.WaitPost(() =>
+        {
+            var coords = SEntMan.GetComponent<TransformComponent>(mob).Coordinates;
+            splat = SSpawnAtPosition("BloodSplatFloor1", coords);
+            mop = SSpawnAtPosition("MopItem", coords);
+
+            var ev = new InteractUsingEvent(mob, mop, splat, coords);
+            SEntMan.EventBus.RaiseLocalEvent(splat, ev);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(splat), Is.False, "clicking a floor splash with a mop must wipe it");
+        });
+    }
+
+    [Test]
+    public async Task SoapCleansWallBloodAndItsEvidence()
+    {
+        var (mob, wall) = await SpawnSetup();
+        EntityUid soap = default;
+
+        await Server.WaitPost(() =>
+        {
+            soap = SSpawnAtPosition("Soap", SEntMan.GetComponent<TransformComponent>(mob).Coordinates);
+            MakeHandsBloody(mob, "SOAP-DNA");
+            SEntMan.EventBus.RaiseLocalEvent(wall, new InteractHandEvent(mob, wall));
+        });
+
+        await RunSeconds(1f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(FindWallSplat(wall), Is.Not.Null);
+            Assert.That(SEntMan.GetComponent<ForensicsComponent>(wall).DNAs, Does.Contain("SOAP-DNA"));
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var coords = SEntMan.GetComponent<TransformComponent>(wall).Coordinates;
+            SEntMan.EventBus.RaiseLocalEvent(wall, new InteractUsingEvent(mob, soap, wall, coords));
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(FindWallSplat(wall), Is.Null, "soap must remove the splash together with its evidence");
+            Assert.That(SEntMan.GetComponent<ForensicsComponent>(wall).DNAs, Is.Empty, "soap must remove the DNA");
+        });
+    }
+
+    [Test]
+    public async Task VomitingLeavesAVisibleSplat()
+    {
+        var (mob, _) = await SpawnSetup();
+
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<VomitSystem>().Vomit(mob, force: true);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            var center = SEntMan.GetComponent<TransformComponent>(mob).Coordinates;
+            var found = false;
+
+            var query = SEntMan.EntityQueryEnumerator<SplatComponent>();
+            while (query.MoveNext(out var uid, out _))
+            {
+                var position = SEntMan.GetComponent<TransformComponent>(uid).Coordinates;
+                if (!position.TryDistance(SEntMan, center, out var distance) || distance > 1.5f)
+                    continue;
+
+                found = true;
+                break;
+            }
+
+            Assert.That(found, Is.True, "vomiting must leave a visible vomit decal on the floor");
         });
     }
 
@@ -255,7 +421,7 @@ public sealed class BloodSplatTest : GameTest
             SEntMan.EventBus.RaiseLocalEvent(wall, new InteractHandEvent(mob, wall));
         });
 
-        await RunTicksSync(2);
+        await RunSeconds(1f);
 
         await Server.WaitPost(() =>
         {
@@ -286,7 +452,7 @@ public sealed class BloodSplatTest : GameTest
         var children = SEntMan.GetComponent<TransformComponent>(wall).ChildEnumerator;
         while (children.MoveNext(out var child))
         {
-            if (SEntMan.HasComponent<BloodSplatComponent>(child))
+            if (SEntMan.HasComponent<SplatComponent>(child))
             {
                 children.Dispose();
                 return child;
@@ -302,7 +468,7 @@ public sealed class BloodSplatTest : GameTest
         var center = SEntMan.GetComponent<TransformComponent>(victim).Coordinates;
         var count = 0;
 
-        var query = SEntMan.EntityQueryEnumerator<BloodSplatComponent>();
+        var query = SEntMan.EntityQueryEnumerator<SplatComponent>();
         while (query.MoveNext(out var uid, out _))
         {
             var parent = SEntMan.GetComponent<TransformComponent>(uid).ParentUid;

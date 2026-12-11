@@ -17,6 +17,7 @@ using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
 
 namespace Content.Shared.Medical;
 
@@ -32,6 +33,7 @@ public sealed partial class VomitSystem : EntitySystem
     [Dependency] private SharedPuddleSystem _puddle = default!;
     [Dependency] private SatiationSystem _satiation = default!;
     [Dependency] private SharedSolutionContainerSystem _solutionContainer = default!;
+    [Dependency] private IRobustRandom _random = default!;
 
     public override void Initialize()
     {
@@ -125,6 +127,15 @@ public sealed partial class VomitSystem : EntitySystem
         {
             _forensics.TransferDna(puddle, uid, false);
         }
+
+        // VG-Tweak Start
+        // A visible vomit decal on the floor, like the reference. The puddle keeps the reagents.
+        if (_netManager.IsServer)
+        {
+            var splat = Spawn($"VomitSplat{_random.Next(1, 5)}", Transform(uid).Coordinates);
+            _forensics.TransferDna(splat, uid, false);
+        }
+        // VG-Tweak End
 
 
         if (!_netManager.IsServer)

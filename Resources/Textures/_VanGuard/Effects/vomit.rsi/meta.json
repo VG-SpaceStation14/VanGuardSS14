@@ -1,0 +1,47 @@
+{
+    "version": 1,
+    "license": "CC-BY-SA-3.0",
+    "copyright": "Taken from BandaStation (fork of tgstation) at commit bc9c609b958756eae1722c422496337334711923, icons/effects/blood.dmi. Split into an RSI by VanGuardSS14.",
+    "size": {
+        "x": 32,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "vomit1",
+            "directions": 1,
+            "delays": [
+                [
+                    1
+                ]
+            ]
+        },
+        {
+            "name": "vomit2",
+            "directions": 1,
+            "delays": [
+                [
+                    1
+                ]
+            ]
+        },
+        {
+            "name": "vomit3",
+            "directions": 1,
+            "delays": [
+                [
+                    1
+                ]
+            ]
+        },
+        {
+            "name": "vomit4",
+            "directions": 1,
+            "delays": [
+                [
+                    1
+                ]
+            ]
+        }
+    ]
+}

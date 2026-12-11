@@ -1,40 +1,44 @@
 - type: entity
   abstract: true
-  id: VGBloodSplatBase
+  id: BloodSplatBase
   name: blood splatter
   description: A splash of blood.
   categories: [ HideSpawnMenu ]
   components:
-  - type: BloodSplat
+  - type: Splat
   - type: BloodTint
 
 # Splashes on walls are drawn just above the wall and below windows.
 - type: entity
   abstract: true
-  parent: VGBloodSplatBase
-  id: VGBloodSplatWallBase
+  parent: BloodSplatBase
+  id: BloodSplatWallBase
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     sprite: _VanGuard/Effects/blood_splats.rsi
-    drawdepth: VGWallBlood
+    drawdepth: WallBlood
 
 - type: entity
-  parent: VGBloodSplatWallBase
-  id: VGBloodSplatWall1
+  parent: BloodSplatWallBase
+  id: BloodSplatWall1
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     state: splatter1
 
 - type: entity
-  parent: VGBloodSplatWallBase
-  id: VGBloodSplatWall2
+  parent: BloodSplatWallBase
+  id: BloodSplatWall2
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     state: splatter2
 
 - type: entity
-  parent: VGBloodSplatWallBase
-  id: VGBloodSplatWall3
+  parent: BloodSplatWallBase
+  id: BloodSplatWall3
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     state: splatter3
@@ -42,8 +46,9 @@
 # Splashes on the floor sit above the puddles and can be investigated directly.
 - type: entity
   abstract: true
-  parent: VGBloodSplatBase
-  id: VGBloodSplatFloorBase
+  parent: BloodSplatBase
+  id: BloodSplatFloorBase
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     sprite: _VanGuard/Effects/blood_splats.rsi
@@ -53,57 +58,63 @@
     canDnaBeCleaned: true
 
 - type: entity
-  parent: VGBloodSplatFloorBase
-  id: VGBloodSplatFloor1
+  parent: BloodSplatFloorBase
+  id: BloodSplatFloor1
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     state: splatter1
 
 - type: entity
-  parent: VGBloodSplatFloorBase
-  id: VGBloodSplatFloor2
+  parent: BloodSplatFloorBase
+  id: BloodSplatFloor2
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     state: splatter2
 
 - type: entity
-  parent: VGBloodSplatFloorBase
-  id: VGBloodSplatFloor3
+  parent: BloodSplatFloorBase
+  id: BloodSplatFloor3
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     state: splatter3
 
-# The flying impact animation played when a bloody hit throws blood.
+# The flying animation played on the floor while the splash appears.
 - type: entity
   abstract: true
-  id: VGBloodImpactBase
+  id: BloodSplatImpactBase
   categories: [ HideSpawnMenu ]
   components:
   - type: TimedDespawn
     lifetime: 1.2
   - type: Sprite
     sprite: _VanGuard/Effects/blood_splats.rsi
-    drawdepth: Effects
+    drawdepth: FloorObjects
   - type: AnimationPlayer
   - type: BloodTint
 
 - type: entity
-  parent: VGBloodImpactBase
-  id: VGBloodImpact1
+  parent: BloodSplatImpactBase
+  id: BloodSplatImpact1
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     state: impact1
 
 - type: entity
-  parent: VGBloodImpactBase
-  id: VGBloodImpact2
+  parent: BloodSplatImpactBase
+  id: BloodSplatImpact2
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     state: impact2
 
 - type: entity
-  parent: VGBloodImpactBase
-  id: VGBloodImpact3
+  parent: BloodSplatImpactBase
+  id: BloodSplatImpact3
+  categories: [ HideSpawnMenu ]
   components:
   - type: Sprite
     state: impact3

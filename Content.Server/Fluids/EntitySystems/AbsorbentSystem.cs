@@ -77,6 +77,27 @@ public sealed partial class AbsorbentSystem : SharedAbsorbentSystem
         base.OnAfterInteract(ent, ref args);
     }
 
+    // VG-Tweak Start
+    /// <summary>
+    /// E-key activation has to use the same area cleanup as a click, otherwise splashes and
+    /// footprints under the cursor are ignored in game even though click tests pass.
+    /// </summary>
+    protected override void OnActivateInWorld(Entity<AbsorbentComponent> ent, ref UserActivateInWorldEvent args)
+    {
+        if (args.Handled)
+            return;
+
+        if (args.Target is { } target
+            && TryCleanArea(ent, args.User, Transform(target).Coordinates))
+        {
+            args.Handled = true;
+            return;
+        }
+
+        base.OnActivateInWorld(ent, ref args);
+    }
+    // VG-Tweak End
+
     private bool HasFootprintNear(EntityCoordinates center, float radius)
     {
         var safeRadius = Math.Clamp(radius, 0f, MaxCleanRadius);
@@ -125,7 +146,7 @@ public sealed partial class AbsorbentSystem : SharedAbsorbentSystem
         var centerPosition = _transform.ToWorldPosition(center);
         var cleaned = 0;
 
-        var bloodQuery = EntityQueryEnumerator<BloodSplatComponent>();
+        var bloodQuery = EntityQueryEnumerator<SplatComponent>();
         while (bloodQuery.MoveNext(out var bloodUid, out _))
         {
             var position = _transform.GetWorldPosition(Transform(bloodUid));

@@ -62,7 +62,7 @@ namespace Content.Shared.DrawDepth
         /// <summary>
         ///     Blood splatters on walls: above the wall sprite, but below windows and wall tops.
         /// </summary>
-        VGWallBlood = DrawDepthTag.Default - 7,
+        WallBlood = DrawDepthTag.Default - 7,
         // VG-Tweak End
 
         // NOTE: There's a gap for subfloor entities to retain relative draw depth when revealed by a t-ray scanner (need 6 layers in between).
