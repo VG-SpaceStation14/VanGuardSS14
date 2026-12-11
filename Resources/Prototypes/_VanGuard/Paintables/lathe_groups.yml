@@ -1,0 +1,27 @@
+- type: paintableGroup
+  id: AutolatheStripe
+  time: 2
+  cost: 1
+  defaultStyle: basic
+  styles:
+    basic: Autolathe
+    engineering: AutolatheEngineering
+    service: AutolatheService
+    medical: AutolatheMedical
+    cargo: AutolatheCargo
+    science: AutolatheScience
+    security: AutolatheSecurity
+
+- type: paintableGroup
+  id: ProtolatheStripe
+  time: 2
+  cost: 1
+  defaultStyle: basic
+  styles:
+    basic: Protolathe
+    engineering: ProtolatheEngineering
+    service: ProtolatheService
+    medical: ProtolatheMedical
+    cargo: ProtolatheCargo
+    science: ProtolatheScience
+    security: ProtolatheSecurity
