@@ -158,7 +158,11 @@ public sealed partial class BloodSplatSystem : EntitySystem
         var color = contamination.HandColor;
         var dna = contamination.HandDna.ToList();
 
-        ScheduleWallSplat(wall.Owner, delta.ToAngle(), color, dna);
+        ProtoId<ReagentPrototype>? handReagent = contamination.HandReagents.Count > 0
+            ? contamination.HandReagents.First()
+            : (ProtoId<ReagentPrototype>?) null;
+
+        ScheduleWallSplat(wall.Owner, delta.ToAngle(), color, dna, handReagent);
 
         var forensics = EnsureComp<ForensicsComponent>(wall.Owner);
         forensics.DNAs.UnionWith(contamination.HandDna);
@@ -204,6 +208,11 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
             var color = solution.GetColor(ProtoMan);
             var dna = SharedContaminationSystem.GetSolutionDna(solution);
+            var reagent = solution.Contents
+                .OrderByDescending(entry => entry.Quantity)
+                .First()
+                .Reagent
+                .Prototype;
             var hitXform = Transform(hit);
             _audio.PlayPvs(_splatSound, hitXform.Coordinates);
 
@@ -214,8 +223,8 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
             direction = direction.Normalized();
 
-            ScheduleFloorSplat(hitXform.Coordinates, direction.ToAngle(), color, dna);
-            SpawnSplashInDirection(hitXform.Coordinates, direction, color, dna);
+            ScheduleFloorSplat(hitXform.Coordinates, direction.ToAngle(), color, dna, reagent);
+            SpawnSplashInDirection(hitXform.Coordinates, direction, color, dna, reagent);
 
             break;
         }
@@ -224,13 +233,13 @@ public sealed partial class BloodSplatSystem : EntitySystem
     /// <summary>
     /// Puts a splash on the floor and, if a wall is ahead, another one on that wall.
     /// </summary>
-    private void SpawnSplashInDirection(EntityCoordinates from, Vector2 direction, Color color, List<string>? dna)
+    private void SpawnSplashInDirection(EntityCoordinates from, Vector2 direction, Color color, List<string>? dna, ProtoId<ReagentPrototype>? reagent)
     {
         var target = from.Offset(direction);
 
         if (TryFindWall(target, out var wall) && TryComp<WallComponent>(wall, out _))
         {
-            ScheduleWallSplat(wall, direction.ToAngle(), color, dna);
+            ScheduleWallSplat(wall, direction.ToAngle(), color, dna, reagent);
 
             var forensics = EnsureComp<ForensicsComponent>(wall);
             if (dna != null)
@@ -239,7 +248,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
             return;
         }
 
-        ScheduleFloorSplat(target, direction.ToAngle(), color, dna);
+        ScheduleFloorSplat(target, direction.ToAngle(), color, dna, reagent);
     }
 
     /// <summary>
@@ -267,7 +276,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
     /// <summary>
     /// Plays the landing animation on the wall and leaves the static splash once it finishes.
     /// </summary>
-    private void ScheduleWallSplat(EntityUid wall, Angle rotation, Color color, List<string>? dna)
+    private void ScheduleWallSplat(EntityUid wall, Angle rotation, Color color, List<string>? dna, ProtoId<ReagentPrototype>? reagent)
     {
         if (TerminatingOrDeleted(wall))
             return;
@@ -280,11 +289,11 @@ public sealed partial class BloodSplatSystem : EntitySystem
             if (TerminatingOrDeleted(wall))
                 return;
 
-            SpawnWallSplat(wall, rotation, color, dna);
+            SpawnWallSplat(wall, rotation, color, dna, reagent);
         });
     }
 
-    private EntityUid? SpawnWallSplat(EntityUid wall, Angle rotation, Color color, List<string>? dna)
+    private EntityUid? SpawnWallSplat(EntityUid wall, Angle rotation, Color color, List<string>? dna, ProtoId<ReagentPrototype>? reagent)
     {
         if (!HasRoomForSplat(Transform(wall).Coordinates))
             return null;
@@ -293,13 +302,13 @@ public sealed partial class BloodSplatSystem : EntitySystem
         _transform.SetParent(splat, wall);
         _transform.SetWorldRotation(splat, rotation);
 
-        return ConfigureSplat(splat, color, dna);
+        return ConfigureSplat(splat, color, dna, reagent);
     }
 
     /// <summary>
     /// Plays the landing animation on the floor and leaves the static splash once it finishes.
     /// </summary>
-    private void ScheduleFloorSplat(EntityCoordinates coordinates, Angle rotation, Color color, List<string>? dna)
+    private void ScheduleFloorSplat(EntityCoordinates coordinates, Angle rotation, Color color, List<string>? dna, ProtoId<ReagentPrototype>? reagent)
     {
         SpawnLanding(coordinates, rotation, color, onWall: false);
 
@@ -308,11 +317,11 @@ public sealed partial class BloodSplatSystem : EntitySystem
             if (!coordinates.IsValid(EntityManager))
                 return;
 
-            SpawnFloorSplat(coordinates, rotation, color, dna);
+            SpawnFloorSplat(coordinates, rotation, color, dna, reagent);
         });
     }
 
-    private EntityUid? SpawnFloorSplat(EntityCoordinates coordinates, Angle rotation, Color color, List<string>? dna)
+    private EntityUid? SpawnFloorSplat(EntityCoordinates coordinates, Angle rotation, Color color, List<string>? dna, ProtoId<ReagentPrototype>? reagent)
     {
         if (!HasRoomForSplat(coordinates))
             return null;
@@ -320,10 +329,10 @@ public sealed partial class BloodSplatSystem : EntitySystem
         var splat = Spawn(_random.Pick(FloorSplats), coordinates);
         _transform.SetWorldRotation(splat, rotation);
 
-        return ConfigureSplat(splat, color, dna);
+        return ConfigureSplat(splat, color, dna, reagent);
     }
 
-    private EntityUid ConfigureSplat(EntityUid splat, Color color, List<string>? dna)
+    private EntityUid ConfigureSplat(EntityUid splat, Color color, List<string>? dna, ProtoId<ReagentPrototype>? reagent)
     {
         var comp = EnsureComp<SplatComponent>(splat);
         comp.Color = color;
@@ -337,7 +346,11 @@ public sealed partial class BloodSplatSystem : EntitySystem
         if (TryComp<PuddleComponent>(splat, out var puddle)
             && _solutions.TryGetSolution(splat, puddle.SolutionName, out var solutionEnt, out var solution))
         {
-            solution.AddReagent(BloodReagent, 1);
+            // The prototype seeds the solution with a drop of blood so an empty puddle is not
+            // removed before this runs. Replace it with the actual source reagent so species
+            // blood keeps its own colour.
+            solution.RemoveAllSolution();
+            solution.AddReagent(reagent ?? BloodReagent, 1);
             _solutions.UpdateChemicals(solutionEnt.Value);
         }
 
@@ -424,6 +437,11 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
         var color = solution.GetColor(ProtoMan);
         var dna = SharedContaminationSystem.GetSolutionDna(solution);
+        var reagent = solution.Contents
+            .OrderByDescending(entry => entry.Quantity)
+            .First()
+            .Reagent
+            .Prototype;
         var targetXform = Transform(args.Target);
         _audio.PlayPvs(_splatSound, targetXform.Coordinates);
 
@@ -436,8 +454,8 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
         direction = direction.Normalized();
 
-        ScheduleFloorSplat(targetXform.Coordinates, direction.ToAngle(), color, dna);
-        SpawnSplashInDirection(targetXform.Coordinates, direction, color, dna);
+        ScheduleFloorSplat(targetXform.Coordinates, direction.ToAngle(), color, dna, reagent);
+        SpawnSplashInDirection(targetXform.Coordinates, direction, color, dna, reagent);
     }
 
     /// <summary>

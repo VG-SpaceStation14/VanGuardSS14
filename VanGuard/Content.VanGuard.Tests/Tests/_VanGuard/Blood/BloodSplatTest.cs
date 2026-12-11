@@ -34,6 +34,7 @@ public sealed class BloodSplatTest : GameTest
 {
     private static readonly ProtoId<DamageTypePrototype> SlashDamage = "Slash";
     private static readonly ProtoId<ReagentPrototype> CleanerReagent = "SpaceCleaner";
+    private static readonly ProtoId<ReagentPrototype> VoxBlood = "AmmoniaBlood";
 
     public override PoolSettings PoolSettings => new()
     {
@@ -230,6 +231,47 @@ public sealed class BloodSplatTest : GameTest
                 "a southward hit must splash the wall to the south");
             Assert.That(FindWallSplat(eastWall), Is.Null,
                 "a wall to the side must not catch the blood");
+        });
+    }
+
+    [Test]
+    public async Task SpeciesBloodKeepsItsColourInSplashes()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid attacker = default;
+        EntityUid victim = default;
+        EntityUid knife = default;
+
+        await Server.WaitPost(() =>
+        {
+            attacker = SSpawnAtPosition("MobHuman", map.GridCoords);
+            victim = SSpawnAtPosition("MobVox", map.GridCoords);
+            knife = SSpawnAtPosition("CombatKnife", map.GridCoords);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(25));
+            var ev = new MeleeHitEvent(new HashSet<EntityUid> { victim }, attacker, knife, damage,
+                new Vector2(1f, 0f));
+            SEntMan.EventBus.RaiseLocalEvent(knife, ev);
+        });
+
+        await RunSeconds(1f);
+
+        await Server.WaitAssertion(() =>
+        {
+            var splat = FindFloorSplat(victim);
+            Assert.That(splat, Is.Not.Null, "a vox hit must leave a floor splash");
+
+            var expected = SProtoMan.Index(VoxBlood).SubstanceColor;
+            var color = SEntMan.GetComponent<SplatComponent>(splat!.Value).Color;
+
+            Assert.That(color.R, Is.EqualTo(expected.R).Within(0.05f), "vox blood must stay blue");
+            Assert.That(color.G, Is.EqualTo(expected.G).Within(0.05f));
+            Assert.That(color.B, Is.EqualTo(expected.B).Within(0.05f));
         });
     }
 
@@ -571,6 +613,27 @@ public sealed class BloodSplatTest : GameTest
         }
 
         children.Dispose();
+        return null;
+    }
+
+    private EntityUid? FindFloorSplat(EntityUid victim)
+    {
+        var center = SEntMan.GetComponent<TransformComponent>(victim).Coordinates;
+
+        var query = SEntMan.EntityQueryEnumerator<SplatComponent>();
+        while (query.MoveNext(out var uid, out _))
+        {
+            var parent = SEntMan.GetComponent<TransformComponent>(uid).ParentUid;
+            if (parent == victim || SEntMan.HasComponent<Content.Shared.Wall.WallComponent>(parent))
+                continue;
+
+            var position = SEntMan.GetComponent<TransformComponent>(uid).Coordinates;
+            if (!position.TryDistance(SEntMan, center, out var distance) || distance > 1.5f)
+                continue;
+
+            return uid;
+        }
+
         return null;
     }
 
