@@ -1,5 +1,8 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Fluids;
 using System.Numerics;
 using Content.Shared._VanGuard.Blood;
 using Content.Shared._VanGuard.Contamination;
@@ -236,12 +239,14 @@ public sealed class BloodSplatTest : GameTest
         var map = await Pair.CreateTestMap();
 
         EntityUid splat = default;
+        EntityUid wallSplat = default;
         EntityUid footprint = default;
         var cleaner = new CleanDecalsReaction();
 
         await Server.WaitPost(() =>
         {
             splat = SSpawnAtPosition("BloodSplatFloor1", map.GridCoords);
+            wallSplat = SSpawnAtPosition("BloodSplatWall1", map.GridCoords);
             footprint = SSpawnAtPosition("Footstep", map.GridCoords);
         });
 
@@ -262,8 +267,18 @@ public sealed class BloodSplatTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.EntityExists(splat), Is.False, "cleaner grenades must wipe floor splashes");
-            Assert.That(SEntMan.EntityExists(footprint), Is.False, "cleaner grenades must wipe footprints");
+            Assert.That(HasReagent(splat, "Blood"), Is.False, "cleaner grenades must clean the blood off floor splashes");
+            Assert.That(HasReagent(splat, "Water"), Is.True, "a cleaned splash becomes water");
+            Assert.That(HasReagent(footprint, "Blood"), Is.False, "cleaner grenades must clean footprints");
+            Assert.That(SEntMan.EntityExists(wallSplat), Is.False, "cleaner grenades must wipe wall splashes");
+        });
+
+        await RunSeconds(6f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(splat), Is.False, "a cleaned splash must evaporate like a puddle");
+            Assert.That(SEntMan.EntityExists(footprint), Is.False, "a cleaned footprint must evaporate like a puddle");
         });
     }
 
@@ -422,15 +437,28 @@ public sealed class BloodSplatTest : GameTest
             splat = SSpawnAtPosition("BloodSplatFloor1", coords);
             mop = SSpawnAtPosition("MopItem", coords);
 
-            var ev = new InteractUsingEvent(mob, mop, splat, coords);
-            SEntMan.EventBus.RaiseLocalEvent(splat, ev);
+            var solutions = SEntMan.System<Content.Shared.Chemistry.EntitySystems.SharedSolutionContainerSystem>();
+            var absorbent = SEntMan.GetComponent<AbsorbentComponent>(mop);
+            Assert.That(solutions.TryGetSolution(mop, absorbent.SolutionName, out var mopSolution, out _), Is.True);
+            solutions.ForceAddSolution(mopSolution!.Value, new Solution("Water", 10));
+
+            var ev = new AfterInteractEvent(mob, mop, splat, coords, true);
+            SEntMan.EventBus.RaiseLocalEvent(mop, ev, true);
         });
 
         await RunTicksSync(3);
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.EntityExists(splat), Is.False, "clicking a floor splash with a mop must wipe it");
+            Assert.That(HasReagent(splat, "Blood"), Is.False, "a mop must clean the blood off a floor splash");
+            Assert.That(HasReagent(splat, "Water"), Is.True, "a mopped splash becomes water");
+        });
+
+        await RunSeconds(6f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(splat), Is.False, "a mopped splash must evaporate like a puddle");
         });
     }
 
@@ -566,6 +594,16 @@ public sealed class BloodSplatTest : GameTest
         }
 
         return count;
+    }
+
+    private bool HasReagent(EntityUid uid, string reagent)
+    {
+        if (!SEntMan.TryGetComponent<PuddleComponent>(uid, out var puddle))
+            return false;
+
+        var solutions = SEntMan.System<Content.Shared.Chemistry.EntitySystems.SharedSolutionContainerSystem>();
+        return solutions.TryGetSolution(uid, puddle.SolutionName, out _, out var solution)
+               && solution.Contents.Any(entry => entry.Reagent.Prototype == reagent);
     }
 
     private async Task<(EntityUid Mob, EntityUid Wall)> SpawnSetup()

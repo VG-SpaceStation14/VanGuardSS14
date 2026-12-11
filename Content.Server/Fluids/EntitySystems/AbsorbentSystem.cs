@@ -153,8 +153,37 @@ public sealed partial class AbsorbentSystem : SharedAbsorbentSystem
             if ((position - centerPosition).Length() > radius)
                 continue;
 
+            // Floor splashes have a puddle and are cleaned through the puddle path below, which
+            // replaces the blood with water instead of deleting the entity.
+            if (HasComp<PuddleComponent>(bloodUid))
+                continue;
+
             QueueDel(bloodUid);
             cleaned++;
+        }
+
+        // Floor splashes and footprints are liquid puddles, so mop them with the same logic that
+        // turns their blood into water; they then evaporate like any other puddle.
+        var floorSplats = EntityQueryEnumerator<SplatComponent, PuddleComponent>();
+        while (floorSplats.MoveNext(out var splatUid, out _, out var splatPuddle))
+        {
+            var position = _transform.GetWorldPosition(Transform(splatUid));
+            if ((position - centerPosition).Length() > radius)
+                continue;
+
+            if (TryCleanPuddle(splatUid, splatPuddle, absorberSoln.Value, ent))
+                cleaned++;
+        }
+
+        var footprints = EntityQueryEnumerator<FootprintComponent, PuddleComponent>();
+        while (footprints.MoveNext(out var printUid, out _, out var printPuddle))
+        {
+            var position = _transform.GetWorldPosition(Transform(printUid));
+            if ((position - centerPosition).Length() > radius)
+                continue;
+
+            if (TryCleanPuddle(printUid, printPuddle, absorberSoln.Value, ent))
+                cleaned++;
         }
 
         var candidates = _lookup.GetEntitiesInRange(center, radius);

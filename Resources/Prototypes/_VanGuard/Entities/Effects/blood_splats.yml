@@ -56,6 +56,16 @@
   - type: Clickable
   - type: Forensics
     canDnaBeCleaned: true
+  - type: Appearance
+  - type: Solution
+    id: splat
+    solution:
+      maxVol: 10
+      reagents:
+      - ReagentId: Blood
+        Quantity: 1
+  - type: Puddle
+    solution: splat
 
 - type: entity
   parent: BloodSplatFloorBase

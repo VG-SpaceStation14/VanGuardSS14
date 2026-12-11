@@ -646,6 +646,59 @@ public sealed class ItemContaminationTest : GameTest
     }
 
     [Test]
+    public async Task OuterClothingReducesStainsOnClothingUnderneath()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid bare = default;
+        EntityUid coated = default;
+        EntityUid suited = default;
+        EntityUid bareSuit = default;
+        EntityUid coatSuit = default;
+        EntityUid hardsuitSuit = default;
+
+        await Server.WaitPost(() =>
+        {
+            bare = SSpawnAtPosition("MobHuman", map.GridCoords);
+            coated = SSpawnAtPosition("MobHuman", map.GridCoords);
+            suited = SSpawnAtPosition("MobHuman", map.GridCoords);
+
+            bareSuit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+            coatSuit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+            hardsuitSuit = SSpawnAtPosition("ClothingUniformJumpsuitCargo", map.GridCoords);
+            var coat = SSpawnAtPosition("ClothingOuterCoatLab", map.GridCoords);
+            var hardsuit = SSpawnAtPosition("ClothingOuterHardsuitEVA", map.GridCoords);
+
+            var inventory = SEntMan.System<InventorySystem>();
+            Assert.That(inventory.TryEquip(bare, bare, bareSuit, "jumpsuit", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(coated, coated, coatSuit, "jumpsuit", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(suited, suited, hardsuitSuit, "jumpsuit", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(coated, coated, coat, "outerClothing", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(suited, suited, hardsuit, "outerClothing", silent: true), Is.True);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var reactive = SEntMan.System<ReactiveSystem>();
+            foreach (var mob in new[] { bare, coated, suited })
+                reactive.DoEntityReaction(mob, new Solution("Blood", 10), ReactionMethod.Touch);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var bareLevel = GetLevel(bareSuit);
+            var coatedLevel = GetLevel(coatSuit);
+            var suitedLevel = GetLevel(hardsuitSuit);
+
+            Assert.That(bareLevel, Is.GreaterThan(0f), "a jumpsuit without outer clothing must get stained");
+            Assert.That(coatedLevel, Is.GreaterThan(0f), "a jacket still lets some blood through");
+            Assert.That(coatedLevel, Is.LessThan(bareLevel), "a jacket must reduce stains on the jumpsuit underneath");
+            Assert.That(suitedLevel, Is.Zero, "a full suit must keep the jumpsuit underneath clean");
+        });
+    }
+
+    [Test]
     public async Task WaterPuddleDoesNotStainItems()
     {
         var map = await Pair.CreateTestMap();

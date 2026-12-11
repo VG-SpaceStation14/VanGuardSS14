@@ -12,6 +12,7 @@ using Content.Shared.Forensics.Systems;
 using Content.Shared.Interaction;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Fluids;
+using Content.Shared.Fluids.Components;
 using Content.Shared.Inventory;
 using Content.Shared.Wall;
 using Content.Shared.Projectiles;
@@ -101,6 +102,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedPuddleSystem _puddles = default!;
 
     private readonly SoundSpecifier _splatSound = new SoundPathSpecifier(
         "/Audio/_VanGuard/Effects/blood_splatter.ogg",
@@ -124,6 +126,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
         SubscribeLocalEvent<ProjectileComponent, ProjectileHitEvent>(OnProjectileHit);
         SubscribeLocalEvent<WallComponent, InteractUsingEvent>(OnWallUsed);
         SubscribeLocalEvent<SplatComponent, InteractUsingEvent>(OnSplatUsed);
+        SubscribeLocalEvent<SplatComponent, SolutionChangedEvent>(OnSplatSolutionChanged);
         SubscribeLocalEvent<SplatComponent, CleanForensicsDoAfterEvent>(OnSplatCleaned,
             after: [typeof(ForensicsSystem)]);
     }
@@ -202,6 +205,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
             var color = solution.GetColor(ProtoMan);
             var dna = SharedContaminationSystem.GetSolutionDna(solution);
             var hitXform = Transform(hit);
+            _audio.PlayPvs(_splatSound, hitXform.Coordinates);
 
             var direction = args.Direction ?? (_transform.GetWorldPosition(hitXform)
                                               - _transform.GetWorldPosition(Transform(args.User)));
@@ -286,7 +290,6 @@ public sealed partial class BloodSplatSystem : EntitySystem
             return null;
 
         var splat = Spawn(_random.Pick(WallSplats), Transform(wall).Coordinates);
-        _audio.PlayPvs(_splatSound, Transform(wall).Coordinates);
         _transform.SetParent(splat, wall);
         _transform.SetWorldRotation(splat, rotation);
 
@@ -315,7 +318,6 @@ public sealed partial class BloodSplatSystem : EntitySystem
             return null;
 
         var splat = Spawn(_random.Pick(FloorSplats), coordinates);
-        _audio.PlayPvs(_splatSound, coordinates);
         _transform.SetWorldRotation(splat, rotation);
 
         return ConfigureSplat(splat, color, dna);
@@ -331,6 +333,13 @@ public sealed partial class BloodSplatSystem : EntitySystem
         var tint = EnsureComp<BloodTintComponent>(splat);
         tint.Color = color;
         Dirty(splat, tint);
+
+        if (TryComp<PuddleComponent>(splat, out var puddle)
+            && _solutions.TryGetSolution(splat, puddle.SolutionName, out var solutionEnt, out var solution))
+        {
+            solution.AddReagent(BloodReagent, 1);
+            _solutions.UpdateChemicals(solutionEnt.Value);
+        }
 
         if (dna is { Count: > 0 })
         {
@@ -416,6 +425,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
         var color = solution.GetColor(ProtoMan);
         var dna = SharedContaminationSystem.GetSolutionDna(solution);
         var targetXform = Transform(args.Target);
+        _audio.PlayPvs(_splatSound, targetXform.Coordinates);
 
         var direction = args.Shooter is { } shooter
             ? _transform.GetWorldPosition(targetXform) - _transform.GetWorldPosition(Transform(shooter))
@@ -467,18 +477,15 @@ public sealed partial class BloodSplatSystem : EntitySystem
     }
 
     /// <summary>
-    /// Using a mop on a floor splash wipes it directly.
+    /// Soap or space cleaner wipes a floor splash's evidence and blood. A mop is handled by the
+    /// absorbent system, which replaces the blood with water so the splash fades like a puddle.
     /// </summary>
     private void OnSplatUsed(Entity<SplatComponent> splat, ref InteractUsingEvent args)
     {
-        if (args.Handled)
+        if (args.Handled || !HasComp<CleansForensicsComponent>(args.Used))
             return;
 
-        var cleaner = HasComp<CleansForensicsComponent>(args.Used);
-        if (!cleaner && !HasComp<AbsorbentComponent>(args.Used))
-            return;
-
-        if (cleaner && TryComp<ForensicsComponent>(splat, out var forensics))
+        if (TryComp<ForensicsComponent>(splat, out var forensics))
         {
             forensics.DNAs.Clear();
             forensics.Fingerprints.Clear();
@@ -487,6 +494,31 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
         QueueDel(splat.Owner);
         args.Handled = true;
+    }
+
+    /// <summary>
+    /// A floor splash takes its colour from its solution, so mopping blood into water turns it blue
+    /// and the water then evaporates like any other puddle.
+    /// </summary>
+    private void OnSplatSolutionChanged(Entity<SplatComponent> splat, ref SolutionChangedEvent args)
+    {
+        if (!TryComp<PuddleComponent>(splat, out var puddle)
+            || !_solutions.TryGetSolution(splat.Owner,
+                puddle.SolutionName,
+                out _,
+                out var solution))
+            return;
+
+        var color = _puddles.GetSolutionColor(solution);
+        if (color.A <= 0f)
+            return;
+
+        splat.Comp.Color = color;
+        Dirty(splat, splat.Comp);
+
+        var tint = EnsureComp<BloodTintComponent>(splat);
+        tint.Color = color;
+        Dirty(splat, tint);
     }
 
     private static bool HasBloodyDamage(DamageSpecifier damage)

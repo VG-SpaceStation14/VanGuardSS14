@@ -28,6 +28,20 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         "eyes",
     ];
 
+    /// <summary>
+    /// Slot flags of the slots stains can land on.
+    /// </summary>
+    private static readonly Dictionary<string, SlotFlags> SlotFlagsBySlot = new()
+    {
+        ["outerClothing"] = SlotFlags.OUTERCLOTHING,
+        ["jumpsuit"] = SlotFlags.INNERCLOTHING,
+        ["gloves"] = SlotFlags.GLOVES,
+        ["shoes"] = SlotFlags.FEET,
+        ["mask"] = SlotFlags.MASK,
+        ["head"] = SlotFlags.HEAD,
+        ["eyes"] = SlotFlags.EYES,
+    };
+
     [Dependency] private InventorySystem _inventory = default!;
 
     public override void Initialize()
@@ -161,13 +175,19 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         if (amount <= 0f)
             return;
 
+        var covered = GetCoveredFlags(wearer);
+
         foreach (var slot in slots ?? StainableSlots)
         {
             if (!_inventory.TryGetSlotEntity(wearer, slot, out var item))
                 continue;
 
+            var factor = GetCoverageFactor(slot, covered);
+            if (factor <= 0f)
+                continue;
+
             var contamination = EnsureComp<ContaminationComponent>(item.Value);
-            TryAddContamination((item.Value, contamination), amount, color, reagent, dna);
+            TryAddContamination((item.Value, contamination), amount * factor, color, reagent, dna);
         }
     }
 
@@ -243,6 +263,48 @@ public abstract partial class SharedContaminationSystem : EntitySystem
         }
 
         return dna;
+    }
+
+    /// <summary>
+    /// Slot flags that are currently hidden by a higher clothing layer. The reference slot-block
+    /// mechanism already records which slots an outer garment covers, so reuse it instead of
+    /// duplicating clothing rules.
+    /// </summary>
+    private SlotFlags GetCoveredFlags(EntityUid wearer)
+    {
+        if (!TryComp<InventoryComponent>(wearer, out var inventory))
+            return SlotFlags.NONE;
+
+        var covered = SlotFlags.NONE;
+
+        foreach (var slot in inventory.Slots)
+        {
+            if (!_inventory.TryGetSlotEntity(wearer, slot.Name, out var item))
+                continue;
+
+            if (TryComp<SlotBlockComponent>(item, out var block))
+                covered |= block.Slots;
+        }
+
+        return covered;
+    }
+
+    /// <summary>
+    /// How much of a stain reaches a slot that is hidden by another garment. A full suit hides the
+    /// clothing underneath completely, a jacket only covers part of it and lets some blood through.
+    /// </summary>
+    private static float GetCoverageFactor(string slot, SlotFlags covered)
+    {
+        if (!SlotFlagsBySlot.TryGetValue(slot, out var flags) || (covered & flags) == 0)
+            return 1f;
+
+        // A sealed helmet hides the face completely.
+        if ((flags & (SlotFlags.MASK | SlotFlags.EYES)) != 0)
+            return 0f;
+
+        // A suit that also covers hands or feet is a full-body suit and nothing reaches the layers
+        // underneath it. A jacket that only covers the torso lets a little blood through.
+        return (covered & (SlotFlags.GLOVES | SlotFlags.FEET)) != 0 ? 0f : 0.25f;
     }
 
     /// <summary>
