@@ -111,8 +111,19 @@
       map: ["enum.PowerDeviceVisualLayers.Powered"]
     - state: inserting
       map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    # VG-Tweak Start
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      offset: -0.25, 0
+      visible: false
+      map: ["stripe"]
+    # VG-Tweak End
     - state: panel
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  # VG-Tweak Start
+  - type: Paintable
+    group: AutolatheStripe
+  # VG-Tweak End
   - type: Machine
     board: AutolatheMachineCircuitboard
   - type: MaterialStorage
@@ -168,6 +179,10 @@
   components:
   - type: Sprite
     sprite: Structures/Machines/autolathe_hypercon.rsi
+  # VG-Tweak Start
+  - type: Paintable
+    group: null
+  # VG-Tweak End
   - type: Machine
     board: AutolatheHyperConvectionMachineCircuitboard
 
@@ -188,8 +203,18 @@
       map: ["enum.PowerDeviceVisualLayers.Powered"]
     - state: inserting
       map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    # VG-Tweak Start
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      visible: false
+      map: ["stripe"]
+    # VG-Tweak End
     - state: panel
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  # VG-Tweak Start
+  - type: Paintable
+    group: ProtolatheStripe
+  # VG-Tweak End
   - type: Machine
     board: ProtolatheMachineCircuitboard
   - type: MaterialStorage
@@ -235,6 +260,10 @@
   components:
   - type: Sprite
     sprite: Structures/Machines/protolathe_hypercon.rsi
+  # VG-Tweak Start
+  - type: Paintable
+    group: null
+  # VG-Tweak End
   - type: Machine
     board: ProtolatheHyperConvectionMachineCircuitboard
 

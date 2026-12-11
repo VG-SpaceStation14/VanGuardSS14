@@ -1,0 +1,343 @@
+# Department stripe skins. They inherit the normal lathe and only add a stripe colour and a
+# serialized painted state; the actual stripe layer lives on the base lathe.
+- type: entity
+  parent: Autolathe
+  id: AutolatheEngineering
+  name: engineering autolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/autolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      offset: -0.25, 0
+      color: "#EFB341"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#EFB341"
+  - type: LatheStripePainted
+    baseStyle: Autolathe
+    style: AutolatheEngineering
+
+- type: entity
+  parent: Autolathe
+  id: AutolatheService
+  name: service autolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/autolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      offset: -0.25, 0
+      color: "#83ca41"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#83ca41"
+  - type: LatheStripePainted
+    baseStyle: Autolathe
+    style: AutolatheService
+
+- type: entity
+  parent: Autolathe
+  id: AutolatheMedical
+  name: medical autolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/autolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      offset: -0.25, 0
+      color: "#52B4E9"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#52B4E9"
+  - type: LatheStripePainted
+    baseStyle: Autolathe
+    style: AutolatheMedical
+
+- type: entity
+  parent: Autolathe
+  id: AutolatheCargo
+  name: cargo autolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/autolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      offset: -0.25, 0
+      color: "#956929"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#956929"
+  - type: LatheStripePainted
+    baseStyle: Autolathe
+    style: AutolatheCargo
+
+- type: entity
+  parent: Autolathe
+  id: AutolatheScience
+  name: science autolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/autolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      offset: -0.25, 0
+      color: "#D381C9"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#D381C9"
+  - type: LatheStripePainted
+    baseStyle: Autolathe
+    style: AutolatheScience
+
+- type: entity
+  parent: Autolathe
+  id: AutolatheSecurity
+  name: security autolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/autolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      offset: -0.25, 0
+      color: "#DE3A3A"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#DE3A3A"
+  - type: LatheStripePainted
+    baseStyle: Autolathe
+    style: AutolatheSecurity
+
+- type: entity
+  parent: Protolathe
+  id: ProtolatheEngineering
+  name: engineering protolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/protolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      color: "#EFB341"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#EFB341"
+  - type: LatheStripePainted
+    baseStyle: Protolathe
+    style: ProtolatheEngineering
+
+- type: entity
+  parent: Protolathe
+  id: ProtolatheService
+  name: service protolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/protolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      color: "#83ca41"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#83ca41"
+  - type: LatheStripePainted
+    baseStyle: Protolathe
+    style: ProtolatheService
+
+- type: entity
+  parent: Protolathe
+  id: ProtolatheMedical
+  name: medical protolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/protolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      color: "#52B4E9"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#52B4E9"
+  - type: LatheStripePainted
+    baseStyle: Protolathe
+    style: ProtolatheMedical
+
+- type: entity
+  parent: Protolathe
+  id: ProtolatheCargo
+  name: cargo protolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/protolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      color: "#956929"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#956929"
+  - type: LatheStripePainted
+    baseStyle: Protolathe
+    style: ProtolatheCargo
+
+- type: entity
+  parent: Protolathe
+  id: ProtolatheScience
+  name: science protolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/protolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      color: "#D381C9"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#D381C9"
+  - type: LatheStripePainted
+    baseStyle: Protolathe
+    style: ProtolatheScience
+
+- type: entity
+  parent: Protolathe
+  id: ProtolatheSecurity
+  name: security protolathe
+  components:
+  - type: Sprite
+    sprite: Structures/Machines/protolathe.rsi
+    snapCardinals: true
+    layers:
+    - state: icon
+      map: ["enum.LatheVisualLayers.IsRunning"]
+    - state: unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
+    - state: inserting
+      map: ["enum.MaterialStorageVisualLayers.Inserting"]
+    - sprite: _VanGuard/Structures/Machines/lathe_stripes.rsi
+      state: stripe
+      color: "#DE3A3A"
+      map: ["stripe"]
+    - state: panel
+      map: ["enum.WiresVisualLayers.MaintenancePanel"]
+  - type: LatheStripeSkin
+    color: "#DE3A3A"
+  - type: LatheStripePainted
+    baseStyle: Protolathe
+    style: ProtolatheSecurity
