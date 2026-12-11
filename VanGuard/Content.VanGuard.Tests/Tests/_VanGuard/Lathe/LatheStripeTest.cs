@@ -63,6 +63,51 @@ public sealed class LatheStripeTest : GameTest
     }
 
     [Test]
+    public async Task PaintUiStringsAreLocalized()
+    {
+        var keys = new[]
+        {
+            "spray-painter-tab-category-lathes",
+            "spray-painter-tab-group-autolatestripe",
+            "spray-painter-tab-group-protolatestripe",
+            "spray-painter-style-autolatestripe-basic",
+            "spray-painter-style-autolatestripe-engineering",
+            "spray-painter-style-autolatestripe-service",
+            "spray-painter-style-autolatestripe-medical",
+            "spray-painter-style-autolatestripe-cargo",
+            "spray-painter-style-autolatestripe-science",
+            "spray-painter-style-autolatestripe-security",
+            "spray-painter-style-protolatestripe-basic",
+            "spray-painter-style-protolatestripe-engineering",
+            "spray-painter-style-protolatestripe-service",
+            "spray-painter-style-protolatestripe-medical",
+            "spray-painter-style-protolatestripe-cargo",
+            "spray-painter-style-protolatestripe-science",
+            "spray-painter-style-protolatestripe-security",
+        };
+
+        await Server.WaitAssertion(() =>
+        {
+            var loc = Server.ResolveDependency<ILocalizationManager>();
+            foreach (var key in keys)
+            {
+                Assert.That(loc.TryGetString(key, out var value), Is.True, $"missing server localization: {key}");
+                Assert.That(value, Is.Not.EqualTo(key), $"untranslated server localization: {key}");
+            }
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var loc = Client.ResolveDependency<ILocalizationManager>();
+            foreach (var key in keys)
+            {
+                Assert.That(loc.TryGetString(key, out var value), Is.True, $"missing client localization: {key}");
+                Assert.That(value, Is.Not.EqualTo(key), $"untranslated client localization: {key}");
+            }
+        });
+    }
+
+    [Test]
     public async Task HyperconvectionLathesAreNotPaintable()
     {
         var map = await Pair.CreateTestMap();
