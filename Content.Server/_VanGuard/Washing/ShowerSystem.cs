@@ -16,6 +16,7 @@ public sealed partial class ShowerSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private SharedWashingSystem _washing = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
 
     private readonly HashSet<Entity<WetnessComponent>> _wetTargets = new();
     private readonly HashSet<Entity<ContaminationComponent>> _dirtyTargets = new();
@@ -24,6 +25,17 @@ public sealed partial class ShowerSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
+
+        SubscribeLocalEvent<ShowerComponent, MapInitEvent>(OnShowerMapInit);
+    }
+
+    private void OnShowerMapInit(Entity<ShowerComponent> ent, ref MapInitEvent args)
+    {
+        // The fixture is drawn below mobs. The water is a child entity drawn above them, so a
+        // player standing under the shower is covered only by the water and not by the fixture.
+        var water = Spawn("ShowerWater", Transform(ent).Coordinates);
+        _transform.SetParent(water, ent.Owner);
+        _transform.SetLocalPosition(water, Vector2.Zero);
     }
 
     public override void Update(float frameTime)

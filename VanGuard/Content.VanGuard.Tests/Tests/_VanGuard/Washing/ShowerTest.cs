@@ -4,6 +4,7 @@ using Content.Shared._VanGuard.Contamination;
 using Content.Shared._VanGuard.Washing;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Rotatable;
+using ContentDrawDepth = Content.Shared.DrawDepth.DrawDepth;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Interaction;
 using Content.Shared.Item.ItemToggle.Components;
@@ -192,15 +193,53 @@ public sealed class ShowerTest : GameTest
         });
     }
 
-    private bool WaterLayerVisible(EntityUid shower)
+    private EntityUid? FindClientWater(EntityUid shower)
     {
         var clientShower = ToClientUid(shower);
-        var sprite = CEntMan.GetComponent<SpriteComponent>(clientShower);
+        var children = CEntMan.GetComponent<TransformComponent>(clientShower).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (!CEntMan.HasComponent<ShowerWaterComponent>(child))
+                continue;
 
-        Assert.That(sprite.LayerMapTryGet("shower_water", out var index, false), Is.True,
-            "the shower must have a water layer in its sprite");
+            children.Dispose();
+            return child;
+        }
 
-        return sprite[index].Visible;
+        children.Dispose();
+        return null;
+    }
+
+    private bool WaterLayerVisible(EntityUid shower)
+    {
+        var water = FindClientWater(shower);
+        Assert.That(water, Is.Not.Null, "the shower must have a separate water entity");
+
+        return CEntMan.GetComponent<SpriteComponent>(water!.Value).Visible;
+    }
+
+    [Test]
+    public async Task ShowerFixtureDrawsBelowMobsAndOnlyWaterDrawsAbove()
+    {
+        var (_, shower, _) = await SpawnShower();
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientShower = ToClientUid(shower);
+            var fixture = CEntMan.GetComponent<SpriteComponent>(clientShower);
+            Assert.That(fixture.DrawDepth, Is.EqualTo((int) ContentDrawDepth.WallMountedItems),
+                "the shower fixture must be drawn below mobs");
+
+            var water = FindClientWater(shower);
+            Assert.That(water, Is.Not.Null);
+            var waterSprite = CEntMan.GetComponent<SpriteComponent>(water!.Value);
+            Assert.That(waterSprite.DrawDepth, Is.EqualTo((int) ContentDrawDepth.Effects),
+                "only the water layer may be drawn above mobs");
+
+            var state = CEntMan.System<SpriteSystem>().LayerGetRsiState((water.Value, waterSprite), 0);
+            Assert.That(state.ToString(), Is.EqualTo("water"),
+                "the water entity must actually select the water RSI state");
+        });
     }
 
     private async Task SetShowerActive(EntityUid shower, bool active)
