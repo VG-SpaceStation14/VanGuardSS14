@@ -5,23 +5,12 @@ using Robust.Client.GameObjects;
 namespace Content.Client._VanGuard.Washing;
 
 /// <summary>
-/// Shows the shower's water layer while it is running. The water is a normal sprite layer of the
-/// shower prototype, so its position is set there rather than in code.
+/// Shows the separate water entity while the shower is running. It draws above mobs while the
+/// fixture itself draws below them.
 /// </summary>
 public sealed partial class ShowerWaterVisualsSystem : EntitySystem
 {
-    private const string WaterLayerKey = "shower_water";
-
     [Dependency] private SpriteSystem _sprite = default!;
-
-    private EntityQuery<SpriteComponent> _sprites;
-
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        _sprites = GetEntityQuery<SpriteComponent>();
-    }
 
     public override void Update(float frameTime)
     {
@@ -31,15 +20,27 @@ public sealed partial class ShowerWaterVisualsSystem : EntitySystem
 
         while (query.MoveNext(out var uid, out _, out var toggle))
         {
-            if (!_sprites.TryGetComponent(uid, out var sprite))
+            if (FindWater(uid) is not { } water
+                || !TryComp<SpriteComponent>(water, out var sprite))
                 continue;
 
-            var target = (uid, sprite);
-
-            if (!_sprite.LayerMapTryGet(target, WaterLayerKey, out var index, false))
-                continue;
-
-            _sprite.LayerSetVisible(target, index, toggle.Activated);
+            _sprite.SetVisible((water, sprite), toggle.Activated);
         }
+    }
+
+    private EntityUid? FindWater(EntityUid shower)
+    {
+        var children = Transform(shower).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (!HasComp<ShowerWaterComponent>(child))
+                continue;
+
+            children.Dispose();
+            return child;
+        }
+
+        children.Dispose();
+        return null;
     }
 }
