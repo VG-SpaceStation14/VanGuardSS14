@@ -50,6 +50,7 @@
   components:
   - type: Sprite
     sprite: _VanGuard/Structures/Furniture/shower_water.rsi
+    state: water
     drawdepth: Effects
     offset: 0, -0.2
     visible: false

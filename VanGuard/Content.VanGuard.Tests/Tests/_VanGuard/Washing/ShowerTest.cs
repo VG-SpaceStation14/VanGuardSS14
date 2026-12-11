@@ -235,6 +235,10 @@ public sealed class ShowerTest : GameTest
             var waterSprite = CEntMan.GetComponent<SpriteComponent>(water!.Value);
             Assert.That(waterSprite.DrawDepth, Is.EqualTo((int) ContentDrawDepth.Effects),
                 "only the water layer may be drawn above mobs");
+
+            var state = CEntMan.System<SpriteSystem>().LayerGetRsiState((water.Value, waterSprite), 0);
+            Assert.That(state.ToString(), Is.EqualTo("water"),
+                "the water entity must actually select the water RSI state");
         });
     }
 
