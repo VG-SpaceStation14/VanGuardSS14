@@ -118,3 +118,41 @@
   components:
   - type: Sprite
     state: impact3
+
+# Landing animation drawn over the wall instead of the floor.
+- type: entity
+  abstract: true
+  id: BloodSplatImpactWallBase
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: TimedDespawn
+    lifetime: 1.2
+  - type: Sprite
+    sprite: _VanGuard/Effects/blood_splats.rsi
+    drawdepth: WallBlood
+  - type: AnimationPlayer
+  - type: BloodTint
+
+- type: entity
+  parent: BloodSplatImpactWallBase
+  id: BloodSplatImpactWall1
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: impact1
+
+- type: entity
+  parent: BloodSplatImpactWallBase
+  id: BloodSplatImpactWall2
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: impact2
+
+- type: entity
+  parent: BloodSplatImpactWallBase
+  id: BloodSplatImpactWall3
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    state: impact3

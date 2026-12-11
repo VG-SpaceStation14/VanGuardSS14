@@ -22,7 +22,7 @@ public static class StainVisuals
     /// <summary>
     /// Stain opacity at full contamination.
     /// </summary>
-    public const float MaxStainAlpha = 0.8f;
+    public const float MaxStainAlpha = 0.68f;
 
     /// <summary>
     /// Per-item blotch pattern seed.

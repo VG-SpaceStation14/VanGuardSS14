@@ -603,22 +603,28 @@ public sealed class ItemContaminationTest : GameTest
     }
 
     [Test]
-    public async Task SplashesStainBackpacksAndBelts()
+    public async Task SplashStainsTheSameSlotsAsTheReference()
     {
         var map = await Pair.CreateTestMap();
         EntityUid mob = default;
         EntityUid backpack = default;
         EntityUid belt = default;
+        EntityUid mask = default;
+        EntityUid glasses = default;
 
         await Server.WaitPost(() =>
         {
             mob = SSpawnAtPosition("MobHuman", map.GridCoords);
             backpack = SSpawnAtPosition("ClothingBackpack", map.GridCoords);
             belt = SSpawnAtPosition("ClothingBeltUtility", map.GridCoords);
+            mask = SSpawnAtPosition("ClothingMaskGas", map.GridCoords);
+            glasses = SSpawnAtPosition("ClothingEyesGlassesSunglasses", map.GridCoords);
 
             var inventory = SEntMan.System<InventorySystem>();
             Assert.That(inventory.TryEquip(mob, mob, backpack, "back", silent: true), Is.True);
             Assert.That(inventory.TryEquip(mob, mob, belt, "belt", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(mob, mob, mask, "mask", silent: true), Is.True);
+            Assert.That(inventory.TryEquip(mob, mob, glasses, "eyes", silent: true), Is.True);
         });
 
         await RunTicksSync(3);
@@ -631,8 +637,11 @@ public sealed class ItemContaminationTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(GetLevel(backpack), Is.GreaterThan(0f), "a backpack must get dirty with the rest of the outfit");
-            Assert.That(GetLevel(belt), Is.GreaterThan(0f), "a belt must get dirty with the rest of the outfit");
+            Assert.That(GetLevel(mask), Is.GreaterThan(0f), "a mask is stained in the reference");
+            Assert.That(GetLevel(glasses), Is.GreaterThan(0f), "glasses are stained in the reference");
+            Assert.That(GetLevel(backpack), Is.Zero,
+                "the reference only bloodies outer clothing, uniform, mask, head and glasses, not backpacks");
+            Assert.That(GetLevel(belt), Is.Zero, "the reference does not bloody belts");
         });
     }
 

@@ -34,11 +34,15 @@ highp float vg_noise(highp vec2 p)
 
 highp float vg_stain_mask()
 {
+    // Two-pixel cells keep the blotches small enough not to swallow the whole sprite, and the
+    // three octaves soften the outline while every edge still snaps to the pixel grid.
     highp vec2 pixel = floor(UV2 * 32.0);
-    highp vec2 p = pixel / 4.0 + vec2(stain_seed * 23.0, stain_seed * 11.0);
+    highp vec2 p = pixel / 2.0 + vec2(stain_seed * 23.0, stain_seed * 11.0);
 
-    highp float n = vg_noise(floor(p)) * 0.65 + vg_noise(floor(p * 2.0 + 7.0)) * 0.35;
-    return step(0.42, n);
+    highp float n = vg_noise(floor(p)) * 0.5
+                  + vg_noise(floor(p * 2.0 + 7.0)) * 0.3
+                  + vg_noise(floor(p * 4.0 + 13.0)) * 0.2;
+    return step(0.5, n);
 }
 
 void fragment()

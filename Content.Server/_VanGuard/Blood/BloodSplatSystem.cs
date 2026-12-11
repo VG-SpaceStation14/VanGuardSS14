@@ -14,12 +14,15 @@ using Content.Shared.Interaction.Events;
 using Content.Shared.Fluids;
 using Content.Shared.Inventory;
 using Content.Shared.Wall;
+using Content.Shared.Projectiles;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Timing;
 
 namespace Content.Server._VanGuard.Blood;
@@ -83,6 +86,13 @@ public sealed partial class BloodSplatSystem : EntitySystem
         "BloodSplatImpact3",
     ];
 
+    private static readonly string[] WallImpacts =
+    [
+        "BloodSplatImpactWall1",
+        "BloodSplatImpactWall2",
+        "BloodSplatImpactWall3",
+    ];
+
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
@@ -90,6 +100,11 @@ public sealed partial class BloodSplatSystem : EntitySystem
     [Dependency] private SharedContaminationSystem _contamination = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
+
+    private readonly SoundSpecifier _splatSound = new SoundPathSpecifier(
+        "/Audio/_VanGuard/Effects/blood_splatter.ogg",
+        AudioParams.Default.WithVolume(-4f).WithVariation(0.15f));
 
     /// <summary>
     /// Time the landing animation plays before the static splash stays on the surface.
@@ -106,6 +121,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
         SubscribeLocalEvent<WallComponent, CleanForensicsDoAfterEvent>(OnWallCleaned,
             after: [typeof(ForensicsSystem)]);
         SubscribeLocalEvent<MeleeWeaponComponent, MeleeHitEvent>(OnMeleeHit);
+        SubscribeLocalEvent<ProjectileComponent, ProjectileHitEvent>(OnProjectileHit);
         SubscribeLocalEvent<WallComponent, InteractUsingEvent>(OnWallUsed);
         SubscribeLocalEvent<SplatComponent, InteractUsingEvent>(OnSplatUsed);
         SubscribeLocalEvent<SplatComponent, CleanForensicsDoAfterEvent>(OnSplatCleaned,
@@ -253,7 +269,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
             return;
 
         var coordinates = Transform(wall).Coordinates;
-        SpawnLanding(coordinates, rotation, color);
+        SpawnLanding(coordinates, rotation, color, onWall: true);
 
         Timer.Spawn(LandingDelay, () =>
         {
@@ -270,6 +286,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
             return null;
 
         var splat = Spawn(_random.Pick(WallSplats), Transform(wall).Coordinates);
+        _audio.PlayPvs(_splatSound, Transform(wall).Coordinates);
         _transform.SetParent(splat, wall);
         _transform.SetWorldRotation(splat, rotation);
 
@@ -281,7 +298,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
     /// </summary>
     private void ScheduleFloorSplat(EntityCoordinates coordinates, Angle rotation, Color color, List<string>? dna)
     {
-        SpawnLanding(coordinates, rotation, color);
+        SpawnLanding(coordinates, rotation, color, onWall: false);
 
         Timer.Spawn(LandingDelay, () =>
         {
@@ -298,6 +315,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
             return null;
 
         var splat = Spawn(_random.Pick(FloorSplats), coordinates);
+        _audio.PlayPvs(_splatSound, coordinates);
         _transform.SetWorldRotation(splat, rotation);
 
         return ConfigureSplat(splat, color, dna);
@@ -324,9 +342,9 @@ public sealed partial class BloodSplatSystem : EntitySystem
         return splat;
     }
 
-    private void SpawnLanding(EntityCoordinates coordinates, Angle rotation, Color color)
+    private void SpawnLanding(EntityCoordinates coordinates, Angle rotation, Color color, bool onWall)
     {
-        var impact = Spawn(_random.Pick(Impacts), coordinates);
+        var impact = Spawn(_random.Pick(onWall ? WallImpacts : Impacts), coordinates);
         _transform.SetWorldRotation(impact, rotation);
 
         var tint = EnsureComp<BloodTintComponent>(impact);
@@ -378,6 +396,38 @@ public sealed partial class BloodSplatSystem : EntitySystem
     {
         if (!args.Cancelled)
             QueueDel(splat.Owner);
+    }
+
+    /// <summary>
+    /// Bullets make a bleeding victim spray blood just like a melee hit, once the damage is high
+    /// enough, matching the reference projectile blood splatter.
+    /// </summary>
+    private void OnProjectileHit(Entity<ProjectileComponent> projectile, ref ProjectileHitEvent args)
+    {
+        if (!HasBloodyDamage(args.Damage)
+            || args.Damage.GetTotal() <= 10f
+            || !TryComp<BloodstreamComponent>(args.Target, out var blood))
+            return;
+
+        if (!_solutions.ResolveSolution(args.Target, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
+            || solution.Contents.Count == 0)
+            return;
+
+        var color = solution.GetColor(ProtoMan);
+        var dna = SharedContaminationSystem.GetSolutionDna(solution);
+        var targetXform = Transform(args.Target);
+
+        var direction = args.Shooter is { } shooter
+            ? _transform.GetWorldPosition(targetXform) - _transform.GetWorldPosition(Transform(shooter))
+            : new Vector2(MathF.Cos((float) projectile.Comp.Angle.Theta), MathF.Sin((float) projectile.Comp.Angle.Theta));
+
+        if (direction.LengthSquared() <= 0.001f)
+            direction = new Vector2(MathF.Cos((float) projectile.Comp.Angle.Theta), MathF.Sin((float) projectile.Comp.Angle.Theta));
+
+        direction = direction.Normalized();
+
+        ScheduleFloorSplat(targetXform.Coordinates, direction.ToAngle(), color, dna);
+        SpawnSplashInDirection(targetXform.Coordinates, direction, color, dna);
     }
 
     /// <summary>

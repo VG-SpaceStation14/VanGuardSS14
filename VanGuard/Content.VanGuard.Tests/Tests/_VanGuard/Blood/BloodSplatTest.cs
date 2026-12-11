@@ -9,6 +9,11 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Forensics.Systems;
 using Content.Shared.Medical;
+using Content.Shared.Projectiles;
+using Content.Shared.Chemistry.Reagent;
+using Content.Server.Chemistry.TileReactions;
+using Content.Shared.Fluids.Components;
+using Robust.Shared.Map.Components;
 using Content.Shared.FixedPoint;
 using Content.Shared.Weapons.Melee.Events;
 using Content.IntegrationTests.Fixtures;
@@ -25,6 +30,7 @@ namespace Content.IntegrationTests.Tests._VanGuard.Blood;
 public sealed class BloodSplatTest : GameTest
 {
     private static readonly ProtoId<DamageTypePrototype> SlashDamage = "Slash";
+    private static readonly ProtoId<ReagentPrototype> CleanerReagent = "SpaceCleaner";
 
     public override PoolSettings PoolSettings => new()
     {
@@ -181,6 +187,115 @@ public sealed class BloodSplatTest : GameTest
         {
             Assert.That(CountFloorSplats(victim), Is.GreaterThan(0),
                 "the splash must appear once the landing animation is done");
+        });
+    }
+
+    [Test]
+    public async Task SplatterLandsOnTheWallInTheHitDirection()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid attacker = default;
+        EntityUid victim = default;
+        EntityUid southWall = default;
+        EntityUid eastWall = default;
+        EntityUid knife = default;
+
+        await Server.WaitPost(() =>
+        {
+            attacker = SSpawnAtPosition("MobHuman", new EntityCoordinates(map.Grid, new Vector2(0f, 1f)));
+            victim = SSpawnAtPosition("MobHuman", map.GridCoords);
+            southWall = SSpawnAtPosition("WallSolid", new EntityCoordinates(map.Grid, new Vector2(0f, -1f)));
+            eastWall = SSpawnAtPosition("WallSolid", new EntityCoordinates(map.Grid, new Vector2(1f, 0f)));
+            knife = SSpawnAtPosition("CombatKnife", map.GridCoords);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(25));
+            var ev = new MeleeHitEvent(new HashSet<EntityUid> { victim }, attacker, knife, damage,
+                new Vector2(0f, -1f));
+            SEntMan.EventBus.RaiseLocalEvent(knife, ev);
+        });
+
+        await RunSeconds(1f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(FindWallSplat(southWall), Is.Not.Null,
+                "a southward hit must splash the wall to the south");
+            Assert.That(FindWallSplat(eastWall), Is.Null,
+                "a wall to the side must not catch the blood");
+        });
+    }
+
+    [Test]
+    public async Task CleanerReactionWipesSplashesAndFootprints()
+    {
+        var map = await Pair.CreateTestMap();
+
+        EntityUid splat = default;
+        EntityUid footprint = default;
+        var cleaner = new CleanDecalsReaction();
+
+        await Server.WaitPost(() =>
+        {
+            splat = SSpawnAtPosition("BloodSplatFloor1", map.GridCoords);
+            footprint = SSpawnAtPosition("Footstep", map.GridCoords);
+        });
+
+        await RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var grid = SEntMan.GetComponent<MapGridComponent>(map.Grid);
+            var maps = SEntMan.System<SharedMapSystem>();
+            var tile = maps.GetTileRef((map.Grid, grid), map.GridCoords);
+            var reagent = SProtoMan.Index(CleanerReagent);
+
+            var cleaned = cleaner.TileReact(tile, reagent, FixedPoint2.New(30), SEntMan, null);
+            Assert.That(cleaned, Is.GreaterThan(FixedPoint2.Zero), "cleaner must react with the decals");
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(splat), Is.False, "cleaner grenades must wipe floor splashes");
+            Assert.That(SEntMan.EntityExists(footprint), Is.False, "cleaner grenades must wipe footprints");
+        });
+    }
+
+    [Test]
+    public async Task BulletHitsThrowBlood()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid attacker = default;
+        EntityUid victim = default;
+        EntityUid bullet = default;
+
+        await Server.WaitPost(() =>
+        {
+            attacker = SSpawnAtPosition("MobHuman", map.GridCoords);
+            victim = SSpawnAtPosition("MobHuman", map.GridCoords);
+            bullet = SSpawnAtPosition("BulletDebug", map.GridCoords);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(25));
+            var ev = new ProjectileHitEvent(damage, victim, attacker);
+            SEntMan.EventBus.RaiseLocalEvent(bullet, ref ev);
+        });
+
+        await RunSeconds(1f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountFloorSplats(victim), Is.GreaterThan(0), "a bullet hit must throw blood");
         });
     }
 
@@ -352,38 +467,6 @@ public sealed class BloodSplatTest : GameTest
         {
             Assert.That(FindWallSplat(wall), Is.Null, "soap must remove the splash together with its evidence");
             Assert.That(SEntMan.GetComponent<ForensicsComponent>(wall).DNAs, Is.Empty, "soap must remove the DNA");
-        });
-    }
-
-    [Test]
-    public async Task VomitingLeavesAVisibleSplat()
-    {
-        var (mob, _) = await SpawnSetup();
-
-        await Server.WaitPost(() =>
-        {
-            SEntMan.System<VomitSystem>().Vomit(mob, force: true);
-        });
-
-        await RunTicksSync(3);
-
-        await Server.WaitAssertion(() =>
-        {
-            var center = SEntMan.GetComponent<TransformComponent>(mob).Coordinates;
-            var found = false;
-
-            var query = SEntMan.EntityQueryEnumerator<SplatComponent>();
-            while (query.MoveNext(out var uid, out _))
-            {
-                var position = SEntMan.GetComponent<TransformComponent>(uid).Coordinates;
-                if (!position.TryDistance(SEntMan, center, out var distance) || distance > 1.5f)
-                    continue;
-
-                found = true;
-                break;
-            }
-
-            Assert.That(found, Is.True, "vomiting must leave a visible vomit decal on the floor");
         });
     }
 

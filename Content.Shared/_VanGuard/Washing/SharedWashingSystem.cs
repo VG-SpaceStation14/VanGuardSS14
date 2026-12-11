@@ -29,9 +29,7 @@ public abstract partial class SharedWashingSystem : EntitySystem
         "shoes",
         "mask",
         "head",
-        "back",
-        "belt",
-        "suitstorage",
+        "eyes",
     ];
 
     [Dependency] private SharedWetnessSystem _wetness = default!;
