@@ -1,16 +1,15 @@
-// Displaced pixel-art stain overlay. Clothing layers that use body displacement are drawn through
-// a displacement map, so their stain layer has to be displaced in exactly the same way or the stain
-// would not line up with the garment.
+// Pixel-art stain overlay for VG contamination.
 //
-// The shader is the engine's displacement pass plus the VG stain mask and the same layer-colour
-// tinting as the plain stain shader.
+// The layer samples the item's own sprite, so stains are clipped to the item's shape, transparency
+// and bounds no matter which sprite, state, direction or layer the item uses.
+//
+// The blotch pattern is value noise sampled on a coarse grid aligned to the sprite's pixel grid and
+// thresholded hard, so it reads as SS13-style pixel blotches instead of a soft cloud.
+//
+// The tint and the intensity come from the sprite layer colour (MODULATE), so this shader only has
+// to output white pixels with the noise mask in the alpha channel.
 
-uniform sampler2D displacementMap;
-uniform highp float displacementSize;
-uniform highp vec4 displacementUV;
 uniform highp float stain_seed;
-
-varying highp vec2 displacementUVOut;
 
 highp float vg_hash(highp vec2 p)
 {
@@ -35,6 +34,7 @@ highp float vg_noise(highp vec2 p)
 
 highp float vg_stain_mask()
 {
+    // VG-Tweak Start
     // Two-pixel cells keep the blotches small enough not to swallow the whole sprite, and the
     // three octaves soften the outline while every edge still snaps to the pixel grid.
     highp vec2 pixel = floor(UV2 * 32.0);
@@ -44,19 +44,11 @@ highp float vg_stain_mask()
                   + vg_noise(floor(p * 2.0 + 7.0)) * 0.3
                   + vg_noise(floor(p * 4.0 + 13.0)) * 0.2;
     return step(0.5, n);
-}
-
-void vertex()
-{
-    displacementUVOut = mix(displacementUV.xy, displacementUV.zw, tCoord2);
+    // VG-Tweak End
 }
 
 void fragment()
 {
-    highp vec4 displacementSample = texture2D(displacementMap, displacementUVOut);
-    highp vec2 displacementValue = (displacementSample.xy - vec2(128.0 / 255.0)) / (1.0 - 128.0 / 255.0);
-
-    highp vec4 color = zTexture(UV + displacementValue * TEXTURE_PIXEL_SIZE * displacementSize * vec2(1.0, -1.0));
-
-    COLOR = vec4(1.0, 1.0, 1.0, vg_stain_mask() * color.a * displacementSample.a);
+    highp vec4 color = zTexture(UV);
+    COLOR = vec4(1.0, 1.0, 1.0, vg_stain_mask() * color.a);
 }

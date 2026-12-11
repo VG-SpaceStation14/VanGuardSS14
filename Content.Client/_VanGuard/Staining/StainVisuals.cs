@@ -12,7 +12,7 @@ namespace Content.Client._VanGuard.Staining;
 /// </summary>
 public static class StainVisuals
 {
-    public const string ShaderId = "VGStain";
+    public const string ShaderId = "Stain";
 
     /// <summary>
     /// Stains weaker than this are not drawn.

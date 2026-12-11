@@ -39,7 +39,7 @@ public sealed class ItemContaminationTest : GameTest
     private static readonly ProtoId<ReagentPrototype> JuiceReagent = "JuiceWatermelon";
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
 
-    private const string StainShader = "VGStain";
+    private const string StainShader = "Stain";
     private const string TestDna = "vanguard-test-dna";
 
     public override PoolSettings PoolSettings => new()

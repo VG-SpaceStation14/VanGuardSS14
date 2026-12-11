@@ -2,3 +2,18 @@
   id: LightingOverlay
   kind: source
   path: "/Textures/_VanGuard/Shaders/glow.swsl"
+
+- type: shader
+  id: Stain
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/stain.swsl"
+  params:
+    stain_seed: 0.0
+
+- type: shader
+  id: StainDisplaced
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/stain_displaced.swsl"
+  params:
+    stain_seed: 0.0
+    displacementSize: 127
