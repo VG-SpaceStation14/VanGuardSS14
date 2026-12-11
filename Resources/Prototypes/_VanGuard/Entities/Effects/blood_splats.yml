@@ -8,42 +8,7 @@
   - type: Splat
   - type: BloodTint
 
-# Splashes on walls are drawn just above the wall and below windows.
-- type: entity
-  abstract: true
-  parent: BloodSplatBase
-  id: BloodSplatWallBase
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    sprite: _VanGuard/Effects/blood_splats.rsi
-    drawdepth: WallBlood
-
-- type: entity
-  parent: BloodSplatWallBase
-  id: BloodSplatWall1
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    state: splatter1
-
-- type: entity
-  parent: BloodSplatWallBase
-  id: BloodSplatWall2
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    state: splatter2
-
-- type: entity
-  parent: BloodSplatWallBase
-  id: BloodSplatWall3
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    state: splatter3
-
-# Splashes on the floor sit above the puddles and can be investigated directly.
+# Floor splashes sit above the puddles, carry a puddle solution and can be investigated directly.
 - type: entity
   abstract: true
   parent: BloodSplatBase
@@ -91,7 +56,7 @@
   - type: Sprite
     state: splatter3
 
-# The flying animation played on the floor while the splash appears.
+# The landing animation played on the floor while the splash appears.
 - type: entity
   abstract: true
   id: BloodSplatImpactBase
@@ -124,44 +89,6 @@
 - type: entity
   parent: BloodSplatImpactBase
   id: BloodSplatImpact3
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    state: impact3
-
-# Landing animation drawn over the wall instead of the floor.
-- type: entity
-  abstract: true
-  id: BloodSplatImpactWallBase
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: TimedDespawn
-    lifetime: 1.2
-  - type: Sprite
-    sprite: _VanGuard/Effects/blood_splats.rsi
-    drawdepth: WallBlood
-  - type: AnimationPlayer
-  - type: BloodTint
-
-- type: entity
-  parent: BloodSplatImpactWallBase
-  id: BloodSplatImpactWall1
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    state: impact1
-
-- type: entity
-  parent: BloodSplatImpactWallBase
-  id: BloodSplatImpactWall2
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    state: impact2
-
-- type: entity
-  parent: BloodSplatImpactWallBase
-  id: BloodSplatImpactWall3
   categories: [ HideSpawnMenu ]
   components:
   - type: Sprite

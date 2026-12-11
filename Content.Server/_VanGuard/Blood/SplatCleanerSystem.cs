@@ -20,6 +20,7 @@ public sealed partial class SplatCleanerSystem : EntitySystem
     private static readonly ProtoId<ReagentPrototype> Water = "Water";
 
     [Dependency] private SharedMapSystem _maps = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
 
     /// <summary>
@@ -86,6 +87,10 @@ public sealed partial class SplatCleanerSystem : EntitySystem
         if (xform.GridUid != tile.GridUid)
             return false;
 
-        return _maps.GetTileRef((tile.GridUid, grid), xform.Coordinates).GridIndices == tile.GridIndices;
+        // Wall splashes sit on the boundary between the wall tile and the room tile, so accept
+        // anything close enough to either centre instead of relying on tile rounding.
+        var tileCenter = _maps.GridTileToWorldPos(tile.GridUid, grid, tile.GridIndices);
+        var position = _transform.GetWorldPosition(xform);
+        return (position - tileCenter).Length() <= 0.9f;
     }
 }

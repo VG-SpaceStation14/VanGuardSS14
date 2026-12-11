@@ -66,13 +66,6 @@ public sealed partial class BloodSplatSystem : EntitySystem
     /// </summary>
     private static readonly ProtoId<ReagentPrototype> BloodReagent = "Blood";
 
-    private static readonly string[] WallSplats =
-    [
-        "BloodSplatWall1",
-        "BloodSplatWall2",
-        "BloodSplatWall3",
-    ];
-
     private static readonly string[] FloorSplats =
     [
         "BloodSplatFloor1",
@@ -85,13 +78,6 @@ public sealed partial class BloodSplatSystem : EntitySystem
         "BloodSplatImpact1",
         "BloodSplatImpact2",
         "BloodSplatImpact3",
-    ];
-
-    private static readonly string[] WallImpacts =
-    [
-        "BloodSplatImpactWall1",
-        "BloodSplatImpactWall2",
-        "BloodSplatImpactWall3",
     ];
 
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -120,11 +106,8 @@ public sealed partial class BloodSplatSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<WallComponent, InteractHandEvent>(OnWallTouched);
-        SubscribeLocalEvent<WallComponent, CleanForensicsDoAfterEvent>(OnWallCleaned,
-            after: [typeof(ForensicsSystem)]);
         SubscribeLocalEvent<MeleeWeaponComponent, MeleeHitEvent>(OnMeleeHit);
         SubscribeLocalEvent<ProjectileComponent, ProjectileHitEvent>(OnProjectileHit);
-        SubscribeLocalEvent<WallComponent, InteractUsingEvent>(OnWallUsed);
         SubscribeLocalEvent<SplatComponent, InteractUsingEvent>(OnSplatUsed);
         SubscribeLocalEvent<SplatComponent, SolutionChangedEvent>(OnSplatSolutionChanged);
         SubscribeLocalEvent<SplatComponent, CleanForensicsDoAfterEvent>(OnSplatCleaned,
@@ -162,16 +145,8 @@ public sealed partial class BloodSplatSystem : EntitySystem
             ? contamination.HandReagents.First()
             : (ProtoId<ReagentPrototype>?) null;
 
-        ScheduleWallSplat(wall.Owner, delta.ToAngle(), color, dna, handReagent);
-
-        var forensics = EnsureComp<ForensicsComponent>(wall.Owner);
-        forensics.DNAs.UnionWith(contamination.HandDna);
-
-        if (TryComp<FingerprintComponent>(args.User, out var fingerprint)
-            && fingerprint.Fingerprint is { } print)
-        {
-            forensics.Fingerprints.Add(print);
-        }
+        var roomDirection = delta.Normalized();
+        ScheduleWallSplat(wall.Owner, roomDirection, DirectionToSprite(-roomDirection), color, dna, handReagent);
 
         _contamination.TryWashHands(args.User, HandCost);
 
@@ -223,7 +198,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
             direction = direction.Normalized();
 
-            ScheduleFloorSplat(hitXform.Coordinates, direction.ToAngle(), color, dna, reagent);
+            ScheduleFloorSplat(hitXform.Coordinates, DirectionToSprite(direction), color, dna, reagent);
             SpawnSplashInDirection(hitXform.Coordinates, direction, color, dna, reagent);
 
             break;
@@ -239,16 +214,11 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
         if (TryFindWall(target, out var wall) && TryComp<WallComponent>(wall, out _))
         {
-            ScheduleWallSplat(wall, direction.ToAngle(), color, dna, reagent);
-
-            var forensics = EnsureComp<ForensicsComponent>(wall);
-            if (dna != null)
-                forensics.DNAs.UnionWith(dna);
-
+            ScheduleWallSplat(wall, -direction, DirectionToSprite(direction), color, dna, reagent);
             return;
         }
 
-        ScheduleFloorSplat(target, direction.ToAngle(), color, dna, reagent);
+        ScheduleFloorSplat(target, DirectionToSprite(direction), color, dna, reagent);
     }
 
     /// <summary>
@@ -274,35 +244,17 @@ public sealed partial class BloodSplatSystem : EntitySystem
     }
 
     /// <summary>
-    /// Plays the landing animation on the wall and leaves the static splash once it finishes.
+    /// A wall splash is a puddle at the base of the wall, offset towards the room so it is visible
+    /// on the wall face instead of floating on the 3D wall top. It cleans and evaporates like any
+    /// other puddle.
     /// </summary>
-    private void ScheduleWallSplat(EntityUid wall, Angle rotation, Color color, List<string>? dna, ProtoId<ReagentPrototype>? reagent)
+    private void ScheduleWallSplat(EntityUid wall, Vector2 roomDirection, Angle rotation, Color color, List<string>? dna, ProtoId<ReagentPrototype>? reagent)
     {
         if (TerminatingOrDeleted(wall))
             return;
 
-        var coordinates = Transform(wall).Coordinates;
-        SpawnLanding(coordinates, rotation, color, onWall: true);
-
-        Timer.Spawn(LandingDelay, () =>
-        {
-            if (TerminatingOrDeleted(wall))
-                return;
-
-            SpawnWallSplat(wall, rotation, color, dna, reagent);
-        });
-    }
-
-    private EntityUid? SpawnWallSplat(EntityUid wall, Angle rotation, Color color, List<string>? dna, ProtoId<ReagentPrototype>? reagent)
-    {
-        if (!HasRoomForSplat(Transform(wall).Coordinates))
-            return null;
-
-        var splat = Spawn(_random.Pick(WallSplats), Transform(wall).Coordinates);
-        _transform.SetParent(splat, wall);
-        _transform.SetWorldRotation(splat, rotation);
-
-        return ConfigureSplat(splat, color, dna, reagent);
+        var coordinates = Transform(wall).Coordinates.Offset(roomDirection.Normalized() * 0.5f);
+        ScheduleFloorSplat(coordinates, rotation, color, dna, reagent);
     }
 
     /// <summary>
@@ -310,7 +262,7 @@ public sealed partial class BloodSplatSystem : EntitySystem
     /// </summary>
     private void ScheduleFloorSplat(EntityCoordinates coordinates, Angle rotation, Color color, List<string>? dna, ProtoId<ReagentPrototype>? reagent)
     {
-        SpawnLanding(coordinates, rotation, color, onWall: false);
+        SpawnLanding(coordinates, rotation, color);
 
         Timer.Spawn(LandingDelay, () =>
         {
@@ -364,9 +316,9 @@ public sealed partial class BloodSplatSystem : EntitySystem
         return splat;
     }
 
-    private void SpawnLanding(EntityCoordinates coordinates, Angle rotation, Color color, bool onWall)
+    private void SpawnLanding(EntityCoordinates coordinates, Angle rotation, Color color)
     {
-        var impact = Spawn(_random.Pick(onWall ? WallImpacts : Impacts), coordinates);
+        var impact = Spawn(_random.Pick(Impacts), coordinates);
         _transform.SetWorldRotation(impact, rotation);
 
         var tint = EnsureComp<BloodTintComponent>(impact);
@@ -391,24 +343,6 @@ public sealed partial class BloodSplatSystem : EntitySystem
         }
 
         return count < MaxSplatsPerTile;
-    }
-
-    /// <summary>
-    /// Soap or space cleaner has just wiped a wall's evidence; remove its splashes too.
-    /// </summary>
-    private void OnWallCleaned(Entity<WallComponent> wall, ref CleanForensicsDoAfterEvent args)
-    {
-        if (args.Cancelled)
-            return;
-
-        var children = Transform(wall).ChildEnumerator;
-        while (children.MoveNext(out var child))
-        {
-            if (HasComp<SplatComponent>(child))
-                QueueDel(child);
-        }
-
-        children.Dispose();
     }
 
     /// <summary>
@@ -454,44 +388,8 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
         direction = direction.Normalized();
 
-        ScheduleFloorSplat(targetXform.Coordinates, direction.ToAngle(), color, dna, reagent);
+        ScheduleFloorSplat(targetXform.Coordinates, DirectionToSprite(direction), color, dna, reagent);
         SpawnSplashInDirection(targetXform.Coordinates, direction, color, dna, reagent);
-    }
-
-    /// <summary>
-    /// Using a mop on a wall wipes the splashes stuck to it.
-    /// </summary>
-    private void OnWallUsed(Entity<WallComponent> wall, ref InteractUsingEvent args)
-    {
-        if (args.Handled)
-            return;
-
-        var cleaner = HasComp<CleansForensicsComponent>(args.Used);
-        if (!cleaner && !HasComp<AbsorbentComponent>(args.Used))
-            return;
-
-        if (cleaner && TryComp<ForensicsComponent>(wall, out var forensics))
-        {
-            forensics.DNAs.Clear();
-            forensics.Fingerprints.Clear();
-            Dirty(wall, forensics);
-        }
-
-        var wiped = false;
-        var children = Transform(wall).ChildEnumerator;
-        while (children.MoveNext(out var child))
-        {
-            if (!HasComp<SplatComponent>(child))
-                continue;
-
-            QueueDel(child);
-            wiped = true;
-        }
-
-        children.Dispose();
-
-        if (wiped)
-            args.Handled = true;
     }
 
     /// <summary>
@@ -537,6 +435,15 @@ public sealed partial class BloodSplatSystem : EntitySystem
         var tint = EnsureComp<BloodTintComponent>(splat);
         tint.Color = color;
         Dirty(splat, tint);
+    }
+
+    /// <summary>
+    /// Converts a movement direction into the rotation the four-directional splatter art needs.
+    /// Robust sprite directions start at south while angle zero points east.
+    /// </summary>
+    private static Angle DirectionToSprite(Vector2 direction)
+    {
+        return direction.ToAngle() + Angle.FromDegrees(90);
     }
 
     private static bool HasBloodyDamage(DamageSpecifier damage)
