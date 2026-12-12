@@ -212,7 +212,10 @@ namespace Content.Server.Lathe
             var ev = new LatheStartPrintingEvent(recipe);
             RaiseLocalEvent(uid, ref ev);
 
-            _audio.PlayPvs(component.ProducingSound, uid);
+            // VG-Tweak Start
+            if (!HasComp<Content.Server._VanGuard.Lathe.LathePrintSoundComponent>(uid))
+                _audio.PlayPvs(component.ProducingSound, uid);
+            // VG-Tweak End
             UpdateRunningAppearance(uid, true);
             UpdateUserInterfaceState(uid, component);
 

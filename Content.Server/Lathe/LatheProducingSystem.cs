@@ -11,6 +11,9 @@ namespace Content.Server.Lathe;
 public sealed partial class LatheProducingSystem : EntitySystem
 {
     [Dependency] private PowerStateSystem _powerState = default!;
+    // VG-Tweak Start
+    [Dependency] private Content.Server._VanGuard.Lathe.LathePrintSoundSystem _lathePrintSound = default!;
+    // VG-Tweak End
 
     public override void Initialize()
     {
@@ -25,10 +28,16 @@ public sealed partial class LatheProducingSystem : EntitySystem
         // use the Try variant of this here
         // or else you get trolled by AllComponentsOneToOneDeleteTest
         _powerState.TrySetWorkingState(ent.Owner, false);
+        // VG-Tweak Start
+        _lathePrintSound.Stop(ent);
+        // VG-Tweak End
     }
 
     private void OnComponentStartup(Entity<LatheProducingComponent> ent, ref ComponentStartup args)
     {
         _powerState.TrySetWorkingState(ent.Owner, true);
+        // VG-Tweak Start
+        _lathePrintSound.Start(ent);
+        // VG-Tweak End
     }
 }
