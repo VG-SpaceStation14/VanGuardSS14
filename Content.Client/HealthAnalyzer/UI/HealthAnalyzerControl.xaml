@@ -35,6 +35,9 @@
             <Label Name="BloodLabel" />
             <Label Text="{Loc 'health-analyzer-window-entity-damage-total-text'}" />
             <Label Name="DamageLabel" />
+            <!-- VG-Tweak Start: anatomical limb report -->
+            <Label Name="LimbsLabel" />
+            <!-- VG-Tweak End -->
         </GridContainer>
     </BoxContainer>
 

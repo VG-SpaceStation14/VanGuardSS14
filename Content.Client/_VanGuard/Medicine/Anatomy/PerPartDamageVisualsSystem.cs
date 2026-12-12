@@ -1,5 +1,4 @@
 using System.Linq;
-using Content.Client.Damage;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.Body;
 using Content.Shared.Damage;
@@ -93,10 +92,6 @@ public sealed partial class PerPartDamageVisualsSystem : EntitySystem
 
     private void EnsureOverlays(EntityUid uid, SpriteComponent sprite)
     {
-        // Stop the stock system from fighting us; its layers are hidden below.
-        if (HasComp<DamageVisualsComponent>(uid))
-            RemComp<DamageVisualsComponent>(uid);
-
         foreach (var (layer, zone, _) in Zones)
         {
             foreach (var group in new[] { "Brute", "Burn" })

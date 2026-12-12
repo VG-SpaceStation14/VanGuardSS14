@@ -1,4 +1,6 @@
 using System.Numerics;
+using Robust.Client.UserInterface;
+using Robust.Shared.Input;
 
 namespace Content.Client._VanGuard.Medicine.Anatomy;
 
@@ -7,9 +9,21 @@ namespace Content.Client._VanGuard.Medicine.Anatomy;
 /// </summary>
 public sealed class HealthDollGui : SpriteDollView
 {
+    public event Action? ReportRequested;
+
     public HealthDollGui()
     {
-        MouseFilter = MouseFilterMode.Ignore;
+        MouseFilter = MouseFilterMode.Stop;
         MinSize = SetSize = new Vector2(64f, 64f);
+    }
+
+    protected override void KeyBindDown(GUIBoundKeyEventArgs args)
+    {
+        base.KeyBindDown(args);
+
+        if (args.Function != EngineKeyFunctions.UIClick)
+            return;
+
+        ReportRequested?.Invoke();
     }
 }

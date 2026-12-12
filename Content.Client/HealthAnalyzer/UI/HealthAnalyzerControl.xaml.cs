@@ -4,6 +4,8 @@ using Content.Shared.Atmos;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared.Body;
 using Content.Shared.FixedPoint;
 using Content.Shared.Humanoid;
 using Content.Shared.IdentityManagement;
@@ -156,6 +158,8 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
             });
         }
 
+        PopulateLimbs(target.Value);
+
         // Damage Groups
         var damageSortedGroups =
             _damageable.GetDamagePerGroup(target.Value)
@@ -165,6 +169,48 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
         var damagePerType = _damageable.GetAllDamage(target.Value).DamageDict;
 
         DrawDiagnosticGroups(damageSortedGroups, damagePerType);
+    }
+
+    /// <summary>
+    ///     Adds the anatomical limb report to the scan result, like SS13/Goob health analyzers.
+    /// </summary>
+    private void PopulateLimbs(EntityUid target)
+    {
+        LimbsLabel.Text = string.Empty;
+
+        if (!_entityManager.TryGetComponent<MedicalAnatomyComponent>(target, out _)
+            || !_entityManager.TryGetComponent<BodyComponent>(target, out var body)
+            || body.Organs == null)
+            return;
+
+        var lines = new List<(int Layer, string Text)>();
+
+        foreach (var organ in body.Organs.ContainedEntities)
+        {
+            if (!_entityManager.TryGetComponent<MedicalPartComponent>(organ, out var part))
+                continue;
+
+            if (!_prototypes.TryIndex(part.Part, out AnatomyPartPrototype? proto))
+                continue;
+
+            var name = Loc.GetString($"vg-anatomy-part-{proto.ID.ToLowerInvariant()}");
+            var integrity = part.MaxIntegrity <= 0f ? 0f : part.Integrity / part.MaxIntegrity;
+            var bleeding = part.BleedRate > 0f && !part.BleedSuppressed
+                ? Loc.GetString("health-analyzer-window-limb-bleeding")
+                : string.Empty;
+
+            lines.Add((proto.DollLayer,
+                Loc.GetString("health-analyzer-window-limb-line",
+                    ("part", name),
+                    ("integrity", (int) (integrity * 100f)),
+                    ("bleeding", bleeding))));
+        }
+
+        if (lines.Count == 0)
+            return;
+
+        lines.Sort((a, b) => a.Layer.CompareTo(b.Layer));
+        LimbsLabel.Text = string.Join("\n", lines.Select(l => l.Text));
     }
 
     /// <summary>

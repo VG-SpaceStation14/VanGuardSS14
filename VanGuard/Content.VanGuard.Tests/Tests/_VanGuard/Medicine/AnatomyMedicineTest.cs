@@ -234,4 +234,24 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(visuals, Is.GreaterThan(0), "splatter should create a blood impact visual");
         });
     }
+
+    [Test]
+    public async Task SelfDamageDoesNotBreakTheGameLoop()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var blunt = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt");
+            var damage = new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(15));
+            Assert.That(_damageable.TryChangeDamage(mob, damage, origin: mob), Is.True);
+        });
+
+        await Server.WaitRunTicks(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.EqualTo(15f).Within(0.01f));
+        });
+    }
 }

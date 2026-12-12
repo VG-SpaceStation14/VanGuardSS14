@@ -1,4 +1,6 @@
 using System.Linq;
+using Content.Client.Chat.Managers;
+using Content.Shared.Chat;
 using Robust.Client.Graphics;
 using Content.Client.UserInterface.Systems.Alerts.Widgets;
 using System.Numerics;
@@ -25,8 +27,9 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IEntityNetworkManager _net = default!;
+    [Dependency] private IChatManager _chat = default!;
 
-    private SpriteDollView? _doll;
+    private HealthDollGui? _doll;
     private TargetingControl? _targeting;
     private float _accumulator;
 
@@ -43,6 +46,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         // The health doll belongs to the alerts column, below the status icons (SS13/Goob).
         var alerts = UIManager.GetActiveUIWidgetOrNull<AlertsUI>();
         _doll = new HealthDollGui();
+        _doll.ReportRequested += PrintLimbReport;
 
         if (alerts != null)
         {
@@ -72,6 +76,36 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
             LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
                 LayoutContainer.LayoutPresetMode.MinSize, margin: 10);
         }
+    }
+
+    private void PrintLimbReport()
+    {
+        var body = _player.LocalEntity;
+        if (body is not { } mob || !EntityManager.TryGetComponent<BodyComponent>(mob, out var bodyComp)
+            || bodyComp.Organs == null)
+            return;
+
+        var lines = new List<string> { Loc.GetString("vg-health-report-title") };
+
+        foreach (var organ in bodyComp.Organs.ContainedEntities)
+        {
+            if (!EntityManager.TryGetComponent<MedicalPartComponent>(organ, out var part)
+                || !_proto.TryIndex(part.Part, out AnatomyPartPrototype? proto))
+                continue;
+
+            var name = Loc.GetString($"vg-anatomy-part-{proto.ID.ToLowerInvariant()}");
+            var integrity = part.MaxIntegrity <= 0f ? 0f : part.Integrity / part.MaxIntegrity;
+            var bleeding = part.BleedRate > 0f && !part.BleedSuppressed
+                ? Loc.GetString("vg-health-report-bleeding")
+                : string.Empty;
+
+            lines.Add(Loc.GetString("vg-health-report-line",
+                ("part", name),
+                ("integrity", (int) (integrity * 100f)),
+                ("bleeding", bleeding)));
+        }
+
+        _chat.SendMessage(string.Join("\n", lines), ChatSelectChannel.LOOC);
     }
 
     private void OnPartSelected(string part)

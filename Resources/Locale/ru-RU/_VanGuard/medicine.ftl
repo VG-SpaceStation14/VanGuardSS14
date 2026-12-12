@@ -73,6 +73,13 @@ vg-blood-incompatible = Кровь несовместима! Реакция аг
 vg-blood-transfused = Перелито { $amount } ед. крови
 vg-blood-pack-empty = Пакет пуст
 
+## Health report
+vg-health-report-title = Состояние частей тела:
+vg-health-report-line = { $part }: { $integrity }%{ $bleeding }
+vg-health-report-bleeding = " (кровотечение)"
+health-analyzer-window-limb-line = { $part }: { $integrity }%{ $bleeding }
+health-analyzer-window-limb-bleeding = " (кровотечение)"
+
 ## Targeting
 vg-targeting-window-title = Прицеливание
 vg-targeting-unavailable = недоступно
