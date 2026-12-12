@@ -2,3 +2,8 @@
   license: "CC-BY-SA-3.0"
   copyright: "ParadiseStation"
   source: "https://github.com/ParadiseSS13/Paradise/tree/master/sound/machines"
+
+- files: ["lathe_print.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "kayozzx, taken from tgstation sound/machines/lathe/lathe_print.ogg"
+  source: "https://github.com/tgstation/tgstation/blob/master/sound/machines/lathe/lathe_print.ogg"
