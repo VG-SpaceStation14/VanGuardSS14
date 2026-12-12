@@ -39,8 +39,10 @@ vg-surgery-verb = Оперировать
 vg-surgery-window-title = Хирургия
 vg-surgery-part-missing = Части нет
 vg-surgery-part-severed = Отчленена
+vg-surgery-bleeding = кровотечение
 vg-surgery-no-procedures = Нет доступных операций
 vg-surgery-need-tool = Нужен хирургический инструмент
+vg-surgery-need-lying = Пациент должен лежать или быть пристёгнут
 vg-surgery-need-part = Нужна отчленённая часть в руке
 vg-surgery-invalid = Операция невозможна
 vg-surgery-start = Вы начинаете: { $step }
@@ -73,6 +75,7 @@ vg-blood-pack-empty = Пакет пуст
 
 ## Targeting
 vg-targeting-window-title = Прицеливание
+vg-targeting-unavailable = недоступно
 
 ## Entity names for VanGuard medical prototypes
 ent-VGBloodPackBase = пакет крови

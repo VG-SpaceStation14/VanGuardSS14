@@ -104,6 +104,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
             var color = HealthColor(ratio);
             visuals.Add(new PartVisual(
                 new UIBox2(proto.DollOffset, proto.DollOffset + proto.DollSize),
+                proto.ID,
                 proto.DollColor,
                 color,
                 comp.BleedRate > 0f && !comp.BleedSuppressed));
@@ -119,10 +120,17 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         var zones = new List<TargetZone>();
         foreach (var part in _proto.EnumeratePrototypes<AnatomyPartPrototype>())
         {
+            var present = parts.TryGetValue(part.ID, out var state);
+            var health = present && state.Comp.MaxIntegrity > 0f
+                ? Math.Clamp(state.Comp.Integrity / state.Comp.MaxIntegrity, 0f, 1f)
+                : 0f;
+
             zones.Add(new TargetZone(
                 part.ID,
                 new UIBox2(part.TargetOffset, part.TargetOffset + part.TargetSize),
-                parts.ContainsKey(part.ID)));
+                present,
+                health,
+                present && state.Comp.BleedRate > 0f && !state.Comp.BleedSuppressed));
         }
 
         _targeting.Zones = zones;

@@ -13,9 +13,9 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Client._VanGuard.Medicine.Anatomy;
 
-public readonly record struct PartVisual(UIBox2 Box, Color BaseColor, Color DamageColor, bool Bleeding);
+public readonly record struct PartVisual(UIBox2 Box, string Part, Color BaseColor, Color DamageColor, bool Bleeding);
 
-public readonly record struct TargetZone(string Part, UIBox2 Box, bool Enabled);
+public readonly record struct TargetZone(string Part, UIBox2 Box, bool Enabled, float Health, bool Bleeding);
 
 /// <summary>
 ///     Procedurally drawn damage doll. Layout, colors and part set come from anatomy prototypes
@@ -48,9 +48,22 @@ public sealed class AnatomyDollControl : Control
             var topLeft = origin + new Vector2(visual.Box.Left, visual.Box.Top) * scale;
             var bottomRight = origin + new Vector2(visual.Box.Right, visual.Box.Bottom) * scale;
             var box = new UIBox2(topLeft, bottomRight);
+            var round = IsRound(visual.Part);
 
-            handle.DrawRect(box, visual.BaseColor);
-            handle.DrawRect(box, visual.DamageColor.WithAlpha(0.65f));
+            if (round)
+            {
+                var center = (topLeft + bottomRight) / 2f;
+                var radius = MathF.Min(box.Width, box.Height) / 2f;
+                handle.DrawCircle(center, radius, visual.BaseColor);
+                handle.DrawCircle(center, radius, visual.DamageColor.WithAlpha(0.65f));
+                handle.DrawCircle(center, radius, visual.BaseColor.WithAlpha(0.9f), false);
+            }
+            else
+            {
+                handle.DrawRect(box, visual.BaseColor);
+                handle.DrawRect(box, visual.DamageColor.WithAlpha(0.65f));
+                DrawBorder(handle, box, visual.BaseColor.WithAlpha(0.9f), 1f);
+            }
 
             if (!visual.Bleeding)
                 continue;
@@ -58,6 +71,19 @@ public sealed class AnatomyDollControl : Control
             var dot = new UIBox2(box.Right - 3f, box.Bottom - 3f, box.Right, box.Bottom);
             handle.DrawRect(dot, Color.FromHex("#b91c1c"));
         }
+    }
+
+    private static bool IsRound(string part)
+    {
+        return part is "Head" or "HandLeft" or "HandRight" or "FootLeft" or "FootRight";
+    }
+
+    internal static void DrawBorder(DrawingHandleScreen handle, UIBox2 box, Color color, float width)
+    {
+        handle.DrawRect(new UIBox2(box.Left, box.Top, box.Right, box.Top + width), color);
+        handle.DrawRect(new UIBox2(box.Left, box.Bottom - width, box.Right, box.Bottom), color);
+        handle.DrawRect(new UIBox2(box.Left, box.Top, box.Left + width, box.Bottom), color);
+        handle.DrawRect(new UIBox2(box.Right - width, box.Top, box.Right, box.Bottom), color);
     }
 }
 
@@ -108,15 +134,33 @@ public sealed class TargetingControl : Control
             var bottomRight = origin + new Vector2(zone.Box.Right, zone.Box.Bottom) * scale;
             var box = new UIBox2(topLeft, bottomRight);
 
-            var color = !zone.Enabled
-                ? Color.FromHex("#2b2f36")
-                : zone.Part == Selected
-                    ? Color.FromHex("#22c55e")
-                    : zone.Part == _hovered
-                        ? Color.FromHex("#facc15")
-                        : Color.FromHex("#64748b");
+            if (!zone.Enabled)
+            {
+                handle.DrawRect(box, Color.FromHex("#2b2f36"));
+                AnatomyDollControl.DrawBorder(handle, box, Color.FromHex("#15181d"), 1f);
+                continue;
+            }
 
-            handle.DrawRect(box, color);
+            var health = zone.Health;
+            var color = health > 0.66f
+                ? Color.FromHex("#22c55e")
+                : health > 0.33f
+                    ? Color.FromHex("#eab308")
+                    : Color.FromHex("#ef4444");
+
+            handle.DrawRect(box, color.WithAlpha(0.55f));
+            AnatomyDollControl.DrawBorder(handle, box, color, 1f);
+
+            if (zone.Part == Selected)
+                AnatomyDollControl.DrawBorder(handle, box, Color.FromHex("#4ade80"), 2f);
+            else if (zone.Part == _hovered)
+                AnatomyDollControl.DrawBorder(handle, box, Color.White, 2f);
+
+            if (zone.Bleeding)
+            {
+                var dot = new UIBox2(box.Right - 4f, box.Bottom - 4f, box.Right, box.Bottom);
+                handle.DrawRect(dot, Color.FromHex("#b91c1c"));
+            }
         }
     }
 
@@ -128,6 +172,18 @@ public sealed class TargetingControl : Control
             return;
 
         _hovered = hovered;
+
+        if (hovered == null)
+        {
+            ToolTip = null;
+            return;
+        }
+
+        var zone = Zones.FirstOrDefault(z => z.Part == hovered);
+        var name = Loc.GetString($"vg-anatomy-part-{hovered.ToLowerInvariant()}");
+        ToolTip = zone.Enabled
+            ? $"{name} — {(int) (zone.Health * 100f)}%"
+            : $"{name} ({Loc.GetString("vg-targeting-unavailable")})";
     }
 
     protected override void KeyBindDown(GUIBoundKeyEventArgs args)
