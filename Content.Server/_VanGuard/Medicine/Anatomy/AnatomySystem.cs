@@ -1,0 +1,501 @@
+using System.Linq;
+using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared._VanGuard.Medicine.Targeting;
+using Content.Shared._VanGuard.Medicine.Surgery;
+using Content.Shared.Body;
+using Content.Shared.Body.Components;
+using Content.Shared.Damage;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Markings;
+using Content.Shared.Humanoid.Prototypes;
+using Content.Server._VanGuard.Medicine.Blood;
+using Robust.Shared.Containers;
+using Robust.Shared.Prototypes;
+
+namespace Content.Server._VanGuard.Medicine.Anatomy;
+
+/// <summary>
+///     Builds and maintains the anatomical model of a body.
+/// </summary>
+/// <remarks>
+///     The model is derived from the organs that actually exist in the body, so it can never
+///     disagree with <see cref="BodyComponent"/> about which parts are present. Species-specific
+///     parts are grown on demand from a <see cref="AnatomyProfilePrototype"/>.
+/// </remarks>
+public sealed partial class AnatomySystem : EntitySystem
+{
+    [Dependency] private SharedContainerSystem _container = default!;
+    [Dependency] private OrganRelationSystem _relations = default!;
+    [Dependency] private SharedVisualBodySystem _visualBody = default!;
+    [Dependency] private SharedUserInterfaceSystem _ui = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private BloodTypeSystem _bloodType = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    private readonly Dictionary<ProtoId<OrganCategoryPrototype>, ProtoId<AnatomyPartPrototype>> _partByCategory = new();
+    private readonly Dictionary<string, ProtoId<AnatomyProfilePrototype>> _profilesBySpecies = new();
+    private ProtoId<AnatomyProfilePrototype>? _fallbackProfile;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<HumanoidProfileComponent, MapInitEvent>(OnMapInit);
+        SubscribeLocalEvent<MedicalAnatomyComponent, ComponentInit>(OnAnatomyInit);
+        SubscribeLocalEvent<MedicalAnatomyComponent, ComponentStartup>(OnAnatomyStartup);
+        SubscribeLocalEvent<MedicalAnatomyComponent, PartSeveredEvent>(OnPartSevered);
+        SubscribeLocalEvent<MedicalAnatomyComponent, PartAttachedEvent>(OnPartAttached);
+        SubscribeLocalEvent<BodyComponent, OrganInsertedIntoEvent>(OnOrganInserted);
+        SubscribeLocalEvent<BodyComponent, OrganRemovedFromEvent>(OnOrganRemoved);
+
+        CachePrototypes();
+    }
+
+    private void CachePrototypes()
+    {
+        _partByCategory.Clear();
+        _profilesBySpecies.Clear();
+        _fallbackProfile = null;
+
+        foreach (var part in _proto.EnumeratePrototypes<AnatomyPartPrototype>())
+            _partByCategory.TryAdd(part.Category, part.ID);
+
+        foreach (var profile in _proto.EnumeratePrototypes<AnatomyProfilePrototype>())
+        {
+            if (profile.Species.Count == 0 && _fallbackProfile == null)
+                _fallbackProfile = profile.ID;
+
+            foreach (var species in profile.Species)
+                _profilesBySpecies.TryAdd(species.Id, profile.ID);
+        }
+    }
+
+    private void OnMapInit(Entity<HumanoidProfileComponent> ent, ref MapInitEvent args)
+    {
+        EnsureAnatomy(ent.Owner);
+    }
+
+    private void OnAnatomyStartup(Entity<MedicalAnatomyComponent> ent, ref ComponentStartup args)
+    {
+        EnsureAnatomy(ent.Owner);
+    }
+
+    /// <summary>
+    ///     Raised when a part is severed. The engine allows only one subscription per component and
+    ///     event pair, so this system is the single subscriber and re-exposes the event to other
+    ///     systems through plain C# events.
+    /// </summary>
+    public event Action<EntityUid, ProtoId<AnatomyPartPrototype>>? PartSevered;
+
+    public event Action<EntityUid, ProtoId<AnatomyPartPrototype>>? PartAttached;
+
+    private void OnPartSevered(Entity<MedicalAnatomyComponent> ent, ref PartSeveredEvent args)
+    {
+        PartSevered?.Invoke(args.Body, args.Part);
+    }
+
+    private void OnPartAttached(Entity<MedicalAnatomyComponent> ent, ref PartAttachedEvent args)
+    {
+        PartAttached?.Invoke(args.Body, args.Part);
+    }
+
+    private void OnAnatomyInit(Entity<MedicalAnatomyComponent> ent, ref ComponentInit args)
+    {
+        EnsureAnatomy(ent.Owner);
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        _speciesCheckAccumulator += frameTime;
+        if (_speciesCheckAccumulator < 1f)
+            return;
+
+        _speciesCheckAccumulator = 0f;
+        var query = EntityQueryEnumerator<MedicalAnatomyComponent, HumanoidProfileComponent>();
+        while (query.MoveNext(out var uid, out var anatomy, out var profile))
+        {
+            if (anatomy.Profile is null)
+            {
+                EnsureAnatomy(uid, out anatomy);
+                continue;
+            }
+
+            if (anatomy.AppliedSpecies == profile.Species.Id)
+                continue;
+
+            Build(uid, anatomy);
+        }
+    }
+
+    private float _speciesCheckAccumulator;
+
+    private void OnOrganInserted(Entity<BodyComponent> ent, ref OrganInsertedIntoEvent args)
+    {
+        if (!TryComp<MedicalAnatomyComponent>(ent, out var anatomy))
+            return;
+
+        RefreshPart(ent, args.Organ, anatomy);
+    }
+
+    private void OnOrganRemoved(Entity<BodyComponent> ent, ref OrganRemovedFromEvent args)
+    {
+        if (!TryComp<MedicalAnatomyComponent>(ent, out var anatomy))
+            return;
+
+        if (TryComp<MedicalPartComponent>(args.Organ, out var part))
+        {
+            anatomy.Parts.Remove(part.Part);
+            part.Integrity = 0f;
+            Dirty(args.Organ, part);
+        }
+    }
+
+    /// <summary>
+    ///     Ensures an entity has a valid anatomy. Safe to call from any medical entry point; the
+    ///     call is cheap when the model is already built.
+    /// </summary>
+    public bool EnsureAnatomy(EntityUid body)
+    {
+        return EnsureAnatomy(body, out _);
+    }
+
+    public bool EnsureAnatomy(EntityUid body, out MedicalAnatomyComponent anatomy)
+    {
+        if (TryComp<MedicalAnatomyComponent>(body, out anatomy!))
+        {
+            if (anatomy.Profile is not null)
+            {
+                if (!SpeciesChanged(body, anatomy))
+                    return true;
+            }
+        }
+        else
+        {
+            if (!HasComp<HumanoidProfileComponent>(body) || !HasComp<BodyComponent>(body))
+                return false;
+
+            anatomy = EnsureComp<MedicalAnatomyComponent>(body);
+
+            // ComponentStartup may have already built the model synchronously.
+            if (anatomy.Profile is not null)
+                return true;
+        }
+
+        if (anatomy.Initializing)
+            return anatomy.Profile is not null;
+
+        anatomy.Initializing = true;
+        try
+        {
+            Build(body, anatomy);
+        }
+        finally
+        {
+            anatomy.Initializing = false;
+        }
+
+        return anatomy.Profile is not null;
+    }
+
+    private void Build(EntityUid body, MedicalAnatomyComponent anatomy)
+    {
+        if (!TryComp<BodyComponent>(body, out var bodyComp) || bodyComp.Organs == null)
+            return;
+
+        var profileId = ResolveProfile(body);
+        if (profileId is not { } id)
+            return;
+
+        var profile = _proto.Index(id);
+
+        anatomy.Profile = id;
+        anatomy.AppliedSpecies = TryComp<HumanoidProfileComponent>(body, out var humanoidProfile)
+            ? humanoidProfile.Species.Id
+            : null;
+        GrowAugments(body, bodyComp, profile);
+
+        anatomy.Parts.Clear();
+        foreach (var part in _proto.EnumeratePrototypes<AnatomyPartPrototype>())
+        {
+            var organ = FindOrgan(bodyComp, part.Category);
+            if (organ is not { } organUid)
+                continue;
+
+            var partComp = EnsureComp<MedicalPartComponent>(organUid);
+            partComp.Part = part.ID;
+            partComp.MaxIntegrity = part.MaxIntegrity;
+            partComp.Integrity = Math.Max(0f, part.MaxIntegrity - partComp.Damage.GetTotal().Float());
+            Dirty(organUid, partComp);
+            anatomy.Parts[part.ID] = organUid;
+        }
+
+        EnsureComp<TargetingComponent>(body);
+        _bloodType.EnsureType(body);
+        EnsureSurgeryUi(body);
+        Dirty(body, anatomy);
+    }
+
+    private bool SpeciesChanged(EntityUid body, MedicalAnatomyComponent anatomy)
+    {
+        if (!TryComp<HumanoidProfileComponent>(body, out var humanoid))
+            return true;
+
+        return anatomy.AppliedSpecies != humanoid.Species.Id;
+    }
+
+    private ProtoId<AnatomyProfilePrototype>? ResolveProfile(EntityUid body)
+    {
+        if (TryComp<HumanoidProfileComponent>(body, out var humanoid))
+        {
+            if (_profilesBySpecies.TryGetValue(humanoid.Species.Id, out var profile))
+                return profile;
+        }
+
+        return _fallbackProfile;
+    }
+
+    private void GrowAugments(EntityUid body, BodyComponent bodyComp, AnatomyProfilePrototype profile)
+    {
+        if (!TryComp<HumanoidProfileComponent>(body, out var humanoid))
+            return;
+
+        var xform = Transform(body);
+        var coords = xform.Coordinates;
+
+        foreach (var augment in profile.Augments)
+        {
+            if (FindOrgan(bodyComp, augment.Category) != null)
+                continue;
+
+            if (augment.Species.Count > 0 && !augment.Species.Contains(humanoid.Species))
+                continue;
+
+            var organ = Spawn(augment.Organ, coords);
+            if (!_container.Insert(organ, bodyComp.Organs!, containerXform: xform))
+            {
+                Log.Error($"Failed to insert anatomical augment {augment.Organ} into {ToPrettyString(body)}.");
+                Del(organ);
+                continue;
+            }
+
+            EntityUid? parent = null;
+            if (augment.AttachTo is { } attachTo && TryGetPartByProto(body, attachTo, out var parentOrgan))
+                parent = parentOrgan;
+            else if (FindOrgan(bodyComp, new ProtoId<OrganCategoryPrototype>("Torso")) is { } torso)
+                parent = torso;
+
+            if (parent is { } parentUid && HasComp<ParentOrganComponent>(parentUid) && HasComp<ChildOrganComponent>(organ))
+                _relations.Relate(parentUid, organ);
+        }
+    }
+
+    private EntityUid? FindOrgan(BodyComponent body, ProtoId<OrganCategoryPrototype> category)
+    {
+        foreach (var organ in body.Organs?.ContainedEntities ?? [])
+        {
+            if (TryComp<OrganComponent>(organ, out var organComp) && organComp.Category == category)
+                return organ;
+        }
+
+        return null;
+    }
+
+    private void RefreshPart(EntityUid body, EntityUid organ, MedicalAnatomyComponent anatomy)
+    {
+        if (!TryComp<OrganComponent>(organ, out var organComp) || organComp.Category is not { } category)
+            return;
+
+        if (!_partByCategory.TryGetValue(category, out var partId))
+            return;
+
+        var part = EnsureComp<MedicalPartComponent>(organ);
+        part.Part = partId;
+        var proto = _proto.Index(partId);
+        part.MaxIntegrity = proto.MaxIntegrity;
+        part.Integrity = Math.Max(0f, proto.MaxIntegrity - part.Damage.GetTotal().Float());
+        Dirty(organ, part);
+        anatomy.Parts[partId] = organ;
+        Dirty(body, anatomy);
+    }
+
+    private void EnsureSurgeryUi(EntityUid body)
+    {
+        EnsureComp<UserInterfaceComponent>(body);
+        _ui.SetUi(body, SurgeryUiKey.Key, new InterfaceData("SurgeryBoundUserInterface"));
+    }
+
+    /// <summary>
+    ///     Returns the organ that currently represents the given part.
+    /// </summary>
+    public bool TryGetPart(EntityUid body, ProtoId<AnatomyPartPrototype> part, out EntityUid organ)
+    {
+        organ = EntityUid.Invalid;
+        if (!EnsureAnatomy(body, out var anatomy))
+            return false;
+
+        if (!anatomy.Parts.TryGetValue(part, out organ))
+            return false;
+
+        return !TryComp<MedicalPartComponent>(organ, out var partComp) || !partComp.Severed;
+    }
+
+    public bool TryGetPartByProto(EntityUid body, ProtoId<AnatomyPartPrototype> part, out EntityUid organ)
+    {
+        return TryGetPart(body, part, out organ);
+    }
+
+    /// <summary>
+    ///     Returns the organ that currently represents the given part, even if it is severed.
+    /// </summary>
+    public bool TryGetPartOrgan(EntityUid body, ProtoId<AnatomyPartPrototype> part, out EntityUid organ)
+    {
+        organ = EntityUid.Invalid;
+        return EnsureAnatomy(body, out var anatomy) && anatomy.Parts.TryGetValue(part, out organ);
+    }
+
+    public IEnumerable<(ProtoId<AnatomyPartPrototype> Part, EntityUid Organ, MedicalPartComponent Comp)> EnumerateParts(EntityUid body)
+    {
+        if (!EnsureAnatomy(body, out var anatomy))
+            yield break;
+
+        foreach (var (part, organ) in anatomy.Parts.ToArray())
+        {
+            if (!TryComp<MedicalPartComponent>(organ, out var comp))
+                continue;
+
+            yield return (part, organ, comp);
+        }
+    }
+
+    /// <summary>
+    ///     Returns the anatomy profile currently applied to a body.
+    /// </summary>
+    public AnatomyProfilePrototype? GetProfile(EntityUid body)
+    {
+        if (!EnsureAnatomy(body, out var anatomy) || anatomy.Profile is not { } profileId)
+            return null;
+
+        return _proto.Index(profileId);
+    }
+
+    /// <summary>
+    ///     Severes a part from the body, transferring its damage to the body's unattributed pool so
+    ///     that total health does not change.
+    /// </summary>
+    public bool SeverPart(EntityUid body, EntityUid organ, MedicalAnatomyComponent anatomy, MedicalPartComponent part)
+    {
+        if (part.Severed)
+            return false;
+
+        if (!TryComp<BodyComponent>(body, out var bodyComp) || bodyComp.Organs == null)
+            return false;
+
+        if (!_container.Remove(organ, bodyComp.Organs))
+            return false;
+
+        _relations.Orphan(organ);
+
+        // Damage is moved to the body so that amputating a destroyed limb does not heal the patient.
+        anatomy.Unattributed = anatomy.Unattributed + part.Damage;
+        AnatomyData.ClampNonNegative(anatomy.Unattributed);
+        part.Damage = new DamageSpecifier();
+        part.BleedRate = 0f;
+        part.Integrity = 0f;
+        part.Severed = true;
+        part.Disabled = false;
+
+        ClearMarkings(body, part);
+
+        var xform = Transform(organ);
+        _transform.SetCoordinates(organ, Transform(body).Coordinates);
+        _transform.AttachToGridOrMap(organ);
+
+        anatomy.Parts.Remove(part.Part);
+        Dirty(body, anatomy);
+        Dirty(organ, part);
+
+        var severedEv = new PartSeveredEvent(body, organ, part.Part);
+        RaiseLocalEvent(body, ref severedEv);
+        return true;
+    }
+
+    /// <summary>
+    ///     Reattaches a severed organ to a body.
+    /// </summary>
+    public bool AttachPart(EntityUid body, EntityUid organ, MedicalAnatomyComponent anatomy, MedicalPartComponent part)
+    {
+        if (!part.Severed)
+            return false;
+
+        if (!TryComp<BodyComponent>(body, out var bodyComp) || bodyComp.Organs == null)
+            return false;
+
+        if (!_container.Insert(organ, bodyComp.Organs, containerXform: Transform(body)))
+            return false;
+
+        var proto = _proto.Index(part.Part);
+        EntityUid? parent = null;
+        if (proto.Parent is { } parentPart && TryGetPart(body, parentPart, out var parentOrgan))
+            parent = parentOrgan;
+        else if (FindOrgan(bodyComp, new ProtoId<OrganCategoryPrototype>("Torso")) is { } torso)
+            parent = torso;
+
+        if (parent is { } parentUid && HasComp<ParentOrganComponent>(parentUid) && HasComp<ChildOrganComponent>(organ))
+            _relations.Relate(parentUid, organ);
+
+        part.Severed = false;
+        part.Disabled = false;
+        part.Damage = new DamageSpecifier();
+        part.Integrity = proto.MaxIntegrity;
+        part.MaxIntegrity = proto.MaxIntegrity;
+
+        RestoreMarkings(body, part);
+
+        anatomy.Parts[part.Part] = organ;
+        Dirty(body, anatomy);
+        Dirty(organ, part);
+
+        var attachedEv = new PartAttachedEvent(body, organ, part.Part);
+        RaiseLocalEvent(body, ref attachedEv);
+        return true;
+    }
+
+    private void ClearMarkings(EntityUid body, MedicalPartComponent part)
+    {
+        var proto = _proto.Index(part.Part);
+        if (proto.MarkingLayer is not { } layer)
+            return;
+
+        if (!TryComp<VisualBodyComponent>(body, out var visualBody))
+            return;
+
+        if (!_visualBody.TryGatherMarkingsData((body, visualBody), new HashSet<HumanoidVisualLayers> { layer },
+                out _, out _, out var applied))
+            return;
+
+        var torso = "Torso";
+        if (!applied.TryGetValue(new ProtoId<OrganCategoryPrototype>(torso), out var layers) || !layers.TryGetValue(layer, out var markings))
+            return;
+
+        part.SeveredMarkings[layer] = new List<Marking>(markings);
+        _visualBody.ApplyMarkings(body, new()
+        {
+            { new ProtoId<OrganCategoryPrototype>(torso), new() { { layer, new List<Marking>() } } },
+        });
+    }
+
+    private void RestoreMarkings(EntityUid body, MedicalPartComponent part)
+    {
+        if (part.SeveredMarkings.Count == 0)
+            return;
+
+        var layers = new Dictionary<HumanoidVisualLayers, List<Marking>>(part.SeveredMarkings);
+        part.SeveredMarkings.Clear();
+        _visualBody.ApplyMarkings(body, new()
+        {
+            { new ProtoId<OrganCategoryPrototype>("Torso"), layers },
+        });
+    }
+}

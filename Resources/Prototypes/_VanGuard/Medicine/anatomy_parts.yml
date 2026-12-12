@@ -1,0 +1,176 @@
+# Anatomical parts. Positions are in canvas units of the damage doll (64x96) and the
+# targeting widget (96x96). New parts only require data here, an organ prototype with the
+# matching category, and a locale entry.
+
+- type: vgAnatomyPart
+  id: Torso
+  category: Torso
+  hitWeight: 40
+  maxIntegrity: 150
+  severable: false
+  vital: true
+  damageMultiplier: 1
+  dollOffset: 24, 30
+  dollSize: 16, 24
+  dollLayer: 10
+  dollColor: "#8b95a5"
+  targetOffset: 34, 30
+  targetSize: 28, 26
+
+- type: vgAnatomyPart
+  id: Head
+  category: Head
+  parent: Torso
+  fallback: Torso
+  hitWeight: 12
+  maxIntegrity: 100
+  vital: true
+  damageMultiplier: 1.25
+  dollOffset: 26, 12
+  dollSize: 12, 12
+  dollLayer: 12
+  dollColor: "#9aa5b1"
+  targetOffset: 38, 10
+  targetSize: 20, 18
+
+- type: vgAnatomyPart
+  id: ArmLeft
+  category: ArmLeft
+  parent: Torso
+  fallback: Torso
+  hitWeight: 8
+  maxIntegrity: 80
+  dollOffset: 14, 32
+  dollSize: 6, 20
+  dollLayer: 9
+  dollColor: "#7f8b99"
+  targetOffset: 18, 32
+  targetSize: 14, 24
+
+- type: vgAnatomyPart
+  id: ArmRight
+  category: ArmRight
+  parent: Torso
+  fallback: Torso
+  hitWeight: 8
+  maxIntegrity: 80
+  dollOffset: 44, 32
+  dollSize: 6, 20
+  dollLayer: 9
+  dollColor: "#7f8b99"
+  targetOffset: 64, 32
+  targetSize: 14, 24
+
+- type: vgAnatomyPart
+  id: HandLeft
+  category: HandLeft
+  parent: ArmLeft
+  fallback: ArmLeft
+  hitWeight: 4
+  maxIntegrity: 40
+  dollOffset: 12, 52
+  dollSize: 6, 6
+  dollLayer: 9
+  dollColor: "#6f7b88"
+  targetOffset: 14, 56
+  targetSize: 14, 10
+
+- type: vgAnatomyPart
+  id: HandRight
+  category: HandRight
+  parent: ArmRight
+  fallback: ArmRight
+  hitWeight: 4
+  maxIntegrity: 40
+  dollOffset: 46, 52
+  dollSize: 6, 6
+  dollLayer: 9
+  dollColor: "#6f7b88"
+  targetOffset: 68, 56
+  targetSize: 14, 10
+
+- type: vgAnatomyPart
+  id: LegLeft
+  category: LegLeft
+  parent: Torso
+  fallback: Torso
+  hitWeight: 10
+  maxIntegrity: 80
+  dollOffset: 26, 54
+  dollSize: 6, 20
+  dollLayer: 8
+  dollColor: "#7f8b99"
+  targetOffset: 34, 58
+  targetSize: 12, 22
+
+- type: vgAnatomyPart
+  id: LegRight
+  category: LegRight
+  parent: Torso
+  fallback: Torso
+  hitWeight: 10
+  maxIntegrity: 80
+  dollOffset: 32, 54
+  dollSize: 6, 20
+  dollLayer: 8
+  dollColor: "#7f8b99"
+  targetOffset: 50, 58
+  targetSize: 12, 22
+
+- type: vgAnatomyPart
+  id: FootLeft
+  category: FootLeft
+  parent: LegLeft
+  fallback: LegLeft
+  hitWeight: 5
+  maxIntegrity: 40
+  dollOffset: 24, 74
+  dollSize: 6, 5
+  dollLayer: 8
+  dollColor: "#6f7b88"
+  targetOffset: 30, 80
+  targetSize: 14, 10
+
+- type: vgAnatomyPart
+  id: FootRight
+  category: FootRight
+  parent: LegRight
+  fallback: LegRight
+  hitWeight: 5
+  maxIntegrity: 40
+  dollOffset: 34, 74
+  dollSize: 6, 5
+  dollLayer: 8
+  dollColor: "#6f7b88"
+  targetOffset: 52, 80
+  targetSize: 14, 10
+
+- type: vgAnatomyPart
+  id: Tail
+  category: Tail
+  parent: Torso
+  fallback: Torso
+  hitWeight: 2
+  maxIntegrity: 35
+  markingLayer: Tail
+  dollOffset: 42, 58
+  dollSize: 8, 18
+  dollLayer: 5
+  dollColor: "#8a6f5a"
+  targetOffset: 74, 60
+  targetSize: 16, 22
+
+- type: vgAnatomyPart
+  id: Wing
+  category: Wing
+  parent: Torso
+  fallback: Torso
+  hitWeight: 1
+  maxIntegrity: 35
+  markingLayer: Tail
+  dollOffset: 10, 24
+  dollSize: 44, 20
+  dollLayer: 1
+  dollColor: "#a3b1c2"
+  targetOffset: 6, 28
+  targetSize: 24, 26

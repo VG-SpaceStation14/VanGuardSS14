@@ -1,0 +1,513 @@
+using System.Linq;
+using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared._VanGuard.Medicine.Surgery;
+using Content.Shared.Damage;
+using Content.Shared.DoAfter;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
+using Content.Shared.Popups;
+using Content.Shared.Verbs;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
+
+namespace Content.Server._VanGuard.Medicine.Surgery;
+
+/// <summary>
+///     Server-authoritative surgical operations.
+/// </summary>
+/// <remarks>
+///     A procedure is a list of steps; a step is a do-after that applies data driven effects.
+///     The session owns the progress, while physical surgical states live on
+///     <see cref="MedicalPartComponent.SurgeryState"/>. Everything the client sends is validated
+///     again here: the patient, the part, the states, the held tool and the distance.
+/// </remarks>
+public sealed partial class SurgerySystem : EntitySystem
+{
+    [Dependency] private Anatomy.AnatomySystem _anatomy = default!;
+    [Dependency] private Anatomy.AnatomyDamageSystem _anatomyDamage = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private SharedUserInterfaceSystem _ui = default!;
+    [Dependency] private SharedHandsSystem _hands = default!;
+    [Dependency] private SharedInteractionSystem _interaction = default!;
+    [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SharedDoAfterSystem _doAfter = default!;
+    [Dependency] private IGameTiming _timing = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<MedicalAnatomyComponent, GetVerbsEvent<InteractionVerb>>(OnGetVerbs);
+        SubscribeLocalEvent<MedicalAnatomyComponent, BoundUIOpenedEvent>(OnUiOpened);
+        SubscribeLocalEvent<MedicalAnatomyComponent, SurgeryPerformMessage>(OnPerform);
+        SubscribeLocalEvent<MedicalAnatomyComponent, SurgeryDoAfterEvent>(OnStepDoAfter);
+        SubscribeLocalEvent<SurgerySessionComponent, ComponentShutdown>(OnSessionShutdown);
+
+        _anatomy.PartSevered += OnPartSevered;
+        _anatomy.PartAttached += OnPartAttached;
+    }
+
+    private void OnGetVerbs(Entity<MedicalAnatomyComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+    {
+        if (!args.CanAccess || !args.CanInteract || args.Using is not { } used)
+            return;
+
+        if (!HasComp<VGSurgeryToolComponent>(used))
+            return;
+
+        if (!_anatomy.EnsureAnatomy(ent, out _))
+            return;
+
+        var user = args.User;
+        args.Verbs.Add(new InteractionVerb
+        {
+            Text = Loc.GetString("vg-surgery-verb"),
+            Act = () =>
+            {
+                if (!_interaction.InRangeUnobstructed(user, ent.Owner, popup: true))
+                    return;
+
+                _ui.TryOpenUi(ent.Owner, SurgeryUiKey.Key, user);
+            },
+        });
+    }
+
+    private void OnUiOpened(Entity<MedicalAnatomyComponent> ent, ref BoundUIOpenedEvent args)
+    {
+        SendState(ent, args.Actor);
+    }
+
+    private void OnPartSevered(EntityUid body, ProtoId<AnatomyPartPrototype> part)
+    {
+        if (!TryComp<MedicalAnatomyComponent>(body, out var anatomy))
+            return;
+
+        CancelSession((body, anatomy), null);
+        RefreshOpenUis((body, anatomy));
+    }
+
+    private void OnPartAttached(EntityUid body, ProtoId<AnatomyPartPrototype> part)
+    {
+        if (TryComp<MedicalAnatomyComponent>(body, out var anatomy))
+            RefreshOpenUis((body, anatomy));
+    }
+
+    private void OnSessionShutdown(Entity<SurgerySessionComponent> ent, ref ComponentShutdown args)
+    {
+        if (TryComp<MedicalAnatomyComponent>(ent, out var anatomy))
+            RefreshOpenUis((ent.Owner, anatomy));
+    }
+
+    private void OnPerform(Entity<MedicalAnatomyComponent> ent, ref SurgeryPerformMessage args)
+    {
+        var user = args.Actor;
+        if (!Exists(user) || !_anatomy.EnsureAnatomy(ent, out var anatomy))
+            return;
+
+        if (!IsInRange(user, ent))
+            return;
+
+        if (!_proto.TryIndex<AnatomyPartPrototype>(args.Part, out var partProto)
+            || !_proto.TryIndex<SurgeryProcedurePrototype>(args.Procedure, out var procedure))
+            return;
+
+        if (!ProcedureAllowed(ent, anatomy, partProto, procedure, user, out var organ))
+        {
+            _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
+            return;
+        }
+
+        SurgerySessionComponent session;
+        if (TryComp<SurgerySessionComponent>(ent, out var existing))
+        {
+            // The surgeon must be able to switch tools between steps and resume the same operation.
+            if (existing.Surgeon != user || existing.Part != partProto.ID || existing.Procedure != procedure.ID)
+            {
+                _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
+                return;
+            }
+
+            session = existing;
+        }
+        else
+        {
+            session = EnsureComp<SurgerySessionComponent>(ent);
+            session.Surgeon = user;
+            session.Part = partProto.ID;
+            session.Procedure = procedure.ID;
+            session.StepIndex = 0;
+            session.StartedAt = _timing.CurTime;
+        }
+
+        if (!StartStep(ent, anatomy, session, procedure, partProto, organ, user))
+        {
+            _popup.PopupEntity(Loc.GetString("vg-surgery-need-tool"), ent, user);
+            UpdateUi(ent, user);
+            return;
+        }
+
+        UpdateUi(ent, user);
+    }
+
+    private bool ProcedureAllowed(
+        EntityUid body,
+        MedicalAnatomyComponent anatomy,
+        AnatomyPartPrototype part,
+        SurgeryProcedurePrototype procedure,
+        EntityUid user,
+        out EntityUid? organ)
+    {
+        organ = null;
+        if (procedure.TargetParts.Count > 0 && !procedure.TargetParts.Contains(part.ID))
+            return false;
+
+        var attached = _anatomy.TryGetPart(body, part.ID, out var organUid);
+        if (attached)
+        {
+            if (procedure.RequiresSevered)
+                return false;
+
+            organ = organUid;
+        }
+        else
+        {
+            if (!procedure.RequiresSevered || procedure.RequiresAttached)
+                return false;
+        }
+
+        if (procedure.RequiresHeldPart && !TryGetHeldOrgan(user, part, out _))
+            return false;
+
+        return true;
+    }
+
+    private bool StartStep(
+        Entity<MedicalAnatomyComponent> ent,
+        MedicalAnatomyComponent anatomy,
+        SurgerySessionComponent session,
+        SurgeryProcedurePrototype procedure,
+        AnatomyPartPrototype part,
+        EntityUid? organ,
+        EntityUid user)
+    {
+        if (session.StepIndex >= procedure.Steps.Count)
+        {
+            CompleteSession(ent, procedure);
+            return true;
+        }
+
+        if (!_proto.TryIndex(procedure.Steps[session.StepIndex], out var step))
+        {
+            CancelSession(ent, user);
+            return false;
+        }
+
+        if (organ is { } organUid && TryComp<MedicalPartComponent>(organUid, out var partComp))
+        {
+            if (!StatesValid(partComp, step))
+            {
+                CancelSession(ent, user);
+                return false;
+            }
+        }
+
+        if (!TryGetTool(user, step.Tool, out var tool))
+            return false;
+
+        var toolComp = Comp<VGSurgeryToolComponent>(tool);
+        var duration = TimeSpan.FromSeconds(step.Duration * Math.Max(0.1f, toolComp.Speed));
+
+        var doAfter = new DoAfterArgs(EntityManager, user, duration, new SurgeryDoAfterEvent(), ent, target: ent, used: tool)
+        {
+            BreakOnMove = true,
+            BreakOnDamage = true,
+            NeedHand = true,
+            DistanceThreshold = 2f,
+            DuplicateCondition = DuplicateConditions.SameEvent,
+            CancelDuplicate = true,
+        };
+
+        if (!_doAfter.TryStartDoAfter(doAfter))
+            return false;
+
+        _popup.PopupEntity(Loc.GetString("vg-surgery-start", ("step", Loc.GetString(step.Name))), ent, user);
+        return true;
+    }
+
+    private bool StatesValid(MedicalPartComponent part, SurgeryStepPrototype step)
+    {
+        if (step.RequiredStates != SurgeryStateFlags.None
+            && (part.SurgeryState & step.RequiredStates) != step.RequiredStates)
+            return false;
+
+        if (step.BlockedStates != SurgeryStateFlags.None
+            && (part.SurgeryState & step.BlockedStates) != 0)
+            return false;
+
+        return true;
+    }
+
+    private void OnStepDoAfter(Entity<MedicalAnatomyComponent> ent, ref SurgeryDoAfterEvent args)
+    {
+        if (!TryComp<SurgerySessionComponent>(ent, out var session))
+            return;
+
+        var surgeon = session.Surgeon;
+        if (surgeon is not { } user || args.User != user)
+            return;
+
+        if (args.Cancelled || args.Handled)
+        {
+            CancelSession(ent, user);
+            UpdateUi(ent, user);
+            return;
+        }
+
+        if (!IsInRange(user, ent) || !_anatomy.EnsureAnatomy(ent, out var anatomy))
+        {
+            CancelSession(ent, user);
+            return;
+        }
+
+        if (!_proto.TryIndex(session.Procedure, out var procedure)
+            || !_proto.TryIndex(session.Part, out var part)
+            || session.StepIndex >= procedure.Steps.Count
+            || !_proto.TryIndex(procedure.Steps[session.StepIndex], out var step))
+        {
+            CancelSession(ent, user);
+            return;
+        }
+
+        if (!ProcedureAllowed(ent, anatomy, part, procedure, user, out var organ))
+        {
+            CancelSession(ent, user);
+            return;
+        }
+
+        if (!TryGetTool(user, step.Tool, out var tool) || args.Used != tool)
+        {
+            CancelSession(ent, user);
+            return;
+        }
+
+        if (organ is { } organUid && TryComp<MedicalPartComponent>(organUid, out var partComp) && !StatesValid(partComp, step))
+        {
+            CancelSession(ent, user);
+            return;
+        }
+
+        args.Handled = true;
+
+        ApplyEffects(ent, anatomy, part, step, organ, user);
+        _popup.PopupEntity(Loc.GetString("vg-surgery-step-done", ("step", Loc.GetString(step.Name))), ent, user);
+
+        session.StepIndex++;
+
+        if (session.StepIndex >= procedure.Steps.Count)
+        {
+            CompleteSession(ent, procedure);
+            UpdateUi(ent, user);
+            return;
+        }
+
+        _anatomy.TryGetPart(ent, part.ID, out var nextOrgan);
+        if (!StartStep(ent, anatomy, session, procedure, part,
+                nextOrgan == default ? null : nextOrgan, user))
+            _popup.PopupEntity(Loc.GetString("vg-surgery-need-tool"), ent, user);
+
+        UpdateUi(ent, user);
+    }
+
+    private void ApplyEffects(
+        Entity<MedicalAnatomyComponent> ent,
+        MedicalAnatomyComponent anatomy,
+        AnatomyPartPrototype part,
+        SurgeryStepPrototype step,
+        EntityUid? organ,
+        EntityUid user)
+    {
+        foreach (var effectId in step.Effects)
+        {
+            if (!_proto.TryIndex(effectId, out var effect))
+                continue;
+
+            if (!_anatomy.TryGetPart(ent, part.ID, out var currentOrgan))
+                currentOrgan = default;
+
+            MedicalPartComponent? partComp = null;
+            if (currentOrgan != default)
+                TryComp(currentOrgan, out partComp);
+
+            var hasOrgan = partComp != null;
+
+            switch (effect.Kind)
+            {
+                case SurgeryEffectKind.SetStates:
+                    if (!hasOrgan)
+                        break;
+                    partComp!.SurgeryState |= effect.AddStates;
+                    partComp.SurgeryState &= ~effect.RemoveStates;
+                    Dirty(currentOrgan, partComp);
+                    break;
+
+                case SurgeryEffectKind.StopBleeding:
+                    if (!hasOrgan)
+                        break;
+                    partComp!.BleedRate = 0f;
+                    partComp.BleedSuppressed = true;
+                    Dirty(currentOrgan, partComp);
+                    break;
+
+                case SurgeryEffectKind.TendWounds:
+                    if (!effect.Damage.Empty)
+                        _anatomyDamage.TryChangePartDamage(ent, part.ID, -effect.Damage, user);
+                    break;
+
+                case SurgeryEffectKind.Damage:
+                    if (!effect.Damage.Empty)
+                        _anatomyDamage.TryChangePartDamage(ent, part.ID, effect.Damage, user);
+                    break;
+
+                case SurgeryEffectKind.SeverPart:
+                    if (hasOrgan)
+                        _anatomy.SeverPart(ent, currentOrgan, anatomy, partComp!);
+                    break;
+
+                case SurgeryEffectKind.AttachPart:
+                    if (TryGetHeldOrgan(user, part, out var held))
+                    {
+                        var heldPart = EnsureComp<MedicalPartComponent>(held);
+                        heldPart.Part = part.ID;
+                        heldPart.Severed = true;
+                        _hands.TryDrop(user, held, checkActionBlocker: false);
+                        _anatomy.AttachPart(ent, held, anatomy, heldPart);
+                    }
+                    break;
+            }
+        }
+    }
+
+    private void CompleteSession(Entity<MedicalAnatomyComponent> ent, SurgeryProcedurePrototype procedure)
+    {
+        if (TryComp<SurgerySessionComponent>(ent, out var session) && session.Surgeon is { } user)
+            _popup.PopupEntity(Loc.GetString("vg-surgery-complete", ("procedure", Loc.GetString(procedure.Name))), ent, user);
+
+        RemComp<SurgerySessionComponent>(ent);
+    }
+
+    private void CancelSession(Entity<MedicalAnatomyComponent> ent, EntityUid? user)
+    {
+        if (!TryComp<SurgerySessionComponent>(ent, out var session))
+            return;
+
+        if (user is { } actor && session.Surgeon == actor)
+            _popup.PopupEntity(Loc.GetString("vg-surgery-cancelled"), ent, actor);
+
+        RemComp<SurgerySessionComponent>(ent);
+    }
+
+    private bool TryGetTool(EntityUid user, ProtoId<SurgeryToolKindPrototype>? required, out EntityUid tool)
+    {
+        tool = default;
+        if (!_hands.TryGetActiveItem(user, out var held) || held is not { } heldUid)
+            return false;
+
+        if (!TryComp<VGSurgeryToolComponent>(heldUid, out var toolComp))
+            return false;
+
+        if (required is { } kind && toolComp.Kind != kind)
+            return false;
+
+        tool = heldUid;
+        return true;
+    }
+
+    private bool TryGetHeldOrgan(EntityUid user, AnatomyPartPrototype part, out EntityUid organ)
+    {
+        organ = default;
+        if (!_hands.TryGetActiveItem(user, out var held) || held is not { } heldUid)
+            return false;
+
+        if (!TryComp<Content.Shared.Body.OrganComponent>(heldUid, out var organComp))
+            return false;
+
+        if (organComp.Category != part.Category)
+            return false;
+
+        organ = heldUid;
+        return true;
+    }
+
+    private bool IsInRange(EntityUid user, EntityUid body)
+    {
+        return _interaction.InRangeUnobstructed(user, body, popup: true);
+    }
+
+    private List<SurgeryPartEntry> BuildState(EntityUid body, EntityUid user)
+    {
+        var parts = new List<SurgeryPartEntry>();
+
+        foreach (var part in _proto.EnumeratePrototypes<AnatomyPartPrototype>().OrderBy(p => p.ID))
+        {
+            var present = TryComp<MedicalAnatomyComponent>(body, out var anatomy)
+                && _anatomy.TryGetPart(body, part.ID, out _);
+
+            var procedures = new List<string>();
+
+            foreach (var procedure in _proto.EnumeratePrototypes<SurgeryProcedurePrototype>().OrderBy(p => p.Priority))
+            {
+                if (procedure.TargetParts.Count > 0 && !procedure.TargetParts.Contains(part.ID))
+                    continue;
+
+                if (present)
+                {
+                    if (procedure.RequiresSevered || procedure.RequiresHeldPart)
+                        continue;
+                }
+                else
+                {
+                    if (!procedure.RequiresSevered || procedure.RequiresAttached)
+                        continue;
+
+                    if (procedure.RequiresHeldPart && !TryGetHeldOrgan(user, part, out _))
+                        continue;
+                }
+
+                procedures.Add(procedure.ID);
+            }
+
+            if (procedures.Count == 0)
+                continue;
+
+            if (!TryComp<MedicalAnatomyComponent>(body, out anatomy))
+                continue;
+
+            parts.Add(new SurgeryPartEntry(part.ID, present, !present, procedures));
+            _ = anatomy;
+        }
+
+        return parts;
+    }
+
+    private void SendState(EntityUid body, EntityUid user)
+    {
+        _ui.SetUiState(body, SurgeryUiKey.Key, new SurgeryBuiState(BuildState(body, user)));
+    }
+
+    private void UpdateUi(EntityUid body, EntityUid user)
+    {
+        if (!_ui.IsUiOpen(body, SurgeryUiKey.Key, user))
+            return;
+
+        SendState(body, user);
+    }
+
+    private void RefreshOpenUis(Entity<MedicalAnatomyComponent> ent)
+    {
+        if (!HasComp<UserInterfaceComponent>(ent))
+            return;
+
+        foreach (var actor in _ui.GetActors((ent.Owner, (UserInterfaceComponent?) null), SurgeryUiKey.Key))
+            SendState(ent, actor);
+    }
+}

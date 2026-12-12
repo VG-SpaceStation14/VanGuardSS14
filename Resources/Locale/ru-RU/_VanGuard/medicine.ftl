@@ -1,0 +1,75 @@
+## Anatomy parts
+vg-anatomy-part-torso = торс
+vg-anatomy-part-head = голова
+vg-anatomy-part-armleft = левая рука
+vg-anatomy-part-armright = правая рука
+vg-anatomy-part-handleft = левая кисть
+vg-anatomy-part-handright = правая кисть
+vg-anatomy-part-legleft = левая нога
+vg-anatomy-part-legright = правая нога
+vg-anatomy-part-footleft = левая стопа
+vg-anatomy-part-footright = правая стопа
+vg-anatomy-part-tail = хвост
+vg-anatomy-part-wing = крылья
+
+## Surgery tools
+vg-surgery-tool-scalpel = скальпель
+vg-surgery-tool-hemostat = гемостат
+vg-surgery-tool-retractor = ретрактор
+vg-surgery-tool-cautery = прижигатель
+vg-surgery-tool-saw = пила
+vg-surgery-tool-drill = дрель
+
+## Surgery steps and procedures
+vg-surgery-step-incision = разрез
+vg-surgery-step-close = ушивание
+vg-surgery-step-clamp = зажим сосудов
+vg-surgery-step-cavity = вскрытие полости
+vg-surgery-step-saw = отпиливание
+vg-surgery-step-attach = пришивание
+vg-surgery-open-incision = разрез
+vg-surgery-close-incision = закрыть разрез
+vg-surgery-clamp-bleeders = зажать кровотечение
+vg-surgery-open-cavity = вскрыть полость
+vg-surgery-amputate = ампутация
+vg-surgery-reattach = пришить конечность
+
+## Surgery messages
+vg-surgery-verb = Оперировать
+vg-surgery-window-title = Хирургия
+vg-surgery-part-missing = Части нет
+vg-surgery-part-severed = Отчленена
+vg-surgery-no-procedures = Нет доступных операций
+vg-surgery-need-tool = Нужен хирургический инструмент
+vg-surgery-need-part = Нужна отчленённая часть в руке
+vg-surgery-invalid = Операция невозможна
+vg-surgery-start = Вы начинаете: { $step }
+vg-surgery-complete = Операция завершена: { $procedure }
+vg-surgery-cancelled = Операция прервана
+vg-surgery-step-done = Шаг завершён: { $step }
+vg-surgery-severed = { $part } отчленена
+vg-surgery-attached = { $part } пришита
+vg-surgery-wrong-part = Это не та часть
+
+## Blood
+vg-blood-a-positive = A+
+vg-blood-a-negative = A-
+vg-blood-b-positive = B+
+vg-blood-b-negative = B-
+vg-blood-ab-positive = AB+
+vg-blood-ab-negative = AB-
+vg-blood-o-positive = O+
+vg-blood-o-negative = O-
+vg-blood-copper = медная кровь
+vg-blood-insect = кровь насекомого
+vg-blood-ammonia = аммиачная кровь
+vg-blood-sulfur = серная кровь
+vg-blood-sap = сок
+vg-blood-slime = слизь
+vg-blood-sugar = сироп
+vg-blood-incompatible = Кровь несовместима! Реакция агглютинации.
+vg-blood-transfused = Перелито { $amount } ед. крови
+vg-blood-pack-empty = Пакет пуст
+
+## Targeting
+vg-targeting-window-title = Прицеливание

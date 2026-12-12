@@ -9,6 +9,11 @@
       Brutepack: 3
       Ointment: 3
       Bloodpack: 3
+      # VG-Tweak Start: typed blood packs for transfusion gameplay
+      VGBloodPackOPositive: 2
+      VGBloodPackAPositive: 2
+      VGBloodPackBNegative: 2
+      # VG-Tweak End
   - name: vending-machine-category-medicine
     icon: { entity: ChemistryBottleEpinephrine }
     startingInventory:

@@ -1,0 +1,197 @@
+# Surgery is data driven: procedures are lists of steps, steps are lists of effects.
+# The runtime applies effects through typed handlers, never through reflection.
+
+- type: vgSurgeryToolKind
+  id: VGScalpel
+  name: vg-surgery-tool-scalpel
+
+- type: vgSurgeryToolKind
+  id: VGHemostat
+  name: vg-surgery-tool-hemostat
+
+- type: vgSurgeryToolKind
+  id: VGRetractor
+  name: vg-surgery-tool-retractor
+
+- type: vgSurgeryToolKind
+  id: VGCautery
+  name: vg-surgery-tool-cautery
+
+- type: vgSurgeryToolKind
+  id: VGSaw
+  name: vg-surgery-tool-saw
+
+- type: vgSurgeryToolKind
+  id: VGDrill
+  name: vg-surgery-tool-drill
+
+- type: vgSurgeryEffect
+  id: VGEffectSkinCut
+  kind: SetStates
+  addStates: SkinCut
+
+- type: vgSurgeryEffect
+  id: VGEffectSkinOpen
+  kind: SetStates
+  addStates: SkinOpen
+  removeStates: SkinCut
+
+- type: vgSurgeryEffect
+  id: VGEffectRemoveSkinOpen
+  kind: SetStates
+  removeStates: SkinOpen
+
+- type: vgSurgeryEffect
+  id: VGEffectRemoveCavity
+  kind: SetStates
+  removeStates: CavityOpen
+
+- type: vgSurgeryEffect
+  id: VGEffectRemoveVessels
+  kind: SetStates
+  removeStates: VesselsClamped
+
+- type: vgSurgeryEffect
+  id: VGEffectClampVessels
+  kind: SetStates
+  addStates: VesselsClamped
+  removeStates: VesselsCut
+
+- type: vgSurgeryEffect
+  id: VGEffectStopBleeding
+  kind: StopBleeding
+
+- type: vgSurgeryEffect
+  id: VGEffectOpenCavity
+  kind: SetStates
+  addStates: CavityOpen
+
+- type: vgSurgeryEffect
+  id: VGEffectSeverPart
+  kind: SeverPart
+
+- type: vgSurgeryEffect
+  id: VGEffectAttachPart
+  kind: AttachPart
+
+- type: vgSurgeryStep
+  id: VGStepIncision
+  name: vg-surgery-step-incision
+  tool: VGScalpel
+  duration: 3
+  effects:
+  - VGEffectSkinCut
+  - VGEffectSkinOpen
+
+- type: vgSurgeryStep
+  id: VGStepCloseIncision
+  name: vg-surgery-step-close
+  tool: VGCautery
+  duration: 3
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectRemoveSkinOpen
+  - VGEffectRemoveCavity
+
+- type: vgSurgeryStep
+  id: VGStepClampBleeders
+  name: vg-surgery-step-clamp
+  tool: VGHemostat
+  duration: 2
+  effects:
+  - VGEffectClampVessels
+  - VGEffectStopBleeding
+
+- type: vgSurgeryStep
+  id: VGStepOpenCavity
+  name: vg-surgery-step-cavity
+  tool: VGRetractor
+  duration: 4
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectOpenCavity
+
+- type: vgSurgeryStep
+  id: VGStepSawLimb
+  name: vg-surgery-step-saw
+  tool: VGSaw
+  duration: 6
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectSeverPart
+
+- type: vgSurgeryStep
+  id: VGStepAttachLimb
+  name: vg-surgery-step-attach
+  tool: VGRetractor
+  duration: 5
+  effects:
+  - VGEffectAttachPart
+
+- type: vgSurgeryProcedure
+  id: VGOpenIncision
+  name: vg-surgery-open-incision
+  priority: 10
+  steps:
+  - VGStepIncision
+
+- type: vgSurgeryProcedure
+  id: VGCloseIncision
+  name: vg-surgery-close-incision
+  priority: 20
+  steps:
+  - VGStepCloseIncision
+
+- type: vgSurgeryProcedure
+  id: VGClampBleeders
+  name: vg-surgery-clamp-bleeders
+  priority: 30
+  steps:
+  - VGStepClampBleeders
+
+- type: vgSurgeryProcedure
+  id: VGOpenCavity
+  name: vg-surgery-open-cavity
+  priority: 40
+  steps:
+  - VGStepOpenCavity
+
+- type: vgSurgeryProcedure
+  id: VGAmputateLimb
+  name: vg-surgery-amputate
+  priority: 50
+  targetParts:
+  - ArmLeft
+  - ArmRight
+  - HandLeft
+  - HandRight
+  - LegLeft
+  - LegRight
+  - FootLeft
+  - FootRight
+  - Tail
+  - Wing
+  steps:
+  - VGStepIncision
+  - VGStepSawLimb
+
+- type: vgSurgeryProcedure
+  id: VGReattachLimb
+  name: vg-surgery-reattach
+  priority: 60
+  requiresAttached: false
+  requiresSevered: true
+  requiresHeldPart: true
+  targetParts:
+  - ArmLeft
+  - ArmRight
+  - HandLeft
+  - HandRight
+  - LegLeft
+  - LegRight
+  - FootLeft
+  - FootRight
+  - Tail
+  - Wing
+  steps:
+  - VGStepAttachLimb

@@ -1,0 +1,140 @@
+#nullable enable
+using System.Linq;
+using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._VanGuard.Medicine.Anatomy;
+using Content.Server._VanGuard.Medicine.Blood;
+using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared._VanGuard.Medicine.Blood;
+using Content.Shared.Body;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Prototypes;
+using Content.Shared.Preferences;
+using Robust.Shared.Enums;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
+
+namespace Content.IntegrationTests.Tests._VanGuard.Medicine;
+
+[TestFixture]
+[TestOf(typeof(AnatomySystem))]
+public sealed class AnatomyMedicineTest : GameTest
+{
+    [SidedDependency(Side.Server)] private AnatomySystem _anatomy = null!;
+    [SidedDependency(Side.Server)] private AnatomyDamageSystem _damage = null!;
+    [SidedDependency(Side.Server)] private BloodTypeSystem _blood = null!;
+    [SidedDependency(Side.Server)] private DamageableSystem _damageable = null!;
+    [SidedDependency(Side.Server)] private IPrototypeManager _proto = null!;
+
+    private async Task<EntityUid> SpawnMob(string prototype)
+    {
+        EntityUid uid = default;
+        await Server.WaitPost(() => uid = SSpawn(prototype));
+        await Server.WaitRunTicks(1);
+        return uid;
+    }
+
+    [Test]
+    public async Task HumanHasCoreAnatomy()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<MedicalAnatomyComponent>(mob), Is.True);
+
+            foreach (var part in new[] { "Torso", "Head", "ArmLeft", "ArmRight", "HandLeft", "HandRight", "LegLeft", "LegRight", "FootLeft", "FootRight" })
+                Assert.That(_anatomy.TryGetPart(mob, part, out _), Is.True, $"missing part {part}");
+
+            Assert.That(_anatomy.TryGetPart(mob, "Tail", out _), Is.False, "human should not have a tail");
+        });
+    }
+
+    [Test]
+    public async Task VulpkaninGrowsTail()
+    {
+        var mob = await SpawnMob("MobVulpkanin");
+
+        await Server.WaitAssertion(() =>
+        {
+            var profileSystem = SEntMan.System<HumanoidProfileSystem>();
+            var character = HumanoidCharacterProfile.DefaultWithSpecies(new ProtoId<SpeciesPrototype>("Vulpkanin"), Sex.Unsexed);
+            profileSystem.ApplyProfileTo(mob, character);
+
+            Assert.That(_anatomy.EnsureAnatomy(mob, out _), Is.True);
+            Assert.That(_anatomy.TryGetPart(mob, "Tail", out _), Is.True, "vulpkanin should have a tail part");
+        });
+    }
+
+    [Test]
+    public async Task LocalizedDamageAndHealingStayInSync()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var blunt = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt");
+            var damage = new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(20));
+            Assert.That(_damage.TryChangePartDamage(mob, "Head", damage), Is.True);
+
+            Assert.That(_anatomy.TryGetPart(mob, "Head", out var head), Is.True);
+            var part = SEntMan.GetComponent<MedicalPartComponent>(head);
+            Assert.That(part.Damage.GetTotal().Float(), Is.EqualTo(20f).Within(0.01f));
+
+            var bodyDamage = _damageable.GetTotalDamage(mob);
+            Assert.That(bodyDamage.Float(), Is.EqualTo(20f).Within(0.01f));
+
+            Assert.That(_damage.TryHealPart(mob, "Head", new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(8))), Is.True);
+
+            Assert.That(part.Damage.GetTotal().Float(), Is.EqualTo(12f).Within(0.01f));
+            Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.EqualTo(12f).Within(0.01f));
+        });
+    }
+
+    [Test]
+    public async Task SeveringKeepsBodyDamageAndRemovesPart()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(400));
+            Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
+
+            var part = SEntMan.GetComponent<MedicalPartComponent>(arm);
+            Assert.That(part.Severed, Is.True, "arm should be severed");
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out _), Is.False, "severed arm should not be part of the body");
+
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            Assert.That(anatomy.Unattributed.GetTotal().Float(), Is.GreaterThan(0f), "severed damage should be kept on the body");
+            Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.GreaterThan(0f));
+            Assert.That(SEntMan.GetComponent<BodyComponent>(mob).Organs!.ContainedEntities.Contains(arm), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task BloodTypeCompatibility()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var type = _blood.EnsureType(mob);
+            Assert.That(type, Is.Not.Null);
+
+            var component = SEntMan.GetComponent<BloodTypeComponent>(mob);
+            component.Type = "VGBloodOPositive";
+            SEntMan.Dirty(mob, component);
+
+            Assert.That(_blood.CanTransfuse(mob, "VGBloodONegative"), Is.True, "O- is a universal donor");
+            Assert.That(_blood.CanTransfuse(mob, "VGBloodOPositive"), Is.True);
+            Assert.That(_blood.CanTransfuse(mob, "VGBloodABPositive"), Is.False, "AB+ cannot donate to O+");
+            Assert.That(_blood.CanTransfuse(mob, "VGBloodCopper"), Is.False, "xeno blood is incompatible");
+        });
+    }
+}

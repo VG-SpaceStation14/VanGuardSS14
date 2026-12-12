@@ -1,0 +1,163 @@
+using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared.Damage;
+using Robust.Shared.Prototypes;
+
+namespace Content.Shared._VanGuard.Medicine.Surgery;
+
+/// <summary>
+///     A kind of surgical instrument.
+/// </summary>
+[Prototype("vgSurgeryToolKind")]
+public sealed partial class SurgeryToolKindPrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    [DataField(required: true)]
+    public LocId Name;
+}
+
+/// <summary>
+///     Marks an item as a surgical tool of a specific kind.
+/// </summary>
+[RegisterComponent]
+public sealed partial class VGSurgeryToolComponent : Component
+{
+    [DataField(required: true)]
+    public ProtoId<SurgeryToolKindPrototype> Kind;
+
+    /// <summary>
+    ///     Multiplier applied to step duration. Lower is faster.
+    /// </summary>
+    [DataField]
+    public float Speed = 1f;
+}
+
+/// <summary>
+///     A single irreversible step inside a surgical procedure.
+/// </summary>
+[Prototype("vgSurgeryStep")]
+public sealed partial class SurgeryStepPrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    [DataField(required: true)]
+    public LocId Name;
+
+    [DataField]
+    public ProtoId<SurgeryToolKindPrototype>? Tool;
+
+    [DataField]
+    public float Duration = 2f;
+
+    /// <summary>
+    ///     States that must be present on the part before this step can start.
+    /// </summary>
+    [DataField]
+    public SurgeryStateFlags RequiredStates;
+
+    /// <summary>
+    ///     States that must not be present on the part.
+    /// </summary>
+    [DataField]
+    public SurgeryStateFlags BlockedStates;
+
+    /// <summary>
+    ///     Effects applied when the step completes.
+    /// </summary>
+    [DataField]
+    public List<ProtoId<SurgeryEffectPrototype>> Effects = new();
+}
+
+/// <summary>
+///     A surgical procedure performed on one body part.
+/// </summary>
+[Prototype("vgSurgeryProcedure")]
+public sealed partial class SurgeryProcedurePrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    [DataField(required: true)]
+    public LocId Name;
+
+    [DataField]
+    public int Priority;
+
+    /// <summary>
+    ///     Parts this procedure can target. Empty means any part.
+    /// </summary>
+    [DataField]
+    public HashSet<ProtoId<AnatomyPartPrototype>> TargetParts = new();
+
+    /// <summary>
+    ///     Whether the procedure targets a part that is currently severed from the body.
+    /// </summary>
+    [DataField]
+    public bool RequiresSevered;
+
+    /// <summary>
+    ///     Whether the procedure is only available when the part is still attached.
+    /// </summary>
+    [DataField]
+    public bool RequiresAttached = true;
+
+    /// <summary>
+    ///     The procedure is only listed when the surgeon holds an organ of the target part.
+    /// </summary>
+    [DataField]
+    public bool RequiresHeldPart;
+
+    [DataField]
+    public List<ProtoId<SurgeryStepPrototype>> Steps = new();
+}
+
+/// <summary>
+///     The kind of an effect applied by a surgical step.
+/// </summary>
+public enum SurgeryEffectKind : byte
+{
+    /// <summary>Heals localized damage; the amount is read from <see cref="SurgeryEffectPrototype.Damage"/>.</summary>
+    TendWounds,
+    /// <summary>Removes bleeding from the part.</summary>
+    StopBleeding,
+    /// <summary>Deals localized damage; the amount is read from <see cref="SurgeryEffectPrototype.Damage"/>.</summary>
+    Damage,
+    /// <summary>Adds and removes surgical states.</summary>
+    SetStates,
+    /// <summary>Severs the part from the body.</summary>
+    SeverPart,
+    /// <summary>Reattaches a held severed organ.</summary>
+    AttachPart,
+    /// <summary>Plays an emote on the patient.</summary>
+    Emote,
+}
+
+/// <summary>
+///     A single effect of a surgical step.
+/// </summary>
+[Prototype("vgSurgeryEffect")]
+public sealed partial class SurgeryEffectPrototype : IPrototype
+{
+    [IdDataField]
+    public string ID { get; private set; } = default!;
+
+    [DataField(required: true)]
+    public SurgeryEffectKind Kind;
+
+    [DataField]
+    public DamageSpecifier Damage = new();
+
+    [DataField]
+    public SurgeryStateFlags AddStates;
+
+    [DataField]
+    public SurgeryStateFlags RemoveStates;
+
+    [DataField]
+    public float BleedAmount;
+
+    [DataField]
+    public string? Emote;
+}

@@ -1,0 +1,92 @@
+# Blood typing is pure data. Compatibility is expressed with the accepts list.
+
+- type: vgBloodType
+  id: VGBloodAPositive
+  name: vg-blood-a-positive
+  reagents: [ Blood ]
+  accepts: [ VGBloodAPositive, VGBloodANegative, VGBloodOPositive, VGBloodONegative ]
+
+- type: vgBloodType
+  id: VGBloodANegative
+  name: vg-blood-a-negative
+  reagents: [ Blood ]
+  accepts: [ VGBloodANegative, VGBloodONegative ]
+
+- type: vgBloodType
+  id: VGBloodBPositive
+  name: vg-blood-b-positive
+  reagents: [ Blood ]
+  accepts: [ VGBloodBPositive, VGBloodBNegative, VGBloodOPositive, VGBloodONegative ]
+
+- type: vgBloodType
+  id: VGBloodBNegative
+  name: vg-blood-b-negative
+  reagents: [ Blood ]
+  accepts: [ VGBloodBNegative, VGBloodONegative ]
+
+- type: vgBloodType
+  id: VGBloodABPositive
+  name: vg-blood-ab-positive
+  reagents: [ Blood ]
+  accepts: [ VGBloodAPositive, VGBloodANegative, VGBloodBPositive, VGBloodBNegative, VGBloodABPositive, VGBloodABNegative, VGBloodOPositive, VGBloodONegative ]
+
+- type: vgBloodType
+  id: VGBloodABNegative
+  name: vg-blood-ab-negative
+  reagents: [ Blood ]
+  accepts: [ VGBloodANegative, VGBloodBNegative, VGBloodABNegative, VGBloodONegative ]
+
+- type: vgBloodType
+  id: VGBloodOPositive
+  name: vg-blood-o-positive
+  reagents: [ Blood ]
+  accepts: [ VGBloodOPositive, VGBloodONegative ]
+
+- type: vgBloodType
+  id: VGBloodONegative
+  name: vg-blood-o-negative
+  reagents: [ Blood ]
+  accepts: [ VGBloodONegative ]
+  universalDonor: true
+
+- type: vgBloodType
+  id: VGBloodCopper
+  name: vg-blood-copper
+  reagents: [ CopperBlood ]
+  accepts: [ VGBloodCopper ]
+
+- type: vgBloodType
+  id: VGBloodInsect
+  name: vg-blood-insect
+  reagents: [ InsectBlood ]
+  accepts: [ VGBloodInsect ]
+
+- type: vgBloodType
+  id: VGBloodAmmonia
+  name: vg-blood-ammonia
+  reagents: [ AmmoniaBlood ]
+  accepts: [ VGBloodAmmonia ]
+
+- type: vgBloodType
+  id: VGBloodSulfur
+  name: vg-blood-sulfur
+  reagents: [ SulfurBlood ]
+  accepts: [ VGBloodSulfur ]
+
+- type: vgBloodType
+  id: VGBloodSap
+  name: vg-blood-sap
+  reagents: [ Sap ]
+  accepts: [ VGBloodSap ]
+
+- type: vgBloodType
+  id: VGBloodSlime
+  name: vg-blood-slime
+  reagents: [ Slime ]
+  accepts: [ VGBloodSlime ]
+
+- type: vgBloodType
+  id: VGBloodSugar
+  name: vg-blood-sugar
+  reagents: [ Sugar ]
+  accepts: [ VGBloodSugar ]

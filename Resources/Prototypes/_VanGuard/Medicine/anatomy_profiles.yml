@@ -1,0 +1,36 @@
+# One profile is enough for every humanoid: species differences are expressed by augments.
+# A future non-humanoid body plan only needs another profile, not new C# code.
+
+- type: vgAnatomyProfile
+  id: Humanoid
+  species: []
+  localizedTypes:
+  - Blunt
+  - Slash
+  - Piercing
+  - Heat
+  - Shock
+  - Cold
+  - Caustic
+  defaultPart: Torso
+  augments:
+  - category: Tail
+    organ: OrganVGTailVulpkanin
+    attachTo: Torso
+    species: [ Vulpkanin ]
+  - category: Tail
+    organ: OrganVGTailTajaran
+    attachTo: Torso
+    species: [ Tajaran ]
+  - category: Tail
+    organ: OrganVGTailReptilian
+    attachTo: Torso
+    species: [ Reptilian ]
+  - category: Tail
+    organ: OrganVGTailVox
+    attachTo: Torso
+    species: [ Vox ]
+  - category: Wing
+    organ: OrganVGWingMoth
+    attachTo: Torso
+    species: [ Moth ]

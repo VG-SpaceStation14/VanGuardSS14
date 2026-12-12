@@ -1,0 +1,68 @@
+using Content.Shared.DoAfter;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization;
+
+namespace Content.Shared._VanGuard.Medicine.Surgery;
+
+[Serializable, NetSerializable]
+public enum SurgeryUiKey : byte
+{
+    Key,
+}
+
+/// <summary>
+///     One body part row in the surgery window.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class SurgeryPartEntry
+{
+    public readonly string Part;
+    public readonly bool Present;
+    public readonly bool Severed;
+    public readonly List<string> Procedures;
+
+    public SurgeryPartEntry(string part, bool present, bool severed, List<string> procedures)
+    {
+        Part = part;
+        Present = present;
+        Severed = severed;
+        Procedures = procedures;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class SurgeryBuiState : BoundUserInterfaceState
+{
+    public readonly List<SurgeryPartEntry> Parts;
+
+    public SurgeryBuiState(List<SurgeryPartEntry> parts)
+    {
+        Parts = parts;
+    }
+}
+
+[Serializable, NetSerializable]
+public sealed class SurgeryPerformMessage : BoundUserInterfaceMessage
+{
+    public readonly string Part;
+    public readonly string Procedure;
+
+    public SurgeryPerformMessage(string part, string procedure)
+    {
+        Part = part;
+        Procedure = procedure;
+    }
+}
+
+/// <summary>
+///     Do-after event for a single surgical step. The procedure and part are read from the
+///     patient's <see cref="SurgerySessionComponent"/> so that the event stays stateless.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed partial class SurgeryDoAfterEvent : DoAfterEvent
+{
+    public override DoAfterEvent Clone()
+    {
+        return new SurgeryDoAfterEvent();
+    }
+}

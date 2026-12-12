@@ -20,6 +20,10 @@
   parent: [BaseCorvaxContraband432DepartmentsMedical, BaseToolSurgery] # Corvax-Contraband
   description: A surgical tool used to cauterize open wounds.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGCautery
+  # VG-Tweak End
   - type: Sprite
     sprite: Objects/Specific/Medical/Surgery/cautery.rsi
     state: cautery
@@ -41,6 +45,10 @@
   parent: [BaseCorvaxContraband432DepartmentsMedical, BaseToolSurgery] # Corvax-Contraband
   description: A surgical drill for making holes into hard material.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGDrill
+  # VG-Tweak End
   - type: Sprite
     sprite: Objects/Specific/Medical/Surgery/drill.rsi
     state: drill
@@ -66,6 +74,10 @@
   parent: [BaseCorvaxContraband432DepartmentsMedical, BaseToolSurgery] # Corvax-Contraband
   description: A surgical tool used to make incisions into flesh.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGScalpel
+  # VG-Tweak End
   - type: Tool
     qualities:
     - Slicing
@@ -95,6 +107,11 @@
   parent: Scalpel
   description: A pointy piece of glass, abraded to an edge and wrapped in tape for a handle. # Could become a decent tool or weapon with right tool mods.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGScalpel
+    speed: 1.6
+  # VG-Tweak End
   - type: Sprite
     state: shiv
   - type: Item
@@ -117,6 +134,11 @@
   parent: Scalpel
   description: Made of more expensive materials, sharper and generally more reliable.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGScalpel
+    speed: 0.7
+  # VG-Tweak End
   - type: Sprite
     state: advanced
   - type: Item
@@ -132,6 +154,11 @@
   parent: Scalpel
   description: A scalpel which uses a directed laser to slice instead of a blade, for more precise surgery while also cauterizing as it cuts.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGScalpel
+    speed: 0.45
+  # VG-Tweak End
   - type: Sprite
     state: laser
   - type: Item
@@ -145,6 +172,10 @@
   parent: [BaseCorvaxContraband432DepartmentsMedical, BaseToolSurgery] # Corvax-Contraband
   description: A surgical tool used to hold open incisions.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGRetractor
+  # VG-Tweak End
   - type: Sprite
     sprite: Objects/Specific/Medical/Surgery/scissors.rsi
     state: retractor
@@ -158,6 +189,10 @@
   parent: Retractor
   description: A surgical tool used to compress blood vessels to prevent bleeding.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGHemostat
+  # VG-Tweak End
   - type: Sprite
     state: hemostat
   - type: Item
@@ -178,6 +213,10 @@
   parent: [BaseCorvaxContraband432DepartmentsMedical, BaseToolSurgery] # Corvax-Contraband
   description: For cutting wood and other objects to pieces. Or sawing bones, in case of emergency.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGSaw
+  # VG-Tweak End
   - type: Utensil
     types:
       - Knife
@@ -200,6 +239,11 @@
   parent: Saw
   description: A wicked serrated blade made of whatever nasty sharp things you could find. # It would make a pretty decent weapon, given there are more space for some tool mods too.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGSaw
+    speed: 1.6
+  # VG-Tweak End
   - type: Sprite
     state: improv
   - type: Item
@@ -220,6 +264,11 @@
   parent: Saw
   description: For heavy duty cutting.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGSaw
+    speed: 0.6
+  # VG-Tweak End
   - type: Sprite
     state: electric
   - type: Item
@@ -239,6 +288,11 @@
   parent: [ SawElectric, BaseSyndicateContraband ]
   description: Interdyne's state-of-the-art surgical saw. Guaranteed to stay spotless and sterile, no matter how messy the job.
   components:
+  # VG-Tweak Start: VanGuard surgical tool kind
+  - type: VGSurgeryTool
+    kind: VGSaw
+    speed: 0.4
+  # VG-Tweak End
   - type: Sprite
     state: advanced
   - type: Item
