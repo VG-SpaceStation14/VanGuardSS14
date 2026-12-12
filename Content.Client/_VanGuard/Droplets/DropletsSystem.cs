@@ -1,5 +1,7 @@
 using System.Numerics;
+using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Wetness;
+using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.Reagent;
 using Robust.Client.Animations;
@@ -72,6 +74,7 @@ public sealed partial class DropletsSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
 
     private readonly Dictionary<EntityUid, TimeSpan> _nextBloodDroplet = new();
+    private readonly Dictionary<(EntityUid Body, string Part), TimeSpan> _nextPartBloodDroplet = new();
 
     public override void Initialize()
     {
@@ -123,6 +126,42 @@ public sealed partial class DropletsSystem : EntitySystem
 
         while (query.MoveNext(out var uid, out var blood, out var sprite, out var xform))
         {
+            if (!IsVisible(uid, sprite))
+                continue;
+
+            var coordinates = _transform.GetMapCoordinates(uid, xform);
+            var bounds = _sprite.GetLocalBounds((uid, sprite));
+            var color = GetBloodColor(blood);
+
+            // Anatomy mobs bleed from the wounded part, not from the whole sprite.
+            if (TryComp<MedicalAnatomyComponent>(uid, out _) && TryComp<BodyComponent>(uid, out var body)
+                && body.Organs != null)
+            {
+                foreach (var organ in body.Organs.ContainedEntities)
+                {
+                    if (!TryComp<MedicalPartComponent>(organ, out var part)
+                        || part.Severed
+                        || part.BleedSuppressed
+                        || part.BleedRate < 0.3f)
+                        continue;
+
+                    var key = (uid, part.Part.Id);
+                    if (now < _nextPartBloodDroplet.GetValueOrDefault(key, TimeSpan.Zero))
+                        continue;
+
+                    var severity = Math.Clamp(part.BleedRate / Math.Max(blood.MaxBleedAmount, 0.01f), 0f, 1f);
+                    var interval = MathHelper.Lerp(SlowBleedInterval, FastBleedInterval, severity);
+                    var droplets = 1 + (int) MathF.Round(severity * 2f);
+                    _nextPartBloodDroplet[key] = now + TimeSpan.FromSeconds(interval);
+
+                    var origin = GetPartDropletOrigin(part.Part.Id, bounds);
+                    for (var i = 0; i < droplets; i++)
+                        SpawnDroplet(coordinates, bounds, color, origin);
+                }
+
+                continue;
+            }
+
             if (blood.BleedAmount < MinBleedForDroplets)
             {
                 _nextBloodDroplet.Remove(uid);
@@ -132,24 +171,40 @@ public sealed partial class DropletsSystem : EntitySystem
             if (now < _nextBloodDroplet.GetValueOrDefault(uid, TimeSpan.Zero))
                 continue;
 
-            if (!IsVisible(uid, sprite))
-                continue;
+            var fallbackSeverity = Math.Clamp(blood.BleedAmount / blood.MaxBleedAmount, 0f, 1f);
+            var fallbackInterval = MathHelper.Lerp(SlowBleedInterval, FastBleedInterval, fallbackSeverity);
+            var fallbackDroplets = 1 + (int) MathF.Round(fallbackSeverity * 2f);
 
-            // Light bleeding drips rarely and with a single drop, heavy bleeding drips often and in
-            // small bursts.
-            var severity = Math.Clamp(blood.BleedAmount / blood.MaxBleedAmount, 0f, 1f);
-            var interval = MathHelper.Lerp(SlowBleedInterval, FastBleedInterval, severity);
-            var droplets = 1 + (int) MathF.Round(severity * 2f);
+            _nextBloodDroplet[uid] = now + TimeSpan.FromSeconds(fallbackInterval);
 
-            _nextBloodDroplet[uid] = now + TimeSpan.FromSeconds(interval);
-
-            var coordinates = _transform.GetMapCoordinates(uid, xform);
-            var bounds = _sprite.GetLocalBounds((uid, sprite));
-            var color = GetBloodColor(blood);
-
-            for (var i = 0; i < droplets; i++)
+            for (var i = 0; i < fallbackDroplets; i++)
                 SpawnDroplet(coordinates, bounds, color);
         }
+    }
+
+    /// <summary>
+    ///     Approximate position of a part inside the mob sprite bounds, in normalized coordinates.
+    /// </summary>
+    private static Vector2 GetPartDropletOrigin(string part, Box2 bounds)
+    {
+        var (x, y) = part switch
+        {
+            "Head" => (0.5f, 0.82f),
+            "Torso" => (0.5f, 0.55f),
+            "ArmLeft" => (0.72f, 0.55f),
+            "ArmRight" => (0.28f, 0.55f),
+            "HandLeft" => (0.78f, 0.43f),
+            "HandRight" => (0.22f, 0.43f),
+            "LegLeft" => (0.6f, 0.3f),
+            "LegRight" => (0.4f, 0.3f),
+            "FootLeft" => (0.6f, 0.12f),
+            "FootRight" => (0.4f, 0.12f),
+            "Tail" => (0.68f, 0.3f),
+            "Wing" => (0.2f, 0.62f),
+            _ => (0.5f, 0.5f),
+        };
+
+        return new Vector2(bounds.Left + bounds.Width * x, bounds.Bottom + bounds.Height * y);
     }
 
     /// <summary>
@@ -177,7 +232,7 @@ public sealed partial class DropletsSystem : EntitySystem
     /// Spawns one droplet that falls and fades out. Droplets are placed inside the sprite's own
     /// bounds, so they always appear next to the drawn pixels instead of floating in empty space.
     /// </summary>
-    private void SpawnDroplet(MapCoordinates coordinates, Box2 bounds, Color color)
+    private void SpawnDroplet(MapCoordinates coordinates, Box2 bounds, Color color, Vector2? origin = null)
     {
         if (bounds.Width <= 0f || bounds.Height <= 0f)
             return;
@@ -190,9 +245,16 @@ public sealed partial class DropletsSystem : EntitySystem
         var min = bounds.BottomLeft + inset;
         var max = bounds.TopRight - inset;
 
-        var spawn = new Vector2(
+        var spawn = origin ?? new Vector2(
             _random.NextFloat(min.X, max.X),
             _random.NextFloat(min.Y, max.Y));
+
+        if (origin != null)
+        {
+            spawn += new Vector2(
+                _random.NextFloat(-0.06f, 0.06f) * bounds.Width,
+                _random.NextFloat(-0.04f, 0.04f) * bounds.Height);
+        }
 
         var drift = _random.NextFloat(-0.06f, 0.06f);
         var fall = _random.NextFloat(0.45f, 0.75f);

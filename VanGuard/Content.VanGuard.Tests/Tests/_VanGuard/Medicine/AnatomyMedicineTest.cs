@@ -254,4 +254,36 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.EqualTo(15f).Within(0.01f));
         });
     }
+
+    [Test]
+    public async Task UnaimedDamageIsDistributedAcrossParts()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
+            var perHit = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(10));
+
+            for (var i = 0; i < 20; i++)
+                _damageable.TryChangeDamage(mob, perHit);
+
+            var body = _damageable.GetTotalDamage(mob).Float();
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            var parts = 0f;
+            var report = new System.Text.StringBuilder();
+
+            foreach (var (part, organ, comp) in _anatomy.EnumerateParts(mob))
+            {
+                parts += comp.Damage.GetTotal().Float();
+                report.Append($"{part.Id}={comp.Damage.GetTotal().Float():0.0}/{comp.MaxIntegrity:0.0} ");
+                _ = organ;
+            }
+
+            TestContext.Out.WriteLine($"BODY={body:0.0} PARTS={parts:0.0} UNATTR={anatomy.Unattributed.GetTotal().Float():0.0} {report}");
+            Assert.That(body, Is.GreaterThan(150f));
+            Assert.That(parts + anatomy.Unattributed.GetTotal().Float(), Is.EqualTo(body).Within(0.5f));
+            Assert.That(parts, Is.GreaterThan(0f));
+        });
+    }
 }

@@ -6,7 +6,7 @@
   id: Torso
   category: Torso
   hitWeight: 40
-  maxIntegrity: 150
+  maxIntegrity: 100
   severable: false
   vital: true
   dollState: chest
@@ -21,7 +21,7 @@
   parent: Torso
   fallback: Torso
   hitWeight: 12
-  maxIntegrity: 100
+  maxIntegrity: 75
   severable: false
   vital: true
   damageMultiplier: 1.25
@@ -36,7 +36,7 @@
   parent: Torso
   fallback: Torso
   hitWeight: 8
-  maxIntegrity: 80
+  maxIntegrity: 50
   dollState: l_arm
   dollLayer: 3
   targetOffset: 20, 11
@@ -48,7 +48,7 @@
   parent: Torso
   fallback: Torso
   hitWeight: 8
-  maxIntegrity: 80
+  maxIntegrity: 50
   dollState: r_arm
   dollLayer: 3
   targetOffset: 7, 11
@@ -60,7 +60,7 @@
   parent: ArmLeft
   fallback: ArmLeft
   hitWeight: 4
-  maxIntegrity: 40
+  maxIntegrity: 30
   dollState: l_hand
   dollLayer: 4
   targetOffset: 19, 18
@@ -72,7 +72,7 @@
   parent: ArmRight
   fallback: ArmRight
   hitWeight: 4
-  maxIntegrity: 40
+  maxIntegrity: 30
   dollState: r_hand
   dollLayer: 4
   targetOffset: 7, 18
@@ -84,7 +84,7 @@
   parent: Torso
   fallback: Torso
   hitWeight: 10
-  maxIntegrity: 80
+  maxIntegrity: 50
   dollState: l_leg
   dollLayer: 2
   targetOffset: 16, 21
@@ -96,7 +96,7 @@
   parent: Torso
   fallback: Torso
   hitWeight: 10
-  maxIntegrity: 80
+  maxIntegrity: 50
   dollState: r_leg
   dollLayer: 2
   targetOffset: 11, 21
@@ -108,7 +108,7 @@
   parent: LegLeft
   fallback: LegLeft
   hitWeight: 5
-  maxIntegrity: 40
+  maxIntegrity: 30
   dollState: l_foot
   dollLayer: 4
   targetOffset: 16, 29
@@ -120,7 +120,7 @@
   parent: LegRight
   fallback: LegRight
   hitWeight: 5
-  maxIntegrity: 40
+  maxIntegrity: 30
   dollState: r_foot
   dollLayer: 4
   targetOffset: 9, 29
@@ -132,7 +132,7 @@
   parent: Torso
   fallback: Torso
   hitWeight: 2
-  maxIntegrity: 35
+  maxIntegrity: 25
   dollState: vulptail
   targetState: tail
   dollLayer: 1
@@ -150,7 +150,7 @@
   parent: Torso
   fallback: Torso
   hitWeight: 1
-  maxIntegrity: 35
+  maxIntegrity: 25
   dollState: wing
   dollLayer: 0
   targetOffset: 2, 5
