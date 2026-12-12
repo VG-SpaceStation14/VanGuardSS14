@@ -4,6 +4,7 @@ using Content.Shared._VanGuard.Blood;
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage;
 using Content.Shared.Forensics;
@@ -498,5 +499,42 @@ public sealed partial class BloodSplatSystem : EntitySystem
         }
 
         return true;
+    }
+
+    /// <summary>
+    ///     Spills a small puddle of the victim's blood on the floor under them.
+    /// </summary>
+    public bool SpillBloodAt(EntityUid victim, float amount)
+    {
+        if (amount <= 0f || !TryComp<BloodstreamComponent>(victim, out var blood))
+            return false;
+
+        if (!_solutions.ResolveSolution(victim, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
+            || solution.Contents.Count == 0)
+            return false;
+
+        var reagent = solution.Contents.OrderByDescending(entry => entry.Quantity).First().Reagent.Prototype;
+        var spill = new Solution();
+        spill.AddReagent(reagent, amount);
+        return _puddles.TrySpillAt(Transform(victim).Coordinates, spill, out _);
+    }
+
+    /// <summary>
+    ///     Stains an item (a surgical tool) with the victim's blood, including DNA and reagent.
+    /// </summary>
+    public bool TryContaminateItem(EntityUid victim, EntityUid item, float amount = 0.3f)
+    {
+        if (amount <= 0f || !TryComp<BloodstreamComponent>(victim, out var blood))
+            return false;
+
+        if (!_solutions.ResolveSolution(victim, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
+            || solution.Contents.Count == 0)
+            return false;
+
+        var color = solution.GetColor(ProtoMan);
+        var dna = SharedContaminationSystem.GetSolutionDna(solution);
+        var reagent = solution.Contents.OrderByDescending(entry => entry.Quantity).First().Reagent.Prototype;
+        var contamination = EnsureComp<ContaminationComponent>(item);
+        return _contamination.TryAddContamination((item, contamination), amount, color, reagent, dna);
     }
 }

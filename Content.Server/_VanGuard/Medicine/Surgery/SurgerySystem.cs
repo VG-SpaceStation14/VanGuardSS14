@@ -10,6 +10,7 @@ using Content.Shared.Damage;
 using Content.Shared.DoAfter;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Body.Components;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
@@ -330,7 +331,7 @@ public sealed partial class SurgerySystem : EntitySystem
 
         args.Handled = true;
 
-        ApplyEffects(ent, anatomy, part, step, organ, user);
+        ApplyEffects(ent, anatomy, part, step, organ, user, args.Used);
         _popup.PopupEntity(Loc.GetString("vg-surgery-step-done", ("step", Loc.GetString(step.Name))), ent, user);
 
         session.StepIndex++;
@@ -356,7 +357,8 @@ public sealed partial class SurgerySystem : EntitySystem
         AnatomyPartPrototype part,
         SurgeryStepPrototype step,
         EntityUid? organ,
-        EntityUid user)
+        EntityUid user,
+        EntityUid? tool)
     {
         foreach (var effectId in step.Effects)
         {
@@ -415,6 +417,12 @@ public sealed partial class SurgerySystem : EntitySystem
 
                     if (effect.BleedAmount > 0f)
                         _splats.TrySplatter(ent, Math.Max(1f, effect.BleedAmount / 2f), user);
+
+                    if (tool is { } usedTool)
+                        _splats.TryContaminateItem(ent, usedTool);
+
+                    if (effect.BleedAmount >= 4f)
+                        _splats.SpillBloodAt(ent, effect.BleedAmount);
 
                     break;
 
