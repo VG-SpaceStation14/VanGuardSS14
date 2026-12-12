@@ -273,6 +273,21 @@ public sealed partial class AnatomySystem : EntitySystem
     }
 
     /// <summary>
+    ///     Resolves the doll sprite state prefix for a part, taking species-specific art into account.
+    /// </summary>
+    public string? GetDollState(EntityUid body, ProtoId<AnatomyPartPrototype> part)
+    {
+        if (!_proto.TryIndex(part, out var partProto))
+            return null;
+
+        if (TryComp<HumanoidProfileComponent>(body, out var humanoid)
+            && partProto.SpeciesDollStates.TryGetValue(humanoid.Species, out var speciesState))
+            return speciesState;
+
+        return partProto.DollState;
+    }
+
+    /// <summary>
     ///     Whether the body can anatomically have this part. Standard parts are always supported;
     ///     augment parts are supported only for species listed on the augment entry.
     /// </summary>

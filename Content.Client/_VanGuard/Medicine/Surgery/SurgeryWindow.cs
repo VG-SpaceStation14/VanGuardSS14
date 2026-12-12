@@ -1,4 +1,6 @@
 using System.Linq;
+using System.Numerics;
+using Content.Client._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Medicine.Surgery;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -14,6 +16,7 @@ namespace Content.Client._VanGuard.Medicine.Surgery;
 public sealed class SurgeryWindow : DefaultWindow
 {
     private readonly BoxContainer _content;
+    private readonly SpriteDollView _doll;
 
     public event Action<string, string>? ProcedureSelected;
 
@@ -35,12 +38,28 @@ public sealed class SurgeryWindow : DefaultWindow
         };
 
         scroll.AddChild(_content);
-        AddChild(scroll);
+
+        _doll = new SpriteDollView
+        {
+            MinSize = new Vector2(96f, 96f),
+            SetSize = new Vector2(96f, 96f),
+        };
+
+        var body = new BoxContainer
+        {
+            Orientation = BoxContainer.LayoutOrientation.Horizontal,
+            SeparationOverride = 8,
+        };
+
+        body.AddChild(_doll);
+        body.AddChild(scroll);
+        AddChild(body);
     }
 
     public void UpdateState(SurgeryBuiState state)
     {
         _content.RemoveAllChildren();
+        UpdateDoll(state);
 
         if (state.Parts.Count == 0)
         {
@@ -90,5 +109,32 @@ public sealed class SurgeryWindow : DefaultWindow
             }
 
         }
+    }
+
+    private void UpdateDoll(SurgeryBuiState state)
+    {
+        var layered = new List<(int Layer, Robust.Client.Graphics.Texture Texture)>();
+        var bleeding = new List<(int Layer, Robust.Client.Graphics.Texture Texture)>();
+
+        foreach (var part in state.Parts)
+        {
+            if (!part.Present || string.IsNullOrEmpty(part.DollState))
+                continue;
+
+            var level = AnatomyTextures.Level(part.Health);
+
+            if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{part.DollState}{level}") is { } texture)
+                layered.Add((part.DollLayer, texture));
+
+            if (part.Bleeding
+                && AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{part.DollState}_b") is { } bleed)
+            {
+                bleeding.Add((part.DollLayer, bleed));
+            }
+        }
+
+        layered.Sort((a, b) => a.Layer.CompareTo(b.Layer));
+        bleeding.Sort((a, b) => a.Layer.CompareTo(b.Layer));
+        _doll.Layers = layered.Select(p => p.Texture).Concat(bleeding.Select(p => p.Texture)).ToList();
     }
 }

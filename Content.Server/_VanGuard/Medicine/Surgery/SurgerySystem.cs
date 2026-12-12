@@ -551,7 +551,8 @@ public sealed partial class SurgerySystem : EntitySystem
             if (procedures.Count == 0)
                 continue;
 
-            parts.Add(new SurgeryPartEntry(part.ID, present, !present, health, bleeding, procedures));
+            parts.Add(new SurgeryPartEntry(part.ID, present, !present, health, bleeding,
+                _anatomy.GetDollState(body, part.ID), part.DollLayer, procedures));
         }
 
         return parts;
