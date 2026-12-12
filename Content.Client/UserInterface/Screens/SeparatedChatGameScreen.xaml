@@ -26,12 +26,9 @@
                 <BoxContainer Name="VoteMenu" Access="Public" Orientation="Vertical"/>
             </BoxContainer>
             <alerts:AlertsUI Name="Alerts" Access="Protected" />
-    <!-- VG-Tweak Start: anatomical health doll in the HUD -->
-    <medicine:HealthDollGui Name="HealthDoll" Access="Protected"
-        VerticalAlignment="Top" HorizontalAlignment="Left" Margin="4 240 0 0" />
+    <!-- VG-Tweak Start: anatomical targeting widget in the HUD -->
     <medicine:TargetingControl Name="Targeting" Access="Protected"
-        MinSize="96 96" SetSize="96 96"
-        VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="16" />
+        MinSize="96 96" SetSize="96 96" />
     <!-- VG-Tweak End -->
         </LayoutContainer>
         <PanelContainer Name="SeparatedChatPanel" MinWidth="300">

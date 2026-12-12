@@ -33,34 +33,44 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
     public void OnStateEntered(GameplayState state)
     {
         _targeting = UIManager.GetActiveUIWidgetOrNull<TargetingControl>();
-        _doll = UIManager.GetActiveUIWidgetOrNull<HealthDollGui>();
-
         if (_targeting != null)
+        {
+            LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
+                LayoutContainer.LayoutPresetMode.MinSize, margin: 10);
             _targeting.PartSelected += OnPartSelected;
+        }
 
-        // Fallback for screens that do not declare the widgets.
-        if (_targeting == null || _doll == null)
+        // The health doll belongs to the alerts column, below the status icons (SS13/Goob).
+        var alerts = UIManager.GetActiveUIWidgetOrNull<AlertsUI>();
+        _doll = new HealthDollGui();
+
+        if (alerts != null)
+        {
+            alerts.AlertContainer.AddChild(_doll);
+        }
+        else
         {
             var screen = UIManager.ActiveScreen;
             if (screen == null)
                 return;
 
-            if (_targeting == null)
-            {
-                _targeting = new TargetingControl();
-                _targeting.PartSelected += OnPartSelected;
-                screen.AddChild(_targeting);
-                LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
-                    LayoutContainer.LayoutPresetMode.MinSize, margin: 16);
-            }
+            screen.AddChild(_doll);
+            LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.TopRight,
+                LayoutContainer.LayoutPresetMode.MinSize, margin: 10);
+        }
 
-            if (_doll == null)
-            {
-                _doll = new HealthDollGui();
-                screen.AddChild(_doll);
-                LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.TopLeft,
-                    LayoutContainer.LayoutPresetMode.MinSize, margin: 8);
-            }
+        // Fallback for screens that do not declare the targeting widget.
+        if (_targeting == null)
+        {
+            var screen = UIManager.ActiveScreen;
+            if (screen == null)
+                return;
+
+            _targeting = new TargetingControl();
+            _targeting.PartSelected += OnPartSelected;
+            screen.AddChild(_targeting);
+            LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
+                LayoutContainer.LayoutPresetMode.MinSize, margin: 10);
         }
     }
 
@@ -74,12 +84,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         if (_targeting != null)
             _targeting.PartSelected -= OnPartSelected;
 
-        // Screen widgets are owned by the screen; only dispose controls we created ourselves.
-        if (_doll != null && _doll.Parent == null)
-            _doll.Dispose();
-
-        if (_targeting != null && _targeting.Parent == null)
-            _targeting.Dispose();
+        _doll?.Dispose();
 
         _doll = null;
         _targeting = null;
