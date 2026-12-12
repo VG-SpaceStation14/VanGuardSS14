@@ -10,6 +10,7 @@ using Content.Shared.Damage.Systems;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
+using Content.Shared.Inventory;
 using Content.Server._VanGuard.Medicine.Blood;
 using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
@@ -33,6 +34,7 @@ public sealed partial class AnatomySystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private BloodTypeSystem _bloodType = default!;
     [Dependency] private DamageableSystem _damageable = default!;
+    [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private readonly Dictionary<ProtoId<OrganCategoryPrototype>, ProtoId<AnatomyPartPrototype>> _partByCategory = new();
@@ -497,9 +499,30 @@ public sealed partial class AnatomySystem : EntitySystem
         Dirty(body, anatomy);
         Dirty(organ, part);
 
+        DropCoveringEquipment(body, part.Part);
+
         var severedEv = new PartSeveredEvent(body, organ, part.Part);
         RaiseLocalEvent(body, ref severedEv);
         return true;
+    }
+
+    /// <summary>
+    ///     Drops equipment that was worn on the severed part, so clothing does not float on a
+    ///     missing limb.
+    /// </summary>
+    private void DropCoveringEquipment(EntityUid body, ProtoId<AnatomyPartPrototype> part)
+    {
+        var slot = part.Id switch
+        {
+            "HandLeft" or "HandRight" => "gloves",
+            "FootLeft" or "FootRight" => "shoes",
+            _ => null,
+        };
+
+        if (slot == null || !HasComp<InventoryComponent>(body))
+            return;
+
+        _inventory.TryUnequip(body, body, slot, silent: true, force: true);
     }
 
     /// <summary>
