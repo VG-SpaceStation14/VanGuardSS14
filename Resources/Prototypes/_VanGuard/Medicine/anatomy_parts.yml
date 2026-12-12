@@ -1,6 +1,6 @@
-# Anatomical parts. Positions are in canvas units of the damage doll (64x96) and the
-# targeting widget (96x96). New parts only require data here, an organ prototype with the
-# matching category, and a locale entry.
+# Anatomical parts. Positions of the sprite doll are baked into the RSI states; targetOffset/
+# targetSize are hit boxes in the 32x32 sprite canvas. Species-specific doll states are used for
+# parts whose artwork differs between species (tails).
 
 - type: vgAnatomyPart
   id: Torso
@@ -9,13 +9,10 @@
   maxIntegrity: 150
   severable: false
   vital: true
-  damageMultiplier: 1
-  dollOffset: 24, 30
-  dollSize: 16, 24
-  dollLayer: 10
-  dollColor: "#8b95a5"
-  targetOffset: 34, 30
-  targetSize: 28, 26
+  dollState: chest
+  dollLayer: 5
+  targetOffset: 11, 10
+  targetSize: 9, 10
 
 - type: vgAnatomyPart
   id: Head
@@ -24,15 +21,13 @@
   fallback: Torso
   hitWeight: 12
   maxIntegrity: 100
-  vital: true
   severable: false
+  vital: true
   damageMultiplier: 1.25
-  dollOffset: 26, 12
-  dollSize: 12, 12
-  dollLayer: 12
-  dollColor: "#9aa5b1"
-  targetOffset: 38, 10
-  targetSize: 20, 18
+  dollState: head
+  dollLayer: 7
+  targetOffset: 11, 3
+  targetSize: 9, 7
 
 - type: vgAnatomyPart
   id: ArmLeft
@@ -41,12 +36,10 @@
   fallback: Torso
   hitWeight: 8
   maxIntegrity: 80
-  dollOffset: 14, 32
-  dollSize: 6, 20
-  dollLayer: 9
-  dollColor: "#7f8b99"
-  targetOffset: 18, 32
-  targetSize: 14, 24
+  dollState: l_arm
+  dollLayer: 3
+  targetOffset: 20, 11
+  targetSize: 4, 7
 
 - type: vgAnatomyPart
   id: ArmRight
@@ -55,12 +48,10 @@
   fallback: Torso
   hitWeight: 8
   maxIntegrity: 80
-  dollOffset: 44, 32
-  dollSize: 6, 20
-  dollLayer: 9
-  dollColor: "#7f8b99"
-  targetOffset: 64, 32
-  targetSize: 14, 24
+  dollState: r_arm
+  dollLayer: 3
+  targetOffset: 7, 11
+  targetSize: 4, 8
 
 - type: vgAnatomyPart
   id: HandLeft
@@ -69,12 +60,10 @@
   fallback: ArmLeft
   hitWeight: 4
   maxIntegrity: 40
-  dollOffset: 12, 52
-  dollSize: 6, 6
-  dollLayer: 9
-  dollColor: "#6f7b88"
-  targetOffset: 14, 56
-  targetSize: 14, 10
+  dollState: l_hand
+  dollLayer: 4
+  targetOffset: 19, 18
+  targetSize: 5, 4
 
 - type: vgAnatomyPart
   id: HandRight
@@ -83,12 +72,10 @@
   fallback: ArmRight
   hitWeight: 4
   maxIntegrity: 40
-  dollOffset: 46, 52
-  dollSize: 6, 6
-  dollLayer: 9
-  dollColor: "#6f7b88"
-  targetOffset: 68, 56
-  targetSize: 14, 10
+  dollState: r_hand
+  dollLayer: 4
+  targetOffset: 7, 18
+  targetSize: 5, 4
 
 - type: vgAnatomyPart
   id: LegLeft
@@ -97,12 +84,10 @@
   fallback: Torso
   hitWeight: 10
   maxIntegrity: 80
-  dollOffset: 26, 54
-  dollSize: 6, 20
-  dollLayer: 8
-  dollColor: "#7f8b99"
-  targetOffset: 34, 58
-  targetSize: 12, 22
+  dollState: l_leg
+  dollLayer: 2
+  targetOffset: 16, 21
+  targetSize: 4, 8
 
 - type: vgAnatomyPart
   id: LegRight
@@ -111,12 +96,10 @@
   fallback: Torso
   hitWeight: 10
   maxIntegrity: 80
-  dollOffset: 32, 54
-  dollSize: 6, 20
-  dollLayer: 8
-  dollColor: "#7f8b99"
-  targetOffset: 50, 58
-  targetSize: 12, 22
+  dollState: r_leg
+  dollLayer: 2
+  targetOffset: 11, 21
+  targetSize: 4, 8
 
 - type: vgAnatomyPart
   id: FootLeft
@@ -125,12 +108,10 @@
   fallback: LegLeft
   hitWeight: 5
   maxIntegrity: 40
-  dollOffset: 24, 74
-  dollSize: 6, 5
-  dollLayer: 8
-  dollColor: "#6f7b88"
-  targetOffset: 30, 80
-  targetSize: 14, 10
+  dollState: l_foot
+  dollLayer: 4
+  targetOffset: 16, 29
+  targetSize: 6, 3
 
 - type: vgAnatomyPart
   id: FootRight
@@ -139,12 +120,10 @@
   fallback: LegRight
   hitWeight: 5
   maxIntegrity: 40
-  dollOffset: 34, 74
-  dollSize: 6, 5
-  dollLayer: 8
-  dollColor: "#6f7b88"
-  targetOffset: 52, 80
-  targetSize: 14, 10
+  dollState: r_foot
+  dollLayer: 4
+  targetOffset: 9, 29
+  targetSize: 6, 3
 
 - type: vgAnatomyPart
   id: Tail
@@ -153,13 +132,16 @@
   fallback: Torso
   hitWeight: 2
   maxIntegrity: 35
-  markingLayer: Tail
-  dollOffset: 42, 58
-  dollSize: 8, 18
-  dollLayer: 5
-  dollColor: "#8a6f5a"
-  targetOffset: 74, 60
-  targetSize: 16, 22
+  dollState: vulptail
+  targetState: tail
+  dollLayer: 1
+  targetOffset: 20, 22
+  targetSize: 7, 8
+  speciesDollStates:
+    Vulpkanin: vulptail
+    Tajaran: tajtail
+    Reptilian: sogtail
+    Vox: voxtail
 
 - type: vgAnatomyPart
   id: Wing
@@ -168,10 +150,8 @@
   fallback: Torso
   hitWeight: 1
   maxIntegrity: 35
-  markingLayer: Tail
-  dollOffset: 10, 24
-  dollSize: 44, 20
-  dollLayer: 1
-  dollColor: "#a3b1c2"
-  targetOffset: 6, 28
-  targetSize: 24, 26
+  dollState: wing
+  dollLayer: 0
+  targetOffset: 2, 5
+  targetSize: 27, 18
+

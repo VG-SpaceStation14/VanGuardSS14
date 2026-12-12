@@ -1,11 +1,12 @@
 using System.Linq;
+using Robust.Client.Graphics;
 using System.Numerics;
 using Content.Client.Gameplay;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Medicine.Targeting;
 using Content.Shared.Body;
-using Robust.Client.GameObjects;
-using Robust.Client.Graphics;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Prototypes;
 using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -16,7 +17,7 @@ using Robust.Shared.Timing;
 namespace Content.Client._VanGuard.Medicine.Anatomy;
 
 /// <summary>
-///     Owns both anatomical widgets: the damage doll and the targeting widget.
+///     Owns both anatomical widgets: the sprite damage doll and the interactive targeting doll.
 /// </summary>
 public sealed partial class AnatomyUiController : UIController, IOnStateChanged<GameplayState>
 {
@@ -24,7 +25,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IEntityNetworkManager _net = default!;
 
-    private AnatomyDollControl? _doll;
+    private SpriteDollView? _doll;
     private TargetingControl? _targeting;
     private float _accumulator;
 
@@ -34,13 +35,13 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         if (screen == null)
             return;
 
-        _targeting = new TargetingControl();
+        _targeting = new TargetingControl { MinSize = new Vector2(150f, 150f) };
         _targeting.PartSelected += part => _net.SendSystemNetworkMessage(new SelectTargetPartEvent(part));
         screen.AddChild(_targeting);
         LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
             LayoutContainer.LayoutPresetMode.MinSize, margin: 16);
 
-        _doll = new AnatomyDollControl();
+        _doll = new SpriteDollView { MinSize = new Vector2(128f, 128f) };
         screen.AddChild(_doll);
         LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.BottomLeft,
             LayoutContainer.LayoutPresetMode.MinSize, margin: 16);
@@ -75,17 +76,17 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         if (body is not { } mob || !EntityManager.TryGetComponent<BodyComponent>(mob, out var bodyComp)
             || bodyComp.Organs == null)
         {
-            _doll.Visuals = new();
+            _doll.Layers = new();
+            _targeting.Layers = new();
             _targeting.Zones = new();
             return;
         }
 
-        var profile = EntityManager.TryGetComponent<MedicalAnatomyComponent>(mob, out var anatomy) && anatomy.Profile is { } profileId
-            ? _proto.Index(profileId)
-            : _proto.EnumeratePrototypes<AnatomyProfilePrototype>().FirstOrDefault();
+        var species = EntityManager.TryGetComponent<HumanoidProfileComponent>(mob, out var humanoid)
+            ? humanoid.Species.Id
+            : null;
 
         var parts = new Dictionary<string, (MedicalPartComponent Comp, AnatomyPartPrototype Proto)>();
-
         foreach (var organ in bodyComp.Organs.ContainedEntities)
         {
             if (!EntityManager.TryGetComponent<MedicalPartComponent>(organ, out var partComp) || partComp.Severed)
@@ -97,32 +98,49 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
             parts[partProto.ID] = (partComp, partProto);
         }
 
-        var visuals = new List<PartVisual>();
-        foreach (var (comp, proto) in parts.Values.OrderBy(p => p.Proto.DollLayer))
+        var layered = new List<(int Layer, Texture Texture)>();
+        var bleeding = new List<(int Layer, Texture Texture)>();
+
+        foreach (var (comp, proto) in parts.Values)
         {
+            var prefix = ResolveDollState(proto, species);
+            if (prefix == null)
+                continue;
+
             var ratio = comp.MaxIntegrity <= 0f ? 0f : Math.Clamp(comp.Integrity / comp.MaxIntegrity, 0f, 1f);
-            var color = HealthColor(ratio);
-            visuals.Add(new PartVisual(
-                new UIBox2(proto.DollOffset, proto.DollOffset + proto.DollSize),
-                proto.ID,
-                proto.DollColor,
-                color,
-                comp.BleedRate > 0f && !comp.BleedSuppressed));
+            var level = AnatomyTextures.Level(ratio);
+
+            if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{prefix}{level}") is { } texture)
+                layered.Add((proto.DollLayer, texture));
+
+            if (comp.BleedRate > 0f && !comp.BleedSuppressed
+                && AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{prefix}_b") is { } bleedTexture)
+            {
+                bleeding.Add((proto.DollLayer, bleedTexture));
+            }
         }
 
-        _doll.Canvas = profile?.DollCanvas ?? new Vector2(64f, 96f);
-        _doll.Visuals = visuals;
+        layered.Sort((a, b) => a.Layer.CompareTo(b.Layer));
+        bleeding.Sort((a, b) => a.Layer.CompareTo(b.Layer));
+        _doll.Layers = layered.Select(p => p.Texture).Concat(bleeding.Select(p => p.Texture)).ToList();
 
-        var targeting = EntityManager.TryGetComponent<TargetingComponent>(mob, out var targetingComp) ? targetingComp : null;
-        _targeting.Canvas = profile?.TargetCanvas ?? new Vector2(96f, 96f);
+        _targeting.Layers = _doll.Layers;
+
+        var targeting = EntityManager.TryGetComponent<TargetingComponent>(mob, out var targetingComp)
+            ? targetingComp
+            : null;
         _targeting.Selected = targeting?.Selected?.Id;
 
         var zones = new List<TargetZone>();
         foreach (var part in _proto.EnumeratePrototypes<AnatomyPartPrototype>())
         {
-            var present = parts.TryGetValue(part.ID, out var state);
-            var health = present && state.Comp.MaxIntegrity > 0f
-                ? Math.Clamp(state.Comp.Integrity / state.Comp.MaxIntegrity, 0f, 1f)
+            var state = part.TargetState ?? part.DollState;
+            if (state == null)
+                continue;
+
+            var present = parts.TryGetValue(part.ID, out var partState);
+            var health = present && partState.Comp.MaxIntegrity > 0f
+                ? Math.Clamp(partState.Comp.Integrity / partState.Comp.MaxIntegrity, 0f, 1f)
                 : 0f;
 
             zones.Add(new TargetZone(
@@ -130,21 +148,21 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
                 new UIBox2(part.TargetOffset, part.TargetOffset + part.TargetSize),
                 present,
                 health,
-                present && state.Comp.BleedRate > 0f && !state.Comp.BleedSuppressed));
+                present && partState.Comp.BleedRate > 0f && !partState.Comp.BleedSuppressed,
+                AnatomyTextures.Get(AnatomyTextures.ZoneRsi, $"{state}_hover"),
+                AnatomyTextures.Get(AnatomyTextures.ZoneRsi, $"{state}_selected")));
         }
 
+        // Smaller zones (hands, feet, head) win over larger ones when hit boxes overlap.
+        zones.Sort((a, b) => (a.Box.Width * a.Box.Height).CompareTo(b.Box.Width * b.Box.Height));
         _targeting.Zones = zones;
     }
 
-    private static Color HealthColor(float ratio)
+    private static string? ResolveDollState(AnatomyPartPrototype part, ProtoId<SpeciesPrototype>? species)
     {
-        var red = new Color(0.75f, 0.15f, 0.15f);
-        var yellow = new Color(0.85f, 0.7f, 0.15f);
-        var green = new Color(0.25f, 0.65f, 0.3f);
+        if (species is { } speciesId && part.SpeciesDollStates.TryGetValue(speciesId, out var speciesState))
+            return speciesState;
 
-        if (ratio <= 0.5f)
-            return Color.InterpolateBetween(red, yellow, ratio * 2f);
-
-        return Color.InterpolateBetween(yellow, green, (ratio - 0.5f) * 2f);
+        return part.DollState;
     }
 }

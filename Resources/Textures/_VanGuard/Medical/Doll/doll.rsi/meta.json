@@ -1,0 +1,507 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Paradise Station contributors (ss220 fork) and /tg/station contributors. Converted from Paradise icons/mob/screen_gen.dmi and icons/mob/zone_sel.dmi at 44b1d93f; wing states recolored by VanGuardSS14.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "chest0",
+      "directions": 1
+    },
+    {
+      "name": "chest1",
+      "directions": 1
+    },
+    {
+      "name": "chest2",
+      "directions": 1
+    },
+    {
+      "name": "chest3",
+      "directions": 1
+    },
+    {
+      "name": "chest4",
+      "directions": 1
+    },
+    {
+      "name": "chest5",
+      "directions": 1
+    },
+    {
+      "name": "chest_b",
+      "directions": 1
+    },
+    {
+      "name": "groin0",
+      "directions": 1
+    },
+    {
+      "name": "groin1",
+      "directions": 1
+    },
+    {
+      "name": "groin2",
+      "directions": 1
+    },
+    {
+      "name": "groin3",
+      "directions": 1
+    },
+    {
+      "name": "groin4",
+      "directions": 1
+    },
+    {
+      "name": "groin5",
+      "directions": 1
+    },
+    {
+      "name": "groin_b",
+      "directions": 1
+    },
+    {
+      "name": "head0",
+      "directions": 1
+    },
+    {
+      "name": "head1",
+      "directions": 1
+    },
+    {
+      "name": "head2",
+      "directions": 1
+    },
+    {
+      "name": "head3",
+      "directions": 1
+    },
+    {
+      "name": "head4",
+      "directions": 1
+    },
+    {
+      "name": "head5",
+      "directions": 1
+    },
+    {
+      "name": "head_b",
+      "directions": 1
+    },
+    {
+      "name": "l_arm0",
+      "directions": 1
+    },
+    {
+      "name": "l_arm1",
+      "directions": 1
+    },
+    {
+      "name": "l_arm2",
+      "directions": 1
+    },
+    {
+      "name": "l_arm3",
+      "directions": 1
+    },
+    {
+      "name": "l_arm4",
+      "directions": 1
+    },
+    {
+      "name": "l_arm5",
+      "directions": 1
+    },
+    {
+      "name": "l_arm_b",
+      "directions": 1
+    },
+    {
+      "name": "r_arm0",
+      "directions": 1
+    },
+    {
+      "name": "r_arm1",
+      "directions": 1
+    },
+    {
+      "name": "r_arm2",
+      "directions": 1
+    },
+    {
+      "name": "r_arm3",
+      "directions": 1
+    },
+    {
+      "name": "r_arm4",
+      "directions": 1
+    },
+    {
+      "name": "r_arm5",
+      "directions": 1
+    },
+    {
+      "name": "r_arm_b",
+      "directions": 1
+    },
+    {
+      "name": "l_hand0",
+      "directions": 1
+    },
+    {
+      "name": "l_hand1",
+      "directions": 1
+    },
+    {
+      "name": "l_hand2",
+      "directions": 1
+    },
+    {
+      "name": "l_hand3",
+      "directions": 1
+    },
+    {
+      "name": "l_hand4",
+      "directions": 1
+    },
+    {
+      "name": "l_hand5",
+      "directions": 1
+    },
+    {
+      "name": "l_hand_b",
+      "directions": 1
+    },
+    {
+      "name": "r_hand0",
+      "directions": 1
+    },
+    {
+      "name": "r_hand1",
+      "directions": 1
+    },
+    {
+      "name": "r_hand2",
+      "directions": 1
+    },
+    {
+      "name": "r_hand3",
+      "directions": 1
+    },
+    {
+      "name": "r_hand4",
+      "directions": 1
+    },
+    {
+      "name": "r_hand5",
+      "directions": 1
+    },
+    {
+      "name": "r_hand_b",
+      "directions": 1
+    },
+    {
+      "name": "l_leg0",
+      "directions": 1
+    },
+    {
+      "name": "l_leg1",
+      "directions": 1
+    },
+    {
+      "name": "l_leg2",
+      "directions": 1
+    },
+    {
+      "name": "l_leg3",
+      "directions": 1
+    },
+    {
+      "name": "l_leg4",
+      "directions": 1
+    },
+    {
+      "name": "l_leg5",
+      "directions": 1
+    },
+    {
+      "name": "l_leg_b",
+      "directions": 1
+    },
+    {
+      "name": "r_leg0",
+      "directions": 1
+    },
+    {
+      "name": "r_leg1",
+      "directions": 1
+    },
+    {
+      "name": "r_leg2",
+      "directions": 1
+    },
+    {
+      "name": "r_leg3",
+      "directions": 1
+    },
+    {
+      "name": "r_leg4",
+      "directions": 1
+    },
+    {
+      "name": "r_leg5",
+      "directions": 1
+    },
+    {
+      "name": "r_leg_b",
+      "directions": 1
+    },
+    {
+      "name": "l_foot0",
+      "directions": 1
+    },
+    {
+      "name": "l_foot1",
+      "directions": 1
+    },
+    {
+      "name": "l_foot2",
+      "directions": 1
+    },
+    {
+      "name": "l_foot3",
+      "directions": 1
+    },
+    {
+      "name": "l_foot4",
+      "directions": 1
+    },
+    {
+      "name": "l_foot5",
+      "directions": 1
+    },
+    {
+      "name": "l_foot_b",
+      "directions": 1
+    },
+    {
+      "name": "r_foot0",
+      "directions": 1
+    },
+    {
+      "name": "r_foot1",
+      "directions": 1
+    },
+    {
+      "name": "r_foot2",
+      "directions": 1
+    },
+    {
+      "name": "r_foot3",
+      "directions": 1
+    },
+    {
+      "name": "r_foot4",
+      "directions": 1
+    },
+    {
+      "name": "r_foot5",
+      "directions": 1
+    },
+    {
+      "name": "r_foot_b",
+      "directions": 1
+    },
+    {
+      "name": "vulptail0",
+      "directions": 1
+    },
+    {
+      "name": "vulptail1",
+      "directions": 1
+    },
+    {
+      "name": "vulptail2",
+      "directions": 1
+    },
+    {
+      "name": "vulptail3",
+      "directions": 1
+    },
+    {
+      "name": "vulptail4",
+      "directions": 1
+    },
+    {
+      "name": "vulptail5",
+      "directions": 1
+    },
+    {
+      "name": "vulptail_b",
+      "directions": 1
+    },
+    {
+      "name": "vulptail_DEAD",
+      "directions": 1
+    },
+    {
+      "name": "tajtail0",
+      "directions": 1
+    },
+    {
+      "name": "tajtail1",
+      "directions": 1
+    },
+    {
+      "name": "tajtail2",
+      "directions": 1
+    },
+    {
+      "name": "tajtail3",
+      "directions": 1
+    },
+    {
+      "name": "tajtail4",
+      "directions": 1
+    },
+    {
+      "name": "tajtail5",
+      "directions": 1
+    },
+    {
+      "name": "tajtail_b",
+      "directions": 1
+    },
+    {
+      "name": "tajtail_DEAD",
+      "directions": 1
+    },
+    {
+      "name": "sogtail0",
+      "directions": 1
+    },
+    {
+      "name": "sogtail1",
+      "directions": 1
+    },
+    {
+      "name": "sogtail2",
+      "directions": 1
+    },
+    {
+      "name": "sogtail3",
+      "directions": 1
+    },
+    {
+      "name": "sogtail4",
+      "directions": 1
+    },
+    {
+      "name": "sogtail5",
+      "directions": 1
+    },
+    {
+      "name": "sogtail_b",
+      "directions": 1
+    },
+    {
+      "name": "sogtail_DEAD",
+      "directions": 1
+    },
+    {
+      "name": "voxtail0",
+      "directions": 1
+    },
+    {
+      "name": "voxtail1",
+      "directions": 1
+    },
+    {
+      "name": "voxtail2",
+      "directions": 1
+    },
+    {
+      "name": "voxtail3",
+      "directions": 1
+    },
+    {
+      "name": "voxtail4",
+      "directions": 1
+    },
+    {
+      "name": "voxtail5",
+      "directions": 1
+    },
+    {
+      "name": "voxtail_b",
+      "directions": 1
+    },
+    {
+      "name": "voxtail_DEAD",
+      "directions": 1
+    },
+    {
+      "name": "wryntail0",
+      "directions": 1
+    },
+    {
+      "name": "wryntail1",
+      "directions": 1
+    },
+    {
+      "name": "wryntail2",
+      "directions": 1
+    },
+    {
+      "name": "wryntail3",
+      "directions": 1
+    },
+    {
+      "name": "wryntail4",
+      "directions": 1
+    },
+    {
+      "name": "wryntail5",
+      "directions": 1
+    },
+    {
+      "name": "wryntail_b",
+      "directions": 1
+    },
+    {
+      "name": "wryntail_DEAD",
+      "directions": 1
+    },
+    {
+      "name": "wing0",
+      "directions": 1
+    },
+    {
+      "name": "wing1",
+      "directions": 1
+    },
+    {
+      "name": "wing2",
+      "directions": 1
+    },
+    {
+      "name": "wing3",
+      "directions": 1
+    },
+    {
+      "name": "wing4",
+      "directions": 1
+    },
+    {
+      "name": "wing5",
+      "directions": 1
+    },
+    {
+      "name": "wing_b",
+      "directions": 1
+    }
+  ]
+}

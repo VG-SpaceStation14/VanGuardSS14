@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Shared.Body;
 using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Prototypes;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._VanGuard.Medicine.Anatomy;
@@ -90,28 +91,31 @@ public sealed partial class AnatomyPartPrototype : IPrototype
     public HumanoidVisualLayers? MarkingLayer;
 
     /// <summary>
-    ///     Position of the part on the damage doll canvas, in canvas units.
+    ///     State prefix in the sprite doll RSI (for example "chest", "l_arm", "tail", "wing").
+    ///     Damage levels append 0-5 and bleeding appends "_b".
     /// </summary>
     [DataField]
-    public Vector2 DollOffset;
+    public string? DollState;
 
     /// <summary>
-    ///     Size of the part on the damage doll canvas, in canvas units.
+    ///     Species-specific state prefix overrides, used where the same part has different art
+    ///     (for example tails: vulptail, tajtail, sogtail, voxtail).
     /// </summary>
     [DataField]
-    public Vector2 DollSize = new(8f, 8f);
+    public Dictionary<ProtoId<SpeciesPrototype>, string> SpeciesDollStates = new();
 
     /// <summary>
-    ///     Draw order on the damage doll. Lower layers are drawn first.
+    ///     State prefix in the targeting widget RSI. Defaults to <see cref="DollState"/> when null;
+    ///     tails use the generic "tail" highlight while their doll art is species-specific.
+    /// </summary>
+    [DataField]
+    public string? TargetState;
+
+    /// <summary>
+    ///     Draw order on the doll. Lower layers are drawn first.
     /// </summary>
     [DataField]
     public int DollLayer;
-
-    /// <summary>
-    ///     Base color of the part on the damage doll.
-    /// </summary>
-    [DataField]
-    public Color DollColor = Color.FromHex("#6b7280");
 
     /// <summary>
     ///     Position of the hover zone on the targeting widget canvas, in canvas units.

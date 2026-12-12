@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Paradise Station contributors (ss220 fork) and /tg/station contributors. Converted from Paradise icons/mob/zone_sel.dmi at 44b1d93f; hover/selected variants recolored by VanGuardSS14.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "human",
+      "directions": 1
+    },
+    {
+      "name": "chest",
+      "directions": 1
+    },
+    {
+      "name": "chest_hover",
+      "directions": 1
+    },
+    {
+      "name": "chest_selected",
+      "directions": 1
+    },
+    {
+      "name": "head",
+      "directions": 1
+    },
+    {
+      "name": "head_hover",
+      "directions": 1
+    },
+    {
+      "name": "head_selected",
+      "directions": 1
+    },
+    {
+      "name": "groin",
+      "directions": 1
+    },
+    {
+      "name": "groin_hover",
+      "directions": 1
+    },
+    {
+      "name": "groin_selected",
+      "directions": 1
+    },
+    {
+      "name": "l_arm",
+      "directions": 1
+    },
+    {
+      "name": "l_arm_hover",
+      "directions": 1
+    },
+    {
+      "name": "l_arm_selected",
+      "directions": 1
+    },
+    {
+      "name": "r_arm",
+      "directions": 1
+    },
+    {
+      "name": "r_arm_hover",
+      "directions": 1
+    },
+    {
+      "name": "r_arm_selected",
+      "directions": 1
+    },
+    {
+      "name": "l_hand",
+      "directions": 1
+    },
+    {
+      "name": "l_hand_hover",
+      "directions": 1
+    },
+    {
+      "name": "l_hand_selected",
+      "directions": 1
+    },
+    {
+      "name": "r_hand",
+      "directions": 1
+    },
+    {
+      "name": "r_hand_hover",
+      "directions": 1
+    },
+    {
+      "name": "r_hand_selected",
+      "directions": 1
+    },
+    {
+      "name": "l_leg",
+      "directions": 1
+    },
+    {
+      "name": "l_leg_hover",
+      "directions": 1
+    },
+    {
+      "name": "l_leg_selected",
+      "directions": 1
+    },
+    {
+      "name": "r_leg",
+      "directions": 1
+    },
+    {
+      "name": "r_leg_hover",
+      "directions": 1
+    },
+    {
+      "name": "r_leg_selected",
+      "directions": 1
+    },
+    {
+      "name": "l_foot",
+      "directions": 1
+    },
+    {
+      "name": "l_foot_hover",
+      "directions": 1
+    },
+    {
+      "name": "l_foot_selected",
+      "directions": 1
+    },
+    {
+      "name": "r_foot",
+      "directions": 1
+    },
+    {
+      "name": "r_foot_hover",
+      "directions": 1
+    },
+    {
+      "name": "r_foot_selected",
+      "directions": 1
+    },
+    {
+      "name": "tail",
+      "directions": 1
+    },
+    {
+      "name": "tail_hover",
+      "directions": 1
+    },
+    {
+      "name": "tail_selected",
+      "directions": 1
+    },
+    {
+      "name": "wing",
+      "directions": 1
+    },
+    {
+      "name": "wing_hover",
+      "directions": 1
+    },
+    {
+      "name": "wing_selected",
+      "directions": 1
+    }
+  ]
+}

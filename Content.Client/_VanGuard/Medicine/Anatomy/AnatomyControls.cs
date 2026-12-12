@@ -1,166 +1,155 @@
 using System.Linq;
 using System.Numerics;
-using Content.Shared._VanGuard.Medicine.Anatomy;
-using Content.Shared._VanGuard.Medicine.Targeting;
-using Content.Shared.Body;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
-using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
-using Robust.Shared.Map;
+using Robust.Shared.IoC;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Content.Client._VanGuard.Medicine.Anatomy;
 
-public readonly record struct PartVisual(UIBox2 Box, string Part, Color BaseColor, Color DamageColor, bool Bleeding);
+/// <summary>
+///     Loads and caches anatomical doll textures.
+/// </summary>
+public static class AnatomyTextures
+{
+    public const string DollRsi = "/Textures/_VanGuard/Medical/Doll/doll.rsi";
+    public const string ZoneRsi = "/Textures/_VanGuard/Medical/Targeting/zone_sel.rsi";
 
-public readonly record struct TargetZone(string Part, UIBox2 Box, bool Enabled, float Health, bool Bleeding);
+    private static readonly Dictionary<(string Rsi, string State), Texture?> Cache = new();
+
+    public static Texture? Get(string rsi, string state)
+    {
+        var key = (rsi, state);
+        if (Cache.TryGetValue(key, out var cached))
+            return cached;
+
+        Texture? texture = null;
+        try
+        {
+            var ent = IoCManager.Resolve<IEntityManager>();
+            texture = ent.System<SpriteSystem>().Frame0(new SpriteSpecifier.Rsi(new ResPath(rsi), state));
+        }
+        catch (Exception)
+        {
+            // Missing states are treated as absent art rather than a crash; the doll simply skips them.
+            texture = null;
+        }
+
+        Cache[key] = texture;
+        return texture;
+    }
+
+    /// <summary>
+    ///     Maps an integrity ratio to one of the six sprite damage levels (0 is healthy).
+    /// </summary>
+    public static int Level(float ratio)
+    {
+        return ratio > 0.9f ? 0
+            : ratio > 0.75f ? 1
+            : ratio > 0.55f ? 2
+            : ratio > 0.35f ? 3
+            : ratio > 0.15f ? 4
+            : 5;
+    }
+}
 
 /// <summary>
-///     Procedurally drawn damage doll. Layout, colors and part set come from anatomy prototypes
-///     and replicated part components, so every species and every extra part is supported without
-///     per-species artwork.
+///     A non-interactive stack of doll sprites. Positions are baked into the 32x32 RSI states.
 /// </summary>
-public sealed class AnatomyDollControl : Control
+[Virtual]
+public class SpriteDollView : Control
 {
-    public Vector2 Canvas = new(64f, 96f);
-    public List<PartVisual> Visuals = new();
+    public const float Canvas = 32f;
 
-    public AnatomyDollControl()
+    public List<Texture> Layers = new();
+
+    public SpriteDollView()
     {
         MouseFilter = MouseFilterMode.Ignore;
-        MinSize = SetSize = new Vector2(128f, 192f);
+        MinSize = SetSize = new Vector2(96f, 96f);
     }
 
     protected override void Draw(DrawingHandleScreen handle)
     {
         base.Draw(handle);
-
-        if (Visuals.Count == 0)
-            return;
-
-        var scale = MathF.Min(Size.X / Canvas.X, Size.Y / Canvas.Y);
-        var origin = (Size - Canvas * scale) / 2f;
-
-        foreach (var visual in Visuals)
-        {
-            var topLeft = origin + new Vector2(visual.Box.Left, visual.Box.Top) * scale;
-            var bottomRight = origin + new Vector2(visual.Box.Right, visual.Box.Bottom) * scale;
-            var box = new UIBox2(topLeft, bottomRight);
-            var round = IsRound(visual.Part);
-
-            if (round)
-            {
-                var center = (topLeft + bottomRight) / 2f;
-                var radius = MathF.Min(box.Width, box.Height) / 2f;
-                handle.DrawCircle(center, radius, visual.BaseColor);
-                handle.DrawCircle(center, radius, visual.DamageColor.WithAlpha(0.65f));
-                handle.DrawCircle(center, radius, visual.BaseColor.WithAlpha(0.9f), false);
-            }
-            else
-            {
-                handle.DrawRect(box, visual.BaseColor);
-                handle.DrawRect(box, visual.DamageColor.WithAlpha(0.65f));
-                DrawBorder(handle, box, visual.BaseColor.WithAlpha(0.9f), 1f);
-            }
-
-            if (!visual.Bleeding)
-                continue;
-
-            var dot = new UIBox2(box.Right - 3f, box.Bottom - 3f, box.Right, box.Bottom);
-            handle.DrawRect(dot, Color.FromHex("#b91c1c"));
-        }
+        DrawDoll(handle, Layers, Size);
     }
 
-    private static bool IsRound(string part)
+    internal static void DrawDoll(DrawingHandleScreen handle, List<Texture> layers, Vector2 size)
     {
-        return part is "Head" or "HandLeft" or "HandRight" or "FootLeft" or "FootRight";
+        var scale = MathF.Min(size.X / Canvas, size.Y / Canvas);
+        var origin = (size - new Vector2(Canvas) * scale) / 2f;
+        var rect = UIBox2.FromDimensions(origin, new Vector2(Canvas) * scale);
+
+        foreach (var layer in layers)
+            handle.DrawTextureRect(layer, rect);
     }
 
-    internal static void DrawBorder(DrawingHandleScreen handle, UIBox2 box, Color color, float width)
+    internal static Vector2 ToCanvas(Vector2 point, Vector2 size)
     {
-        handle.DrawRect(new UIBox2(box.Left, box.Top, box.Right, box.Top + width), color);
-        handle.DrawRect(new UIBox2(box.Left, box.Bottom - width, box.Right, box.Bottom), color);
-        handle.DrawRect(new UIBox2(box.Left, box.Top, box.Left + width, box.Bottom), color);
-        handle.DrawRect(new UIBox2(box.Right - width, box.Top, box.Right, box.Bottom), color);
+        var scale = MathF.Min(size.X / Canvas, size.Y / Canvas);
+        var origin = (size - new Vector2(Canvas) * scale) / 2f;
+        return (point - origin) / scale;
     }
 }
 
+public readonly record struct TargetZone(
+    string Part,
+    UIBox2 Box,
+    bool Enabled,
+    float Health,
+    bool Bleeding,
+    Texture? Hover,
+    Texture? Selected);
+
 /// <summary>
-///     Procedurally drawn targeting widget. Hovering highlights the part, clicking selects it.
-///     Zones come from anatomy prototypes; parts the current body does not have are drawn dim and
-///     rejected by the server as well.
+///     Interactive targeting doll: the sprite doll is the clickable surface, and the highlighted
+///     zone is drawn from the corresponding zone_sel sprite.
 /// </summary>
-public sealed class TargetingControl : Control
+public sealed class TargetingControl : SpriteDollView
 {
-    public Vector2 Canvas = new(96f, 96f);
     public List<TargetZone> Zones = new();
+    public event Action<string>? PartSelected;
 
     public string? Selected
     {
         get => _selected;
-        set
-        {
-            if (_selected == value)
-                return;
-
-            _selected = value;
-        }
+        set => _selected = value;
     }
 
     private string? _selected;
-
-    public event Action<string>? PartSelected;
-
     private string? _hovered;
 
     public TargetingControl()
     {
         MouseFilter = MouseFilterMode.Stop;
-        MinSize = SetSize = new Vector2(150f, 150f);
+        MinSize = SetSize = new Vector2(128f, 128f);
     }
 
     protected override void Draw(DrawingHandleScreen handle)
     {
-        base.Draw(handle);
+        DrawDoll(handle, Layers, Size);
 
-        var scale = MathF.Min(Size.X / Canvas.X, Size.Y / Canvas.Y);
-        var origin = (Size - Canvas * scale) / 2f;
+        var scale = MathF.Min(Size.X / Canvas, Size.Y / Canvas);
+        var origin = (Size - new Vector2(Canvas) * scale) / 2f;
+        var rect = UIBox2.FromDimensions(origin, new Vector2(Canvas) * scale);
 
-        foreach (var zone in Zones)
+        if (_hovered is { } hovered)
         {
-            var topLeft = origin + new Vector2(zone.Box.Left, zone.Box.Top) * scale;
-            var bottomRight = origin + new Vector2(zone.Box.Right, zone.Box.Bottom) * scale;
-            var box = new UIBox2(topLeft, bottomRight);
+            var zone = Zones.FirstOrDefault(z => z.Part == hovered);
+            if (zone.Hover is { } hover)
+                handle.DrawTextureRect(hover, rect);
+        }
 
-            if (!zone.Enabled)
-            {
-                handle.DrawRect(box, Color.FromHex("#2b2f36"));
-                AnatomyDollControl.DrawBorder(handle, box, Color.FromHex("#15181d"), 1f);
-                continue;
-            }
-
-            var health = zone.Health;
-            var color = health > 0.66f
-                ? Color.FromHex("#22c55e")
-                : health > 0.33f
-                    ? Color.FromHex("#eab308")
-                    : Color.FromHex("#ef4444");
-
-            handle.DrawRect(box, color.WithAlpha(0.55f));
-            AnatomyDollControl.DrawBorder(handle, box, color, 1f);
-
-            if (zone.Part == Selected)
-                AnatomyDollControl.DrawBorder(handle, box, Color.FromHex("#4ade80"), 2f);
-            else if (zone.Part == _hovered)
-                AnatomyDollControl.DrawBorder(handle, box, Color.White, 2f);
-
-            if (zone.Bleeding)
-            {
-                var dot = new UIBox2(box.Right - 4f, box.Bottom - 4f, box.Right, box.Bottom);
-                handle.DrawRect(dot, Color.FromHex("#b91c1c"));
-            }
+        if (_selected is { } selected)
+        {
+            var zone = Zones.FirstOrDefault(z => z.Part == selected);
+            if (zone.Selected is { } texture)
+                handle.DrawTextureRect(texture, rect);
         }
     }
 
@@ -179,7 +168,7 @@ public sealed class TargetingControl : Control
             return;
         }
 
-        var zone = Zones.FirstOrDefault(z => z.Part == hovered);
+        var zone = Zones.First(z => z.Part == hovered);
         var name = Loc.GetString($"vg-anatomy-part-{hovered.ToLowerInvariant()}");
         ToolTip = zone.Enabled
             ? $"{name} — {(int) (zone.Health * 100f)}%"
@@ -196,8 +185,7 @@ public sealed class TargetingControl : Control
         if (zone == null)
             return;
 
-        var enabled = Zones.First(z => z.Part == zone).Enabled;
-        if (!enabled)
+        if (!Zones.First(z => z.Part == zone).Enabled)
             return;
 
         PartSelected?.Invoke(zone);
@@ -205,9 +193,7 @@ public sealed class TargetingControl : Control
 
     private string? ZoneAt(Vector2 point)
     {
-        var scale = MathF.Min(Size.X / Canvas.X, Size.Y / Canvas.Y);
-        var origin = (Size - Canvas * scale) / 2f;
-        var canvasPoint = (point - origin) / scale;
+        var canvasPoint = ToCanvas(point, Size);
 
         foreach (var zone in Zones)
         {
