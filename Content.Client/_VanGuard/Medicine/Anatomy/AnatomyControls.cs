@@ -126,7 +126,8 @@ public readonly record struct TargetZone(
     float Health,
     bool Bleeding,
     Texture? Hover,
-    Texture? Selected);
+    Texture? Selected,
+    ulong[]? Mask);
 
 /// <summary>
 ///     Interactive targeting doll: the sprite doll is the clickable surface, and the highlighted
@@ -224,11 +225,24 @@ public sealed class TargetingControl : SpriteDollView
     {
         var canvasPoint = ToCanvas(point, Size);
 
+        var x = (int) MathF.Floor(canvasPoint.X);
+        var y = (int) MathF.Floor(canvasPoint.Y);
+
         foreach (var zone in Zones)
         {
-            if (canvasPoint.X >= zone.Box.Left && canvasPoint.X <= zone.Box.Right
-                && canvasPoint.Y >= zone.Box.Top && canvasPoint.Y <= zone.Box.Bottom)
+            if (zone.Mask is { } mask)
+            {
+                if (x < 0 || x > 31 || y < 0 || y > 31)
+                    continue;
+
+                if ((mask[y] & (1UL << x)) != 0)
+                    return zone.Part;
+            }
+            else if (canvasPoint.X >= zone.Box.Left && canvasPoint.X <= zone.Box.Right
+                     && canvasPoint.Y >= zone.Box.Top && canvasPoint.Y <= zone.Box.Bottom)
+            {
                 return zone.Part;
+            }
         }
 
         return null;

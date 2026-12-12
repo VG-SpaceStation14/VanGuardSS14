@@ -182,7 +182,8 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
                 health,
                 present && partState.Comp.BleedRate > 0f && !partState.Comp.BleedSuppressed,
                 AnatomyTextures.Get(AnatomyTextures.ZoneRsi, $"{state}_hover"),
-                AnatomyTextures.Get(AnatomyTextures.ZoneRsi, $"{state}_selected")));
+                AnatomyTextures.Get(AnatomyTextures.ZoneRsi, $"{state}_selected"),
+                AnatomyZoneMasks.Masks.TryGetValue(state, out var mask) ? mask : null));
         }
 
         // Smaller zones (hands, feet, head) win over larger ones when hit boxes overlap.
