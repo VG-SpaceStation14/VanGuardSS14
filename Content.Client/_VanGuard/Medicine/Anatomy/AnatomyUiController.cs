@@ -1,5 +1,5 @@
 using System.Linq;
-using Content.Client.Chat.Managers;
+using Content.Client.UserInterface.Systems.Chat;
 using Content.Shared.Chat;
 using Robust.Client.Graphics;
 using Content.Client.UserInterface.Systems.Alerts.Widgets;
@@ -27,8 +27,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IEntityNetworkManager _net = default!;
-    [Dependency] private IChatManager _chat = default!;
-
+    
     private HealthDollGui? _doll;
     private TargetingControl? _targeting;
     private float _accumulator;
@@ -105,7 +104,11 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
                 ("bleeding", bleeding)));
         }
 
-        _chat.SendMessage(string.Join("\n", lines), ChatSelectChannel.LOOC);
+        // Local-only message: rendered by the chat UI on this client, never sent to the server.
+        var text = string.Join("\n", lines);
+        var message = new ChatMessage(ChatChannel.Local, text, text,
+            EntityManager.GetNetEntity(mob), null, colorOverride: Color.White);
+        UIManager.GetUIController<ChatUIController>().ProcessChatMessage(message, speechBubble: false);
     }
 
     private void OnPartSelected(string part)
