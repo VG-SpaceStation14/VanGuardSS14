@@ -24,6 +24,8 @@ public sealed class HealthDollGui : SpriteDollView
         if (args.Function != EngineKeyFunctions.UIClick)
             return;
 
+        // Keep clicks on the doll out of the viewport input path.
+        args.Handle();
         ReportRequested?.Invoke();
     }
 }

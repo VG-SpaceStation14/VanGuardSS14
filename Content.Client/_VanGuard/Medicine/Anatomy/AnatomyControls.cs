@@ -212,6 +212,11 @@ public sealed class TargetingControl : SpriteDollView
             return;
 
         var zone = ZoneAt(args.RelativePosition);
+
+        // Consume every click on the widget: leaking it to the viewport turns UI clicks into
+        // attacks and can hit the player or feed invalid coordinates into input handling.
+        args.Handle();
+
         if (zone == null)
             return;
 
