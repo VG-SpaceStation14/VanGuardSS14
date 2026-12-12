@@ -83,7 +83,7 @@ public static class AnatomyTextures
 ///     A non-interactive stack of doll sprites. Positions are baked into the 32x32 RSI states.
 /// </summary>
 [Virtual]
-public class SpriteDollView : Control
+public class SpriteDollView : UIWidget
 {
     public const float Canvas = 32f;
 

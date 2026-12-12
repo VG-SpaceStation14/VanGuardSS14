@@ -32,37 +32,56 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
 
     public void OnStateEntered(GameplayState state)
     {
-        var screen = UIManager.ActiveScreen;
-        if (screen == null)
-            return;
+        _targeting = UIManager.GetActiveUIWidgetOrNull<TargetingControl>();
+        _doll = UIManager.GetActiveUIWidgetOrNull<HealthDollGui>();
 
-        _targeting = new TargetingControl();
-        _targeting.PartSelected += part => _net.SendSystemNetworkMessage(new SelectTargetPartEvent(part));
-        screen.AddChild(_targeting);
-        LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
-            LayoutContainer.LayoutPresetMode.MinSize, margin: 16);
+        if (_targeting != null)
+            _targeting.PartSelected += OnPartSelected;
 
-        // The health doll belongs to the alerts area, like in SS13/Goob.
-        _doll = new SpriteDollView { MinSize = new Vector2(64f, 64f), SetSize = new Vector2(64f, 64f) };
-        var alerts = UIManager.GetActiveUIWidgetOrNull<AlertsUI>();
-        if (alerts != null)
+        // Fallback for screens that do not declare the widgets.
+        if (_targeting == null || _doll == null)
         {
-            alerts.AddChild(_doll);
-            LayoutContainer.SetAnchorPreset(_doll, LayoutContainer.LayoutPreset.BottomLeft);
+            var screen = UIManager.ActiveScreen;
+            if (screen == null)
+                return;
+
+            if (_targeting == null)
+            {
+                _targeting = new TargetingControl();
+                _targeting.PartSelected += OnPartSelected;
+                screen.AddChild(_targeting);
+                LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
+                    LayoutContainer.LayoutPresetMode.MinSize, margin: 16);
+            }
+
+            if (_doll == null)
+            {
+                _doll = new HealthDollGui();
+                screen.AddChild(_doll);
+                LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.TopLeft,
+                    LayoutContainer.LayoutPresetMode.MinSize, margin: 8);
+            }
         }
-        else
-        {
-            screen.AddChild(_doll);
-            LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.TopLeft,
-                LayoutContainer.LayoutPresetMode.MinSize, margin: 8);
-        }
+    }
+
+    private void OnPartSelected(string part)
+    {
+        _net.SendSystemNetworkMessage(new SelectTargetPartEvent(part));
     }
 
     public void OnStateExited(GameplayState state)
     {
-        _doll?.Dispose();
+        if (_targeting != null)
+            _targeting.PartSelected -= OnPartSelected;
+
+        // Screen widgets are owned by the screen; only dispose controls we created ourselves.
+        if (_doll != null && _doll.Parent == null)
+            _doll.Dispose();
+
+        if (_targeting != null && _targeting.Parent == null)
+            _targeting.Dispose();
+
         _doll = null;
-        _targeting?.Dispose();
         _targeting = null;
     }
 
