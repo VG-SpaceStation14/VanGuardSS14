@@ -1,5 +1,6 @@
 using System.Linq;
 using Robust.Client.Graphics;
+using Content.Client.UserInterface.Systems.Alerts.Widgets;
 using System.Numerics;
 using Content.Client.Gameplay;
 using Content.Shared._VanGuard.Medicine.Anatomy;
@@ -35,16 +36,30 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         if (screen == null)
             return;
 
-        _targeting = new TargetingControl { MinSize = new Vector2(150f, 150f) };
+        _targeting = new TargetingControl
+        {
+            MinSize = new Vector2(150f, 150f),
+            Background = AnatomyTextures.GetTexture("/Textures/_VanGuard/Interface/Targeting/target_doll.png"),
+        };
         _targeting.PartSelected += part => _net.SendSystemNetworkMessage(new SelectTargetPartEvent(part));
         screen.AddChild(_targeting);
         LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
             LayoutContainer.LayoutPresetMode.MinSize, margin: 16);
 
-        _doll = new SpriteDollView { MinSize = new Vector2(128f, 128f) };
-        screen.AddChild(_doll);
-        LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.BottomLeft,
-            LayoutContainer.LayoutPresetMode.MinSize, margin: 16);
+        // The health doll belongs to the alerts area, like in SS13/Goob.
+        _doll = new SpriteDollView { MinSize = new Vector2(64f, 64f), SetSize = new Vector2(64f, 64f) };
+        var alerts = UIManager.GetActiveUIWidgetOrNull<AlertsUI>();
+        if (alerts != null)
+        {
+            alerts.AddChild(_doll);
+            LayoutContainer.SetAnchorPreset(_doll, LayoutContainer.LayoutPreset.BottomLeft);
+        }
+        else
+        {
+            screen.AddChild(_doll);
+            LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.TopLeft,
+                LayoutContainer.LayoutPresetMode.MinSize, margin: 8);
+        }
     }
 
     public void OnStateExited(GameplayState state)
@@ -110,13 +125,16 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
             var ratio = comp.MaxIntegrity <= 0f ? 0f : Math.Clamp(comp.Integrity / comp.MaxIntegrity, 0f, 1f);
             var level = AnatomyTextures.Level(ratio);
 
-            if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{prefix}{level}") is { } texture)
-                layered.Add((proto.DollLayer, texture));
-
-            if (comp.BleedRate > 0f && !comp.BleedSuppressed
-                && AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{prefix}_b") is { } bleedTexture)
+            foreach (var state in new[] { prefix }.Concat(proto.ExtraDollStates))
             {
-                bleeding.Add((proto.DollLayer, bleedTexture));
+                if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{state}{level}") is { } texture)
+                    layered.Add((proto.DollLayer, texture));
+
+                if (comp.BleedRate > 0f && !comp.BleedSuppressed
+                    && AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{state}_b") is { } bleedTexture)
+                {
+                    bleeding.Add((proto.DollLayer, bleedTexture));
+                }
             }
         }
 
@@ -124,7 +142,6 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         bleeding.Sort((a, b) => a.Layer.CompareTo(b.Layer));
         _doll.Layers = layered.Select(p => p.Texture).Concat(bleeding.Select(p => p.Texture)).ToList();
 
-        _targeting.Layers = _doll.Layers;
 
         var targeting = EntityManager.TryGetComponent<TargetingComponent>(mob, out var targetingComp)
             ? targetingComp

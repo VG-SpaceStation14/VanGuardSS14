@@ -10,6 +10,7 @@
   severable: false
   vital: true
   dollState: chest
+  extraDollStates: [ groin ]
   dollLayer: 5
   targetOffset: 11, 10
   targetSize: 9, 10

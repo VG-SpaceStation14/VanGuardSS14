@@ -8,6 +8,7 @@ using Robust.Shared.Input;
 using Robust.Shared.IoC;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
+using Robust.Client.ResourceManagement;
 
 namespace Content.Client._VanGuard.Medicine.Anatomy;
 
@@ -20,6 +21,27 @@ public static class AnatomyTextures
     public const string ZoneRsi = "/Textures/_VanGuard/Medical/Targeting/zone_sel.rsi";
 
     private static readonly Dictionary<(string Rsi, string State), Texture?> Cache = new();
+
+    private static readonly Dictionary<string, Texture?> TextureCache = new();
+
+    public static Texture? GetTexture(string path)
+    {
+        if (TextureCache.TryGetValue(path, out var cached))
+            return cached;
+
+        Texture? texture = null;
+        try
+        {
+            texture = IoCManager.Resolve<IResourceCache>().GetResource<TextureResource>(new ResPath(path)).Texture;
+        }
+        catch (Exception)
+        {
+            texture = null;
+        }
+
+        TextureCache[path] = texture;
+        return texture;
+    }
 
     public static Texture? Get(string rsi, string state)
     {
@@ -113,6 +135,7 @@ public readonly record struct TargetZone(
 public sealed class TargetingControl : SpriteDollView
 {
     public List<TargetZone> Zones = new();
+    public Texture? Background;
     public event Action<string>? PartSelected;
 
     public string? Selected
@@ -132,11 +155,12 @@ public sealed class TargetingControl : SpriteDollView
 
     protected override void Draw(DrawingHandleScreen handle)
     {
-        DrawDoll(handle, Layers, Size);
-
         var scale = MathF.Min(Size.X / Canvas, Size.Y / Canvas);
         var origin = (Size - new Vector2(Canvas) * scale) / 2f;
         var rect = UIBox2.FromDimensions(origin, new Vector2(Canvas) * scale);
+
+        if (Background is { } background)
+            handle.DrawTextureRect(background, rect);
 
         if (_hovered is { } hovered)
         {

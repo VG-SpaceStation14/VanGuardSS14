@@ -105,6 +105,13 @@ public sealed partial class AnatomyPartPrototype : IPrototype
     public Dictionary<ProtoId<SpeciesPrototype>, string> SpeciesDollStates = new();
 
     /// <summary>
+    ///     Additional doll states painted in the same layer, for art split across states
+    ///     (for example the torso also paints the groin).
+    /// </summary>
+    [DataField]
+    public List<string> ExtraDollStates = new();
+
+    /// <summary>
     ///     State prefix in the targeting widget RSI. Defaults to <see cref="DollState"/> when null;
     ///     tails use the generic "tail" highlight while their doll art is species-specific.
     /// </summary>
