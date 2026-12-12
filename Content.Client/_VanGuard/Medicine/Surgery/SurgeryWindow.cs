@@ -69,7 +69,6 @@ public sealed class SurgeryWindow : DefaultWindow
                 var button = new Button
                 {
                     Text = Loc.GetString(procedure.Name),
-                    ToolTip = procedureId,
                 };
 
                 var partId = part.Part;

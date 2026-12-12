@@ -30,7 +30,9 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IRobustRandom _random = default!;
 
-    private readonly Dictionary<EntityUid, ProtoId<AnatomyPartPrototype>> _pending = new();
+    // Nested damage calls are possible (a damage handler can deal damage again), so pending
+    // attributions are a stack rather than a single slot.
+    private readonly Dictionary<EntityUid, Stack<ProtoId<AnatomyPartPrototype>>> _pending = new();
     private readonly Dictionary<EntityUid, ProtoId<AnatomyPartPrototype>> _explicit = new();
 
     public override void Initialize()
@@ -77,7 +79,11 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
         var proto = _proto.Index(part.Part);
         var multiplier = args.Damage.AnyPositive() ? proto.DamageMultiplier : 1f;
         args.Damage = AnatomyData.ScaleLocalized(args.Damage, profile, multiplier);
-        _pending[ent] = part.Part;
+
+        if (!_pending.TryGetValue(ent, out var stack))
+            _pending[ent] = stack = new Stack<ProtoId<AnatomyPartPrototype>>();
+
+        stack.Push(part.Part);
     }
 
     private void OnDamageChanged(Entity<MedicalAnatomyComponent> ent, ref DamageChangedEvent args)
@@ -99,7 +105,10 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
         if (localized.GetTotal() == 0)
             return;
 
-        _pending.Remove(ent, out var pending);
+        ProtoId<AnatomyPartPrototype>? pending = null;
+        if (_pending.TryGetValue(ent, out var pendingStack) && pendingStack.Count > 0)
+            pending = pendingStack.Pop();
+
         if (pending is { } partId
             && _anatomy.TryGetPart(ent, partId, out var organ)
             && TryComp<MedicalPartComponent>(organ, out var part))
@@ -122,18 +131,37 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
         MedicalAnatomyComponent anatomy)
     {
         var proto = _proto.Index(part.Part);
-        var updated = part.Damage + delta;
-        AnatomyData.ClampNonNegative(updated);
-        part.Damage = updated;
+
+        // Apply only what the part can actually absorb. If a heal exceeds the part's damage, the
+        // remainder is removed from unattributed damage so that body and parts never disagree.
+        var applied = new DamageSpecifier();
+        foreach (var (type, value) in delta.DamageDict)
+        {
+            if (value == 0)
+                continue;
+
+            var old = part.Damage.DamageDict.GetValueOrDefault(type);
+            var target = Math.Max(0f, (old + value).Float());
+            applied.DamageDict[type] = FixedPoint2.New(target) - old;
+        }
+
+        part.Damage = part.Damage + applied;
+
+        var leftover = delta - applied;
+        if (leftover.GetTotal() != 0)
+        {
+            anatomy.Unattributed = anatomy.Unattributed + leftover;
+            AnatomyData.ClampNonNegative(anatomy.Unattributed);
+            Dirty(body, anatomy);
+        }
 
         var total = part.Damage.GetTotal().Float();
         part.Integrity = Math.Max(0f, proto.MaxIntegrity - total);
-        part.Disabled = !part.Severed && part.Integrity <= 0f && !proto.Severable;
 
-        if (delta.AnyPositive())
+        if (applied.AnyPositive())
         {
             if (proto.Bleedable)
-                part.BleedRate += ComputeBleed(delta, profile);
+                part.BleedRate += ComputeBleed(applied, profile);
 
             // A fresh wound reopens a bandaged part.
             part.BleedSuppressed = false;
@@ -377,7 +405,6 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
             part.Damage = new DamageSpecifier();
             part.BleedRate = 0f;
             part.BleedSuppressed = false;
-            part.Disabled = false;
             part.SurgeryState = SurgeryStateFlags.None;
             var proto = _proto.Index(part.Part);
             part.Integrity = proto.MaxIntegrity;

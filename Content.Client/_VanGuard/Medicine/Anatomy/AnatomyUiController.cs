@@ -40,7 +40,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
             LayoutContainer.LayoutPresetMode.MinSize, margin: 16);
 
-        _doll = new AnatomyDollControl { SetSize = new Vector2(128f, 192f) };
+        _doll = new AnatomyDollControl();
         screen.AddChild(_doll);
         LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.BottomLeft,
             LayoutContainer.LayoutPresetMode.MinSize, margin: 16);
@@ -104,6 +104,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
             var color = HealthColor(ratio);
             visuals.Add(new PartVisual(
                 new UIBox2(proto.DollOffset, proto.DollOffset + proto.DollSize),
+                proto.DollColor,
                 color,
                 comp.BleedRate > 0f && !comp.BleedSuppressed));
         }

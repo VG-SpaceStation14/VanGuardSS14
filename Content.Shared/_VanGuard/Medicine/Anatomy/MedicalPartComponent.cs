@@ -61,12 +61,6 @@ public sealed partial class MedicalPartComponent : Component
     public bool Severed;
 
     /// <summary>
-    ///     Whether the part is disabled (too damaged to function) but still attached.
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    public bool Disabled;
-
-    /// <summary>
     ///     Persistent surgical state of the part.
     /// </summary>
     [DataField, AutoNetworkedField]

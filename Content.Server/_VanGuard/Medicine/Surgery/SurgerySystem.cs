@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared.ActionBlocker;
 using Content.Shared._VanGuard.Medicine.Surgery;
 using Content.Shared.Damage;
 using Content.Shared.DoAfter;
@@ -32,6 +33,7 @@ public sealed partial class SurgerySystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private ActionBlockerSystem _blocker = default!;
 
     public override void Initialize()
     {
@@ -104,6 +106,16 @@ public sealed partial class SurgerySystem : EntitySystem
         if (!Exists(user) || !_anatomy.EnsureAnatomy(ent, out var anatomy))
             return;
 
+        if (!_ui.IsUiOpen(ent.Owner, SurgeryUiKey.Key, user) || !_blocker.CanInteract(user, ent))
+            return;
+
+        if (TryComp<SurgerySessionComponent>(ent, out var staleSession)
+            && staleSession.Surgeon is { } staleSurgeon
+            && !Exists(staleSurgeon))
+        {
+            RemComp<SurgerySessionComponent>(ent);
+        }
+
         if (!IsInRange(user, ent))
             return;
 
@@ -172,6 +184,10 @@ public sealed partial class SurgerySystem : EntitySystem
         else
         {
             if (!procedure.RequiresSevered || procedure.RequiresAttached)
+                return false;
+
+            // A human cannot have a tail attached just because the surgeon holds one.
+            if (!_anatomy.IsPartSupported(body, part.ID))
                 return false;
         }
 
@@ -263,7 +279,7 @@ public sealed partial class SurgerySystem : EntitySystem
             return;
         }
 
-        if (!IsInRange(user, ent) || !_anatomy.EnsureAnatomy(ent, out var anatomy))
+        if (!_blocker.CanInteract(user, ent) || !IsInRange(user, ent) || !_anatomy.EnsureAnatomy(ent, out var anatomy))
         {
             CancelSession(ent, user);
             return;
@@ -447,10 +463,15 @@ public sealed partial class SurgerySystem : EntitySystem
     {
         var parts = new List<SurgeryPartEntry>();
 
+        if (!_anatomy.EnsureAnatomy(body, out _))
+            return parts;
+
         foreach (var part in _proto.EnumeratePrototypes<AnatomyPartPrototype>().OrderBy(p => p.ID))
         {
-            var present = TryComp<MedicalAnatomyComponent>(body, out var anatomy)
-                && _anatomy.TryGetPart(body, part.ID, out _);
+            var present = _anatomy.TryGetPart(body, part.ID, out _);
+            var supported = present || _anatomy.IsPartSupported(body, part.ID);
+            if (!supported)
+                continue;
 
             var procedures = new List<string>();
 
@@ -479,11 +500,7 @@ public sealed partial class SurgerySystem : EntitySystem
             if (procedures.Count == 0)
                 continue;
 
-            if (!TryComp<MedicalAnatomyComponent>(body, out anatomy))
-                continue;
-
             parts.Add(new SurgeryPartEntry(part.ID, present, !present, procedures));
-            _ = anatomy;
         }
 
         return parts;

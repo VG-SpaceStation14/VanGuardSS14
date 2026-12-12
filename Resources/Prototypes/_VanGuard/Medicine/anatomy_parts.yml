@@ -25,6 +25,7 @@
   hitWeight: 12
   maxIntegrity: 100
   vital: true
+  severable: false
   damageMultiplier: 1.25
   dollOffset: 26, 12
   dollSize: 12, 12

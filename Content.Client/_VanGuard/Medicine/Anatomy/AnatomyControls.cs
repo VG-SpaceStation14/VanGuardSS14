@@ -13,7 +13,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Client._VanGuard.Medicine.Anatomy;
 
-public readonly record struct PartVisual(UIBox2 Box, Color Color, bool Bleeding);
+public readonly record struct PartVisual(UIBox2 Box, Color BaseColor, Color DamageColor, bool Bleeding);
 
 public readonly record struct TargetZone(string Part, UIBox2 Box, bool Enabled);
 
@@ -30,6 +30,7 @@ public sealed class AnatomyDollControl : Control
     public AnatomyDollControl()
     {
         MouseFilter = MouseFilterMode.Ignore;
+        MinSize = SetSize = new Vector2(128f, 192f);
     }
 
     protected override void Draw(DrawingHandleScreen handle)
@@ -48,7 +49,8 @@ public sealed class AnatomyDollControl : Control
             var bottomRight = origin + new Vector2(visual.Box.Right, visual.Box.Bottom) * scale;
             var box = new UIBox2(topLeft, bottomRight);
 
-            handle.DrawRect(box, visual.Color);
+            handle.DrawRect(box, visual.BaseColor);
+            handle.DrawRect(box, visual.DamageColor.WithAlpha(0.65f));
 
             if (!visual.Bleeding)
                 continue;
@@ -68,7 +70,20 @@ public sealed class TargetingControl : Control
 {
     public Vector2 Canvas = new(96f, 96f);
     public List<TargetZone> Zones = new();
-    public string? Selected;
+
+    public string? Selected
+    {
+        get => _selected;
+        set
+        {
+            if (_selected == value)
+                return;
+
+            _selected = value;
+        }
+    }
+
+    private string? _selected;
 
     public event Action<string>? PartSelected;
 
@@ -77,7 +92,7 @@ public sealed class TargetingControl : Control
     public TargetingControl()
     {
         MouseFilter = MouseFilterMode.Stop;
-        SetSize = new Vector2(150f, 150f);
+        MinSize = SetSize = new Vector2(150f, 150f);
     }
 
     protected override void Draw(DrawingHandleScreen handle)

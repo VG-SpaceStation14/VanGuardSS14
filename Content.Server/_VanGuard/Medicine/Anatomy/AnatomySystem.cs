@@ -5,6 +5,8 @@ using Content.Shared._VanGuard.Medicine.Surgery;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Systems;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
@@ -30,6 +32,7 @@ public sealed partial class AnatomySystem : EntitySystem
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private BloodTypeSystem _bloodType = default!;
+    [Dependency] private DamageableSystem _damageable = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private readonly Dictionary<ProtoId<OrganCategoryPrototype>, ProtoId<AnatomyPartPrototype>> _partByCategory = new();
@@ -42,6 +45,7 @@ public sealed partial class AnatomySystem : EntitySystem
 
         SubscribeLocalEvent<HumanoidProfileComponent, MapInitEvent>(OnMapInit);
         SubscribeLocalEvent<MedicalAnatomyComponent, ComponentInit>(OnAnatomyInit);
+        SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
         SubscribeLocalEvent<MedicalAnatomyComponent, ComponentStartup>(OnAnatomyStartup);
         SubscribeLocalEvent<MedicalAnatomyComponent, PartSeveredEvent>(OnPartSevered);
         SubscribeLocalEvent<MedicalAnatomyComponent, PartAttachedEvent>(OnPartAttached);
@@ -102,6 +106,11 @@ public sealed partial class AnatomySystem : EntitySystem
     private void OnAnatomyInit(Entity<MedicalAnatomyComponent> ent, ref ComponentInit args)
     {
         EnsureAnatomy(ent.Owner);
+    }
+
+    private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+    {
+        CachePrototypes();
     }
 
     public override void Update(float frameTime)
@@ -231,10 +240,70 @@ public sealed partial class AnatomySystem : EntitySystem
             anatomy.Parts[part.ID] = organUid;
         }
 
+        SeedUnattributed(body, anatomy, profile);
+
         EnsureComp<TargetingComponent>(body);
         _bloodType.EnsureType(body);
         EnsureSurgeryUi(body);
         Dirty(body, anatomy);
+    }
+
+    /// <summary>
+    ///     Moves damage that exists on the body but not on any part into
+    ///     <see cref="MedicalAnatomyComponent.Unattributed"/> so the invariant holds from the start.
+    /// </summary>
+    private void SeedUnattributed(EntityUid body, MedicalAnatomyComponent anatomy, AnatomyProfilePrototype profile)
+    {
+        if (!TryComp<DamageableComponent>(body, out var damageable))
+            return;
+
+#pragma warning disable CS0618
+        var bodyDamage = _damageable.GetAllDamage((body, damageable));
+#pragma warning restore CS0618
+        var localized = AnatomyData.FilterLocalized(bodyDamage, profile);
+        var parts = new DamageSpecifier();
+        foreach (var organ in anatomy.Parts.Values)
+        {
+            if (TryComp<MedicalPartComponent>(organ, out var part))
+                parts += part.Damage;
+        }
+
+        anatomy.Unattributed = localized - parts;
+        AnatomyData.ClampNonNegative(anatomy.Unattributed);
+    }
+
+    /// <summary>
+    ///     Whether the body can anatomically have this part. Standard parts are always supported;
+    ///     augment parts are supported only for species listed on the augment entry.
+    /// </summary>
+    public bool IsPartSupported(EntityUid body, ProtoId<AnatomyPartPrototype> part)
+    {
+        if (!EnsureAnatomy(body, out var anatomy) || anatomy.Profile is not { } profileId)
+            return false;
+
+        if (anatomy.Parts.ContainsKey(part))
+            return true;
+
+        if (!_proto.TryIndex(part, out var partProto))
+            return false;
+
+        var profile = _proto.Index(profileId);
+        var hasAugment = false;
+        var species = TryComp<HumanoidProfileComponent>(body, out var humanoid) ? humanoid.Species : default;
+
+        foreach (var augment in profile.Augments)
+        {
+            if (augment.Category != partProto.Category)
+                continue;
+
+            hasAugment = true;
+
+            if (augment.Species.Count == 0 || augment.Species.Contains(species))
+                return true;
+        }
+
+        // A category that no augment provides belongs to the base body plan (head, arms, ...).
+        return !hasAugment;
     }
 
     private bool SpeciesChanged(EntityUid body, MedicalAnatomyComponent anatomy)
@@ -404,13 +473,10 @@ public sealed partial class AnatomySystem : EntitySystem
         part.BleedRate = 0f;
         part.Integrity = 0f;
         part.Severed = true;
-        part.Disabled = false;
 
         ClearMarkings(body, part);
 
-        var xform = Transform(organ);
         _transform.SetCoordinates(organ, Transform(body).Coordinates);
-        _transform.AttachToGridOrMap(organ);
 
         anatomy.Parts.Remove(part.Part);
         Dirty(body, anatomy);
@@ -446,7 +512,6 @@ public sealed partial class AnatomySystem : EntitySystem
             _relations.Relate(parentUid, organ);
 
         part.Severed = false;
-        part.Disabled = false;
         part.Damage = new DamageSpecifier();
         part.Integrity = proto.MaxIntegrity;
         part.MaxIntegrity = proto.MaxIntegrity;

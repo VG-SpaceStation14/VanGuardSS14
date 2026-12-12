@@ -137,4 +137,76 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_blood.CanTransfuse(mob, "VGBloodCopper"), Is.False, "xeno blood is incompatible");
         });
     }
+
+    [Test]
+    public async Task ReattachingKeepsBodyDamageAndRestoresPart()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_anatomy.TryGetPart(mob, "ArmRight", out var arm), Is.True);
+            var part = SEntMan.GetComponent<MedicalPartComponent>(arm);
+
+            var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(400));
+            Assert.That(_damage.TryChangePartDamage(mob, "ArmRight", damage), Is.True);
+            Assert.That(part.Severed, Is.True);
+
+            var before = _damageable.GetTotalDamage(mob).Float();
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+
+            Assert.That(_anatomy.AttachPart(mob, arm, anatomy, part), Is.True);
+            Assert.That(_anatomy.TryGetPart(mob, "ArmRight", out _), Is.True);
+            Assert.That(part.Severed, Is.False);
+            Assert.That(part.Damage.GetTotal().Float(), Is.EqualTo(0f).Within(0.01f));
+            Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.EqualTo(before).Within(0.01f),
+                "reattaching must not heal or damage the patient");
+        });
+    }
+
+    [Test]
+    public async Task HealingUnattributedDamageKeepsInvariant()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var blunt = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt");
+            _damageable.SetDamage(mob, new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(10)));
+
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            Assert.That(anatomy.Unattributed.GetTotal().Float(), Is.EqualTo(10f).Within(0.01f));
+
+            Assert.That(_damage.TryHealPart(mob, "Torso", new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(10))), Is.True);
+
+            Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.EqualTo(0f).Within(0.01f));
+            Assert.That(anatomy.Unattributed.GetTotal().Float(), Is.EqualTo(0f).Within(0.01f));
+
+            var parts = SEntMan.GetComponent<BodyComponent>(mob).Organs!.ContainedEntities
+                .Where(o => SEntMan.HasComponent<MedicalPartComponent>(o))
+                .Select(o => SEntMan.GetComponent<MedicalPartComponent>(o))
+                .Sum(p => p.Damage.GetTotal().Float());
+            Assert.That(parts, Is.EqualTo(0f).Within(0.01f), "body damage and part damage must agree");
+        });
+    }
+
+    [Test]
+    public async Task TailSupportIsSpeciesSpecific()
+    {
+        var human = await SpawnMob("MobHuman");
+        var vulp = await SpawnMob("MobVulpkanin");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_anatomy.IsPartSupported(human, "Tail"), Is.False);
+            Assert.That(_anatomy.IsPartSupported(human, "ArmLeft"), Is.True);
+
+            var profileSystem = SEntMan.System<HumanoidProfileSystem>();
+            var character = HumanoidCharacterProfile.DefaultWithSpecies(new ProtoId<SpeciesPrototype>("Vulpkanin"), Sex.Unsexed);
+            profileSystem.ApplyProfileTo(vulp, character);
+
+            Assert.That(_anatomy.IsPartSupported(vulp, "Tail"), Is.True);
+        });
+    }
 }

@@ -73,3 +73,26 @@ vg-blood-pack-empty = Пакет пуст
 
 ## Targeting
 vg-targeting-window-title = Прицеливание
+
+## Entity names for VanGuard medical prototypes
+ent-VGBloodPackBase = пакет крови
+ent-VGBloodPackAPositive = пакет крови (A+)
+ent-VGBloodPackANegative = пакет крови (A-)
+ent-VGBloodPackBPositive = пакет крови (B+)
+ent-VGBloodPackBNegative = пакет крови (B-)
+ent-VGBloodPackABPositive = пакет крови (AB+)
+ent-VGBloodPackABNegative = пакет крови (AB-)
+ent-VGBloodPackOPositive = пакет крови (O+)
+ent-VGBloodPackONegative = пакет крови (O-)
+ent-VGBloodPackCopper = пакет медной крови
+ent-VGBloodPackInsect = пакет крови насекомого
+ent-VGBloodPackAmmonia = пакет аммиачной крови
+ent-VGBloodPackSulfur = пакет серной крови
+ent-VGBloodPackSap = пакет сока
+ent-VGBloodPackSlime = пакет слизи
+ent-VGBloodPackSugar = пакет сиропа
+ent-OrganVGTailVulpkanin = хвост вульпканина
+ent-OrganVGTailTajaran = хвост таярана
+ent-OrganVGTailReptilian = хвост рептилоида
+ent-OrganVGTailVox = хвост вокса
+ent-OrganVGWingMoth = крылья мотылька
