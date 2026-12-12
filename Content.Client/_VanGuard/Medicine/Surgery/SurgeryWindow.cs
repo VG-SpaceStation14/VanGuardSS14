@@ -53,10 +53,23 @@ public sealed class SurgeryWindow : DefaultWindow
         foreach (var part in state.Parts.OrderBy(p => p.Part))
         {
             var partName = Loc.GetString($"vg-anatomy-part-{part.Part.ToLowerInvariant()}");
+            var text = part.Severed
+                ? $"{partName} ({Loc.GetString("vg-surgery-part-severed")})"
+                : $"{partName} — {(int) (part.Health * 100f)}%";
+
+            if (part.Bleeding)
+                text += $" [{Loc.GetString("vg-surgery-bleeding")}]";
+
+            var healthColor = part.Health > 0.66f
+                ? Color.FromHex("#86efac")
+                : part.Health > 0.33f
+                    ? Color.FromHex("#fde047")
+                    : Color.FromHex("#fca5a5");
+
             var header = new Label
             {
-                Text = part.Severed ? $"{partName} ({Loc.GetString("vg-surgery-part-severed")})" : partName,
-                FontColorOverride = part.Severed ? Color.FromHex("#c084fc") : Color.White,
+                Text = text,
+                FontColorOverride = part.Severed ? Color.FromHex("#c084fc") : healthColor,
             };
 
             _content.AddChild(header);

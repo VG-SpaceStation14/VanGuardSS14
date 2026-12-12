@@ -132,6 +132,10 @@ public enum SurgeryEffectKind : byte
     AttachPart,
     /// <summary>Plays an emote on the patient.</summary>
     Emote,
+    /// <summary>Adds bleeding to the part and throws blood splatter.</summary>
+    Bleed,
+    /// <summary>Removes blood volume directly.</summary>
+    BloodLoss,
 }
 
 /// <summary>
@@ -155,6 +159,10 @@ public sealed partial class SurgeryEffectPrototype : IPrototype
     [DataField]
     public SurgeryStateFlags RemoveStates;
 
+    /// <summary>
+    ///     Amount of bleeding added to the part (<see cref="SurgeryEffectKind.Bleed"/>) or blood
+    ///     volume removed (<see cref="SurgeryEffectKind.BloodLoss"/>).
+    /// </summary>
     [DataField]
     public float BleedAmount;
 

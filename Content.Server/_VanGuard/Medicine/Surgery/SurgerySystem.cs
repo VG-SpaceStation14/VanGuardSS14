@@ -1,10 +1,16 @@
 using System.Linq;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.ActionBlocker;
+using Content.Shared.Buckle.Components;
+using Content.Shared.FixedPoint;
+using Content.Shared.Standing;
+using Content.Server._VanGuard.Blood;
 using Content.Shared._VanGuard.Medicine.Surgery;
 using Content.Shared.Damage;
 using Content.Shared.DoAfter;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Body.Components;
+using Content.Shared.Body.Systems;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
@@ -34,6 +40,9 @@ public sealed partial class SurgerySystem : EntitySystem
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private ActionBlockerSystem _blocker = default!;
+    [Dependency] private StandingStateSystem _standing = default!;
+    [Dependency] private BloodSplatSystem _splats = default!;
+    [Dependency] private BloodstreamSystem _bloodstream = default!;
 
     public override void Initialize()
     {
@@ -118,6 +127,12 @@ public sealed partial class SurgerySystem : EntitySystem
 
         if (!IsInRange(user, ent))
             return;
+
+        if (!IsPatientLying(ent))
+        {
+            _popup.PopupEntity(Loc.GetString("vg-surgery-need-lying"), ent, user);
+            return;
+        }
 
         if (!_proto.TryIndex<AnatomyPartPrototype>(args.Part, out var partProto)
             || !_proto.TryIndex<SurgeryProcedurePrototype>(args.Procedure, out var procedure))
@@ -279,7 +294,8 @@ public sealed partial class SurgerySystem : EntitySystem
             return;
         }
 
-        if (!_blocker.CanInteract(user, ent) || !IsInRange(user, ent) || !_anatomy.EnsureAnatomy(ent, out var anatomy))
+        if (!_blocker.CanInteract(user, ent) || !IsInRange(user, ent) || !IsPatientLying(ent)
+            || !_anatomy.EnsureAnatomy(ent, out var anatomy))
         {
             CancelSession(ent, user);
             return;
@@ -389,6 +405,25 @@ public sealed partial class SurgerySystem : EntitySystem
                         _anatomy.SeverPart(ent, currentOrgan, anatomy, partComp!);
                     break;
 
+                case SurgeryEffectKind.Bleed:
+                    if (hasOrgan)
+                    {
+                        partComp!.BleedRate += effect.BleedAmount;
+                        partComp.BleedSuppressed = false;
+                        Dirty(currentOrgan, partComp);
+                    }
+
+                    if (effect.BleedAmount > 0f)
+                        _splats.TrySplatter(ent, Math.Max(1f, effect.BleedAmount / 2f), user);
+
+                    break;
+
+                case SurgeryEffectKind.BloodLoss:
+                    if (effect.BleedAmount > 0f && TryComp<BloodstreamComponent>(ent, out var patientBlood))
+                        _bloodstream.TryBleedOut((ent.Owner, patientBlood), FixedPoint2.New(effect.BleedAmount));
+
+                    break;
+
                 case SurgeryEffectKind.AttachPart:
                     if (TryGetHeldOrgan(user, part, out var held))
                     {
@@ -454,6 +489,14 @@ public sealed partial class SurgerySystem : EntitySystem
         return true;
     }
 
+    private bool IsPatientLying(EntityUid body)
+    {
+        if (TryComp<BuckleComponent>(body, out var buckle) && buckle.Buckled)
+            return true;
+
+        return !TryComp<StandingStateComponent>(body, out _) || _standing.IsDown(body);
+    }
+
     private bool IsInRange(EntityUid user, EntityUid body)
     {
         return _interaction.InRangeUnobstructed(user, body, popup: true);
@@ -468,10 +511,18 @@ public sealed partial class SurgerySystem : EntitySystem
 
         foreach (var part in _proto.EnumeratePrototypes<AnatomyPartPrototype>().OrderBy(p => p.ID))
         {
-            var present = _anatomy.TryGetPart(body, part.ID, out _);
+            var present = _anatomy.TryGetPart(body, part.ID, out var organ);
             var supported = present || _anatomy.IsPartSupported(body, part.ID);
             if (!supported)
                 continue;
+
+            var health = 0f;
+            var bleeding = false;
+            if (present && TryComp<MedicalPartComponent>(organ, out var partComp))
+            {
+                health = partComp.MaxIntegrity > 0f ? partComp.Integrity / partComp.MaxIntegrity : 0f;
+                bleeding = partComp.BleedRate > 0f && !partComp.BleedSuppressed;
+            }
 
             var procedures = new List<string>();
 
@@ -500,7 +551,7 @@ public sealed partial class SurgerySystem : EntitySystem
             if (procedures.Count == 0)
                 continue;
 
-            parts.Add(new SurgeryPartEntry(part.ID, present, !present, procedures));
+            parts.Add(new SurgeryPartEntry(part.ID, present, !present, health, bleeding, procedures));
         }
 
         return parts;

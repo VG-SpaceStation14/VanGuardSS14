@@ -452,4 +452,51 @@ public sealed partial class BloodSplatSystem : EntitySystem
                || damage.DamageDict.TryGetValue("Slash", out var slash) && slash.Value > 0
                || damage.DamageDict.TryGetValue("Piercing", out var pierce) && pierce.Value > 0;
     }
+
+    /// <summary>
+    ///     Throws blood from a wounded entity: a floor splash, a splash in the given direction and,
+    ///     for heavy trauma, splashes to the sides. Optionally stains the hands and equipment of the
+    ///     person who caused the wound.
+    /// </summary>
+    public bool TrySplatter(EntityUid victim, float intensity = 1f, EntityUid? source = null, Vector2? direction = null)
+    {
+        if (intensity <= 0f || !TryComp<BloodstreamComponent>(victim, out var blood))
+            return false;
+
+        if (!_solutions.ResolveSolution(victim, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
+            || solution.Contents.Count == 0)
+            return false;
+
+        var color = solution.GetColor(ProtoMan);
+        var dna = SharedContaminationSystem.GetSolutionDna(solution);
+        var reagent = solution.Contents
+            .OrderByDescending(entry => entry.Quantity)
+            .First()
+            .Reagent
+            .Prototype;
+
+        var xform = Transform(victim);
+        var dir = direction ?? new Vector2(0f, -1f);
+        if (dir.LengthSquared() <= 0.001f)
+            dir = new Vector2(0f, -1f);
+        dir = dir.Normalized();
+
+        _audio.PlayPvs(_splatSound, xform.Coordinates);
+        ScheduleFloorSplat(xform.Coordinates, DirectionToSprite(dir), color, dna, reagent);
+        SpawnSplashInDirection(xform.Coordinates, dir, color, dna, reagent);
+
+        if (intensity >= 2f)
+        {
+            SpawnSplashInDirection(xform.Coordinates, new Vector2(-dir.Y, dir.X), color, dna, reagent);
+            SpawnSplashInDirection(xform.Coordinates, new Vector2(dir.Y, -dir.X), color, dna, reagent);
+        }
+
+        if (source is { } user)
+        {
+            _contamination.TryAddHandContamination(user, Math.Clamp(0.2f * intensity, 0.1f, 1f), color, reagent, dna);
+            _contamination.TryStainEquipment(user, Math.Clamp(0.15f * intensity, 0.05f, 1f), color, reagent, dna);
+        }
+
+        return true;
+    }
 }

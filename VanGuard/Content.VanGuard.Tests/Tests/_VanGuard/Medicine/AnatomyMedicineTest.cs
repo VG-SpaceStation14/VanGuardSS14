@@ -209,4 +209,29 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_anatomy.IsPartSupported(vulp, "Tail"), Is.True);
         });
     }
+
+    [Test]
+    public async Task BloodSplatterApiLeavesDecals()
+    {
+        await CreateTestMap();
+        var mob = await SpawnAtPosition("MobHuman", TestMap.GridCoords);
+
+        await Server.WaitAssertion(() =>
+        {
+            var splats = SEntMan.System<Content.Server._VanGuard.Blood.BloodSplatSystem>();
+            Assert.That(splats.TrySplatter(mob, 3f), Is.True);
+        });
+
+        await Server.WaitRunTicks(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var visuals = 0;
+            var query = SEntMan.EntityQueryEnumerator<Content.Shared._VanGuard.Blood.BloodTintComponent>();
+            while (query.MoveNext(out _, out _))
+                visuals++;
+
+            Assert.That(visuals, Is.GreaterThan(0), "splatter should create a blood impact visual");
+        });
+    }
 }
