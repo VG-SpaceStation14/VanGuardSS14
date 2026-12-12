@@ -31,6 +31,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
     private HealthDollGui? _doll;
     private TargetingControl? _targeting;
     private float _accumulator;
+    private bool _ownsDoll;
 
     public void OnStateEntered(GameplayState state)
     {
@@ -42,25 +43,24 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
             _targeting.PartSelected += OnPartSelected;
         }
 
-        // The health doll belongs to the alerts column, below the status icons (SS13/Goob).
-        var alerts = UIManager.GetActiveUIWidgetOrNull<AlertsUI>();
-        _doll = new HealthDollGui();
-        _doll.ReportRequested += PrintLimbReport;
+        // The doll is declared in AlertsUI.xaml as a sibling of the alert list. It must never be
+        // added to AlertContainer: AlertsUI casts every child of that container to AlertControl.
+        _doll = UIManager.GetActiveUIWidgetOrNull<HealthDollGui>();
+        _ownsDoll = _doll == null;
 
-        if (alerts != null)
-        {
-            alerts.AlertContainer.AddChild(_doll);
-        }
-        else
+        if (_doll == null)
         {
             var screen = UIManager.ActiveScreen;
             if (screen == null)
                 return;
 
+            _doll = new HealthDollGui();
             screen.AddChild(_doll);
             LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.TopRight,
                 LayoutContainer.LayoutPresetMode.MinSize, margin: 10);
         }
+
+        _doll.ReportRequested += PrintLimbReport;
 
         // Fallback for screens that do not declare the targeting widget.
         if (_targeting == null)
@@ -121,7 +121,11 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         if (_targeting != null)
             _targeting.PartSelected -= OnPartSelected;
 
-        _doll?.Dispose();
+        if (_doll != null)
+            _doll.ReportRequested -= PrintLimbReport;
+
+        if (_ownsDoll)
+            _doll?.Dispose();
 
         _doll = null;
         _targeting = null;
