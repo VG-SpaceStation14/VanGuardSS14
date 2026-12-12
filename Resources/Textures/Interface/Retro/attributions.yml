@@ -1,0 +1,4 @@
+- files: ["target_doll.png"]
+  license: "CC-BY-SA-3.0"
+  copyright: "VanGuard VGStation contributors, taken from the old VanGuard build (/Textures/Interface/Retro/target_doll.png)."
+  source: "https://github.com/VG-SpaceStation14/VGSpaceStation14/tree/a933d007d182b6cc1da04c275cfacfafd6ad76c4/Resources/Textures/Interface/Retro"

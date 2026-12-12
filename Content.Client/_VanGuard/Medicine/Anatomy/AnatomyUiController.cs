@@ -36,11 +36,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         if (screen == null)
             return;
 
-        _targeting = new TargetingControl
-        {
-            MinSize = new Vector2(150f, 150f),
-            Background = AnatomyTextures.GetTexture("/Textures/_VanGuard/Interface/Targeting/target_doll.png"),
-        };
+        _targeting = new TargetingControl();
         _targeting.PartSelected += part => _net.SendSystemNetworkMessage(new SelectTargetPartEvent(part));
         screen.AddChild(_targeting);
         LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,

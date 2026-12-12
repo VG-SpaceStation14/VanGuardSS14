@@ -135,7 +135,6 @@ public readonly record struct TargetZone(
 public sealed class TargetingControl : SpriteDollView
 {
     public List<TargetZone> Zones = new();
-    public Texture? Background;
     public event Action<string>? PartSelected;
 
     public string? Selected
@@ -150,7 +149,8 @@ public sealed class TargetingControl : SpriteDollView
     public TargetingControl()
     {
         MouseFilter = MouseFilterMode.Stop;
-        MinSize = SetSize = new Vector2(128f, 128f);
+        // Old VanGuard/SS13 selector size.
+        MinSize = SetSize = new Vector2(96f, 96f);
     }
 
     protected override void Draw(DrawingHandleScreen handle)
@@ -159,8 +159,13 @@ public sealed class TargetingControl : SpriteDollView
         var origin = (Size - new Vector2(Canvas) * scale) / 2f;
         var rect = UIBox2.FromDimensions(origin, new Vector2(Canvas) * scale);
 
-        if (Background is { } background)
-            handle.DrawTextureRect(background, rect);
+        // The selector follows the UI theme, exactly like SS13/old VanGuard. The resource cache
+        // falls back to the Default theme when the current theme has no target_doll.png.
+        var background = Theme.ResolveTextureOrNull("target_doll");
+        if (background != null)
+            handle.DrawTextureRect(background.Texture, rect);
+        else if (AnatomyTextures.GetTexture("/Textures/_VanGuard/Interface/Targeting/target_doll.png") is { } fallback)
+            handle.DrawTextureRect(fallback, rect);
 
         if (_hovered is { } hovered)
         {
