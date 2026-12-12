@@ -17,6 +17,14 @@ public sealed class HealthDollGui : SpriteDollView
         MinSize = SetSize = new Vector2(64f, 64f);
     }
 
+    protected override void KeyBindUp(GUIBoundKeyEventArgs args)
+    {
+        base.KeyBindUp(args);
+
+        if (args.Function == EngineKeyFunctions.UIClick)
+            args.Handle();
+    }
+
     protected override void KeyBindDown(GUIBoundKeyEventArgs args)
     {
         base.KeyBindDown(args);

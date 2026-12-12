@@ -205,6 +205,16 @@ public sealed class TargetingControl : SpriteDollView
             : $"{name} ({Loc.GetString("vg-targeting-unavailable")})";
     }
 
+    protected override void KeyBindUp(GUIBoundKeyEventArgs args)
+    {
+        base.KeyBindUp(args);
+
+        // Key-up must be consumed together with key-down, otherwise releasing the mouse over
+        // the HUD falls through into viewport input (which can have an invalid eye/map).
+        if (args.Function == EngineKeyFunctions.UIClick)
+            args.Handle();
+    }
+
     protected override void KeyBindDown(GUIBoundKeyEventArgs args)
     {
         base.KeyBindDown(args);
