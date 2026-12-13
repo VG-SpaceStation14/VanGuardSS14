@@ -1,3 +1,4 @@
+using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.DoAfter;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
@@ -25,9 +26,11 @@ public sealed class SurgeryPartEntry
     public readonly int DollLayer;
     public readonly List<string> ExtraDollStates;
     public readonly List<string> Procedures;
+    public readonly SurgeryStateFlags State;
 
     public SurgeryPartEntry(string part, bool present, bool severed, float health, bool bleeding,
-        string? dollState, int dollLayer, List<string> extraDollStates, List<string> procedures)
+        string? dollState, int dollLayer, List<string> extraDollStates, List<string> procedures,
+        SurgeryStateFlags state)
     {
         Part = part;
         Present = present;
@@ -38,6 +41,7 @@ public sealed class SurgeryPartEntry
         DollLayer = dollLayer;
         ExtraDollStates = extraDollStates;
         Procedures = procedures;
+        State = state;
     }
 }
 
@@ -59,23 +63,39 @@ public sealed class SurgeryPerformMessage : BoundUserInterfaceMessage
 {
     public readonly string Part;
     public readonly string Procedure;
+    public readonly int StepIndex;
 
-    public SurgeryPerformMessage(string part, string procedure)
+    public SurgeryPerformMessage(string part, string procedure, int stepIndex)
     {
         Part = part;
         Procedure = procedure;
+        StepIndex = stepIndex;
     }
 }
 
 /// <summary>
-///     Do-after event for a single surgical step. The procedure and part are read from the
-///     patient's <see cref="SurgerySessionComponent"/> so that the event stays stateless.
+///     Do-after event for a single surgical step. The chosen part, procedure and step index travel
+///     with the event, so every step is validated and executed independently.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed partial class SurgeryDoAfterEvent : DoAfterEvent
 {
+    [DataField]
+    public string Part = string.Empty;
+
+    [DataField]
+    public string Procedure = string.Empty;
+
+    [DataField]
+    public int StepIndex;
+
     public override DoAfterEvent Clone()
     {
-        return new SurgeryDoAfterEvent();
+        return new SurgeryDoAfterEvent
+        {
+            Part = Part,
+            Procedure = Procedure,
+            StepIndex = StepIndex,
+        };
     }
 }

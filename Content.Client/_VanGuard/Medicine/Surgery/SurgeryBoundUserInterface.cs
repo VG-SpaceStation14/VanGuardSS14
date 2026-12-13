@@ -15,8 +15,8 @@ public sealed class SurgeryBoundUserInterface(EntityUid owner, Enum uiKey) : Bou
         base.Open();
 
         _window = new SurgeryWindow();
-        _window.ProcedureSelected += (part, procedure) =>
-            SendMessage(new SurgeryPerformMessage(part, procedure));
+        _window.ProcedureSelected += (part, procedure, step) =>
+            SendMessage(new SurgeryPerformMessage(part, procedure, step));
         _window.OnClose += Close;
         _window.OpenCentered();
     }
