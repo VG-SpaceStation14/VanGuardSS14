@@ -1,4 +1,5 @@
 using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared.Body;
 using Content.Shared.Damage;
 using Robust.Shared.Prototypes;
 
@@ -109,6 +110,18 @@ public sealed partial class SurgeryProcedurePrototype : IPrototype
     [DataField]
     public bool RequiresHeldPart;
 
+    /// <summary>Internal organ category involved in the procedure.</summary>
+    [DataField]
+    public ProtoId<OrganCategoryPrototype>? OrganCategory;
+
+    /// <summary>The procedure is only available when that organ is inside the target part.</summary>
+    [DataField]
+    public bool RequiresOrganPresent;
+
+    /// <summary>The procedure is only available when the surgeon holds that organ.</summary>
+    [DataField]
+    public bool RequiresHeldOrgan;
+
     [DataField]
     public List<ProtoId<SurgeryStepPrototype>> Steps = new();
 }
@@ -136,6 +149,10 @@ public enum SurgeryEffectKind : byte
     Bleed,
     /// <summary>Removes blood volume directly.</summary>
     BloodLoss,
+    /// <summary>Removes an internal organ from the part.</summary>
+    RemoveOrgan,
+    /// <summary>Inserts a held internal organ into the part.</summary>
+    InsertOrgan,
 }
 
 /// <summary>
@@ -168,4 +185,8 @@ public sealed partial class SurgeryEffectPrototype : IPrototype
 
     [DataField]
     public string? Emote;
+
+    /// <summary>Organ category for <see cref="SurgeryEffectKind.RemoveOrgan"/> and InsertOrgan.</summary>
+    [DataField]
+    public ProtoId<OrganCategoryPrototype>? Organ;
 }

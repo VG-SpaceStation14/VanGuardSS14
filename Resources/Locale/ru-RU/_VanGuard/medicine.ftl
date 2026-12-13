@@ -35,6 +35,21 @@ vg-surgery-amputate = ампутация
 vg-surgery-reattach = пришить конечность
 
 ## Surgery messages
+vg-surgery-step-remove-organ = извлечение органа
+vg-surgery-step-insert-organ = установка органа
+vg-surgery-remove-heart = извлечь сердце
+vg-surgery-insert-heart = установить сердце
+vg-surgery-remove-lungs = извлечь лёгкие
+vg-surgery-insert-lungs = установить лёгкие
+vg-surgery-remove-liver = извлечь печень
+vg-surgery-insert-liver = установить печень
+vg-surgery-remove-stomach = извлечь желудок
+vg-surgery-insert-stomach = установить желудок
+vg-surgery-remove-kidneys = извлечь почки
+vg-surgery-insert-kidneys = установить почки
+vg-surgery-remove-brain = извлечь мозг
+vg-surgery-insert-brain = установить мозг
+vg-surgery-insert-failed = не удалось установить орган
 vg-surgery-verb = Оперировать
 vg-surgery-window-title = Хирургия
 vg-surgery-part-missing = Части нет

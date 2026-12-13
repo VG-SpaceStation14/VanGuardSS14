@@ -9,6 +9,7 @@ using Content.Shared._VanGuard.Medicine.Surgery;
 using Content.Shared.Damage;
 using Content.Shared.DoAfter;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Body.Systems;
@@ -209,6 +210,16 @@ public sealed partial class SurgerySystem : EntitySystem
 
         if (procedure.RequiresHeldPart && !TryGetHeldOrgan(user, part, out _))
             return false;
+
+        if (procedure.OrganCategory is { } category)
+        {
+            if (procedure.RequiresOrganPresent
+                && !_anatomy.TryGetOrganInPart(body, part.ID, category, out _))
+                return false;
+
+            if (procedure.RequiresHeldOrgan && !TryGetHeldOrganOfCategory(user, category, out _))
+                return false;
+        }
 
         return true;
     }
@@ -432,6 +443,28 @@ public sealed partial class SurgerySystem : EntitySystem
 
                     break;
 
+                case SurgeryEffectKind.RemoveOrgan:
+                    if (effect.Organ is { } removedCategory)
+                    {
+                        _anatomy.TryRemoveOrgan(ent, part.ID, removedCategory, out var removed);
+                        _splats.TrySplatter(ent, 2f, user);
+                        if (removed != default)
+                            _splats.TryContaminateItem(ent, removed);
+                    }
+
+                    break;
+
+                case SurgeryEffectKind.InsertOrgan:
+                    if (effect.Organ is { } insertedCategory
+                        && TryGetHeldOrganOfCategory(user, insertedCategory, out var heldOrgan))
+                    {
+                        _hands.TryDrop(user, heldOrgan, checkActionBlocker: false);
+                        if (!_anatomy.TryInsertOrgan(ent, part.ID, heldOrgan))
+                            _popup.PopupEntity(Loc.GetString("vg-surgery-insert-failed"), ent, user);
+                    }
+
+                    break;
+
                 case SurgeryEffectKind.AttachPart:
                     if (TryGetHeldOrgan(user, part, out var held))
                     {
@@ -497,6 +530,19 @@ public sealed partial class SurgerySystem : EntitySystem
         return true;
     }
 
+    private bool TryGetHeldOrganOfCategory(EntityUid user, ProtoId<OrganCategoryPrototype> category, out EntityUid organ)
+    {
+        organ = default;
+        if (!_hands.TryGetActiveItem(user, out var held) || held is not { } heldUid)
+            return false;
+
+        if (!TryComp<OrganComponent>(heldUid, out var organComp) || organComp.Category != category)
+            return false;
+
+        organ = heldUid;
+        return true;
+    }
+
     private bool IsPatientLying(EntityUid body)
     {
         if (TryComp<BuckleComponent>(body, out var buckle) && buckle.Buckled)
@@ -543,6 +589,17 @@ public sealed partial class SurgerySystem : EntitySystem
                 {
                     if (procedure.RequiresSevered || procedure.RequiresHeldPart)
                         continue;
+
+                    if (procedure.OrganCategory is { } category)
+                    {
+                        if (procedure.RequiresOrganPresent
+                            && !_anatomy.TryGetOrganInPart(body, part.ID, category, out _))
+                            continue;
+
+                        if (procedure.RequiresHeldOrgan
+                            && !TryGetHeldOrganOfCategory(user, category, out _))
+                            continue;
+                    }
                 }
                 else
                 {

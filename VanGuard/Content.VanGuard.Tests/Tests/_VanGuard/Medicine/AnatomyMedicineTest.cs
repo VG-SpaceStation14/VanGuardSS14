@@ -343,4 +343,53 @@ public sealed class AnatomyMedicineTest : GameTest
                 Is.EqualTo(20f).Within(0.01f), "healing the selected arm must not heal the leg");
         });
     }
+
+    [Test]
+    public async Task OverhealingIsWastedAndKeepsInvariant()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var blunt = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt");
+            var damage = new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(10));
+            Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
+
+            var heal = new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(-25));
+            Assert.That(_damageable.TryChangeDamage(mob, heal, origin: mob), Is.True);
+
+            Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.EqualTo(0f).Within(0.01f));
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(arm).Damage.GetTotal().Float(),
+                Is.EqualTo(0f).Within(0.01f));
+
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            var sum = anatomy.Unattributed.GetTotal().Float();
+            foreach (var (_, _, part) in _anatomy.EnumerateParts(mob))
+                sum += part.Damage.GetTotal().Float();
+
+            Assert.That(sum, Is.EqualTo(0f).Within(0.01f), "overheal must not leave negative unattributed damage");
+        });
+    }
+
+    [Test]
+    public async Task CanRemoveAndInsertInternalOrgan()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var category = new ProtoId<OrganCategoryPrototype>("Heart");
+            Assert.That(_anatomy.TryGetOrganInPart(mob, "Torso", category, out var heart), Is.True);
+
+            Assert.That(_anatomy.TryRemoveOrgan(mob, "Torso", category, out var removed), Is.True);
+            Assert.That(removed, Is.EqualTo(heart));
+            Assert.That(_anatomy.TryGetOrganInPart(mob, "Torso", category, out _), Is.False);
+            Assert.That(SEntMan.GetComponent<OrganComponent>(removed).Body, Is.Null);
+
+            Assert.That(_anatomy.TryInsertOrgan(mob, "Torso", removed), Is.True);
+            Assert.That(_anatomy.TryGetOrganInPart(mob, "Torso", category, out var inserted), Is.True);
+            Assert.That(inserted, Is.EqualTo(heart));
+        });
+    }
 }

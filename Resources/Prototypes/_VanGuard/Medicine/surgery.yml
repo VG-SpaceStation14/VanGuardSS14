@@ -220,3 +220,315 @@
   - Wing
   steps:
   - VGStepAttachLimb
+
+- type: vgSurgeryEffect
+  id: VGEffectRemoveHeart
+  kind: RemoveOrgan
+  organ: Heart
+
+- type: vgSurgeryEffect
+  id: VGEffectInsertHeart
+  kind: InsertOrgan
+  organ: Heart
+
+- type: vgSurgeryStep
+  id: VGStepRemoveHeart
+  name: vg-surgery-step-remove-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectRemoveHeart
+  - VGEffectCavityBleed
+
+- type: vgSurgeryStep
+  id: VGStepInsertHeart
+  name: vg-surgery-step-insert-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectInsertHeart
+  - VGEffectCavityBleed
+
+- type: vgSurgeryProcedure
+  id: VGRemoveHeart
+  name: vg-surgery-remove-heart
+  priority: 70
+  targetParts:
+  - Torso
+  organCategory: Heart
+  requiresOrganPresent: true
+  steps:
+  - VGStepRemoveHeart
+
+- type: vgSurgeryProcedure
+  id: VGInsertHeart
+  name: vg-surgery-insert-heart
+  priority: 71
+  targetParts:
+  - Torso
+  organCategory: Heart
+  requiresHeldOrgan: true
+  steps:
+  - VGStepInsertHeart
+
+- type: vgSurgeryEffect
+  id: VGEffectRemoveLungs
+  kind: RemoveOrgan
+  organ: Lungs
+
+- type: vgSurgeryEffect
+  id: VGEffectInsertLungs
+  kind: InsertOrgan
+  organ: Lungs
+
+- type: vgSurgeryStep
+  id: VGStepRemoveLungs
+  name: vg-surgery-step-remove-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectRemoveLungs
+  - VGEffectCavityBleed
+
+- type: vgSurgeryStep
+  id: VGStepInsertLungs
+  name: vg-surgery-step-insert-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectInsertLungs
+  - VGEffectCavityBleed
+
+- type: vgSurgeryProcedure
+  id: VGRemoveLungs
+  name: vg-surgery-remove-lungs
+  priority: 70
+  targetParts:
+  - Torso
+  organCategory: Lungs
+  requiresOrganPresent: true
+  steps:
+  - VGStepRemoveLungs
+
+- type: vgSurgeryProcedure
+  id: VGInsertLungs
+  name: vg-surgery-insert-lungs
+  priority: 71
+  targetParts:
+  - Torso
+  organCategory: Lungs
+  requiresHeldOrgan: true
+  steps:
+  - VGStepInsertLungs
+
+- type: vgSurgeryEffect
+  id: VGEffectRemoveLiver
+  kind: RemoveOrgan
+  organ: Liver
+
+- type: vgSurgeryEffect
+  id: VGEffectInsertLiver
+  kind: InsertOrgan
+  organ: Liver
+
+- type: vgSurgeryStep
+  id: VGStepRemoveLiver
+  name: vg-surgery-step-remove-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectRemoveLiver
+  - VGEffectCavityBleed
+
+- type: vgSurgeryStep
+  id: VGStepInsertLiver
+  name: vg-surgery-step-insert-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectInsertLiver
+  - VGEffectCavityBleed
+
+- type: vgSurgeryProcedure
+  id: VGRemoveLiver
+  name: vg-surgery-remove-liver
+  priority: 70
+  targetParts:
+  - Torso
+  organCategory: Liver
+  requiresOrganPresent: true
+  steps:
+  - VGStepRemoveLiver
+
+- type: vgSurgeryProcedure
+  id: VGInsertLiver
+  name: vg-surgery-insert-liver
+  priority: 71
+  targetParts:
+  - Torso
+  organCategory: Liver
+  requiresHeldOrgan: true
+  steps:
+  - VGStepInsertLiver
+
+- type: vgSurgeryEffect
+  id: VGEffectRemoveStomach
+  kind: RemoveOrgan
+  organ: Stomach
+
+- type: vgSurgeryEffect
+  id: VGEffectInsertStomach
+  kind: InsertOrgan
+  organ: Stomach
+
+- type: vgSurgeryStep
+  id: VGStepRemoveStomach
+  name: vg-surgery-step-remove-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectRemoveStomach
+  - VGEffectCavityBleed
+
+- type: vgSurgeryStep
+  id: VGStepInsertStomach
+  name: vg-surgery-step-insert-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectInsertStomach
+  - VGEffectCavityBleed
+
+- type: vgSurgeryProcedure
+  id: VGRemoveStomach
+  name: vg-surgery-remove-stomach
+  priority: 70
+  targetParts:
+  - Torso
+  organCategory: Stomach
+  requiresOrganPresent: true
+  steps:
+  - VGStepRemoveStomach
+
+- type: vgSurgeryProcedure
+  id: VGInsertStomach
+  name: vg-surgery-insert-stomach
+  priority: 71
+  targetParts:
+  - Torso
+  organCategory: Stomach
+  requiresHeldOrgan: true
+  steps:
+  - VGStepInsertStomach
+
+- type: vgSurgeryEffect
+  id: VGEffectRemoveKidneys
+  kind: RemoveOrgan
+  organ: Kidneys
+
+- type: vgSurgeryEffect
+  id: VGEffectInsertKidneys
+  kind: InsertOrgan
+  organ: Kidneys
+
+- type: vgSurgeryStep
+  id: VGStepRemoveKidneys
+  name: vg-surgery-step-remove-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectRemoveKidneys
+  - VGEffectCavityBleed
+
+- type: vgSurgeryStep
+  id: VGStepInsertKidneys
+  name: vg-surgery-step-insert-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectInsertKidneys
+  - VGEffectCavityBleed
+
+- type: vgSurgeryProcedure
+  id: VGRemoveKidneys
+  name: vg-surgery-remove-kidneys
+  priority: 70
+  targetParts:
+  - Torso
+  organCategory: Kidneys
+  requiresOrganPresent: true
+  steps:
+  - VGStepRemoveKidneys
+
+- type: vgSurgeryProcedure
+  id: VGInsertKidneys
+  name: vg-surgery-insert-kidneys
+  priority: 71
+  targetParts:
+  - Torso
+  organCategory: Kidneys
+  requiresHeldOrgan: true
+  steps:
+  - VGStepInsertKidneys
+
+- type: vgSurgeryEffect
+  id: VGEffectRemoveBrain
+  kind: RemoveOrgan
+  organ: Brain
+
+- type: vgSurgeryEffect
+  id: VGEffectInsertBrain
+  kind: InsertOrgan
+  organ: Brain
+
+- type: vgSurgeryStep
+  id: VGStepRemoveBrain
+  name: vg-surgery-step-remove-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectRemoveBrain
+  - VGEffectCavityBleed
+
+- type: vgSurgeryStep
+  id: VGStepInsertBrain
+  name: vg-surgery-step-insert-organ
+  tool: VGHemostat
+  duration: 5
+  requiredStates: CavityOpen
+  effects:
+  - VGEffectInsertBrain
+  - VGEffectCavityBleed
+
+- type: vgSurgeryProcedure
+  id: VGRemoveBrain
+  name: vg-surgery-remove-brain
+  priority: 70
+  targetParts:
+  - Head
+  organCategory: Brain
+  requiresOrganPresent: true
+  steps:
+  - VGStepRemoveBrain
+
+- type: vgSurgeryProcedure
+  id: VGInsertBrain
+  name: vg-surgery-insert-brain
+  priority: 71
+  targetParts:
+  - Head
+  organCategory: Brain
+  requiresHeldOrgan: true
+  steps:
+  - VGStepInsertBrain

@@ -534,6 +534,78 @@ public sealed partial class AnatomySystem : EntitySystem
     }
 
     /// <summary>
+    ///     Finds an internal organ of the given category inside a part.
+    /// </summary>
+    public bool TryGetOrganInPart(
+        EntityUid body,
+        ProtoId<AnatomyPartPrototype> partId,
+        ProtoId<OrganCategoryPrototype> category,
+        out EntityUid organ)
+    {
+        organ = default;
+
+        if (!TryGetPart(body, partId, out var partOrgan))
+            return false;
+
+        foreach (var child in _relations.AllChildren(partOrgan))
+        {
+            if (TryComp<OrganComponent>(child, out var comp) && comp.Category == category)
+            {
+                organ = child;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Removes an internal organ from a part and drops it on the floor.
+    /// </summary>
+    public bool TryRemoveOrgan(
+        EntityUid body,
+        ProtoId<AnatomyPartPrototype> partId,
+        ProtoId<OrganCategoryPrototype> category,
+        out EntityUid organ)
+    {
+        organ = default;
+
+        if (!TryGetOrganInPart(body, partId, category, out var found))
+            return false;
+
+        if (!_container.TryGetContainer(body, BodyComponent.ContainerID, out var container))
+            return false;
+
+        if (!_container.Remove(found, container))
+            return false;
+
+        _relations.Orphan(found);
+        _transform.SetCoordinates(found, Transform(body).Coordinates);
+        organ = found;
+        return true;
+    }
+
+    /// <summary>
+    ///     Inserts an internal organ into a part and links it into the organ tree.
+    /// </summary>
+    public bool TryInsertOrgan(EntityUid body, ProtoId<AnatomyPartPrototype> partId, EntityUid organ)
+    {
+        if (!TryGetPart(body, partId, out var partOrgan)
+            || !TryComp<OrganComponent>(organ, out var organComp)
+            || organComp.Body != null)
+            return false;
+
+        if (!_container.TryGetContainer(body, BodyComponent.ContainerID, out var container))
+            return false;
+
+        if (!_container.Insert(organ, container, force: true))
+            return false;
+
+        _relations.Relate(partOrgan, organ);
+        return true;
+    }
+
+    /// <summary>
     ///     Drops equipment that was worn on the severed part, so clothing does not float on a
     ///     missing limb.
     /// </summary>
