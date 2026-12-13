@@ -198,9 +198,13 @@ public sealed partial class SurgeryWindow : DefaultWindow
                 continue;
 
             var valid = StepValid(part.State, step);
+            var toolName = step.Tool is { } toolId
+                           && _prototypes.TryIndex(toolId, out SurgeryToolKindPrototype? toolKind)
+                ? $" — {Loc.GetString(toolKind.Name)}"
+                : string.Empty;
             var button = new Button
             {
-                Text = $"{i + 1}. {Loc.GetString(step.Name)}",
+                Text = $"{i + 1}. {Loc.GetString(step.Name)}{toolName}",
                 HorizontalExpand = true,
                 Disabled = !valid,
             };
