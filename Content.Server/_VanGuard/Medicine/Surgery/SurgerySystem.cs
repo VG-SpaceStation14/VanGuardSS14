@@ -24,6 +24,7 @@ using Content.Server.Chat.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 using Robust.Shared.Timing;
 
 namespace Content.Server._VanGuard.Medicine.Surgery;
@@ -105,6 +106,7 @@ public sealed partial class SurgerySystem : EntitySystem
         args.Verbs.Add(new InteractionVerb
         {
             Text = Loc.GetString("vg-surgery-verb"),
+            Icon = new SpriteSpecifier.EntityPrototype(new EntProtoId("Scalpel")),
             Act = () =>
             {
                 if (!_interaction.InRangeUnobstructed(user, ent.Owner, popup: true))

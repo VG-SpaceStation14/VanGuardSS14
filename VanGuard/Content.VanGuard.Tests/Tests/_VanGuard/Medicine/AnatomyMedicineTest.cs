@@ -437,4 +437,24 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_anatomy.TryGetPart(mob, "Tail", out _), Is.False, "tail should be severed");
         });
     }
+
+    [Test]
+    public async Task MissingVitalOrgansCauseDamage()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var heart = new ProtoId<OrganCategoryPrototype>("Heart");
+            Assert.That(_anatomy.TryRemoveOrgan(mob, "Torso", heart, out _), Is.True);
+        });
+
+        await Server.WaitRunTicks(400);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.GreaterThan(0f),
+                "a body without a heart should suffocate");
+        });
+    }
 }

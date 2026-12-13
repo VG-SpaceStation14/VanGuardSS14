@@ -284,3 +284,15 @@
   materials:
     Steel: 500
     Plastic: 300
+
+# VG-Tweak Start: VanGuard extra surgical instruments
+- type: latheRecipe
+  parent: BaseSurgicalRecipe
+  id: VGSurgicalSutureRecipe
+  result: VGSurgicalSuture
+
+- type: latheRecipe
+  parent: BaseSurgicalRecipe
+  id: VGBoneSetterRecipe
+  result: VGBoneSetter
+# VG-Tweak End
