@@ -65,6 +65,13 @@ public sealed partial class AnatomyPartPrototype : IPrototype
     public bool Severable = true;
 
     /// <summary>
+    ///     Chance for a destroyed limb to be torn off by sharp damage. A limb must be at zero
+    ///     integrity first; surgery is still the reliable way to amputate.
+    /// </summary>
+    [DataField]
+    public float DismemberChance = 0.25f;
+
+    /// <summary>
     ///     Whether damage to the part causes bleeding.
     /// </summary>
     [DataField]

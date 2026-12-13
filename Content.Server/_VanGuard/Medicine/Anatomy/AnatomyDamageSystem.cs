@@ -190,8 +190,22 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
 
         Dirty(organ, part);
 
-        // Like SS13, damage alone does not tear a limb off. Amputation is a surgical procedure;
-        // otherwise a few knife hits would dismember the patient.
+        // SS13-like dismemberment: a limb must already be destroyed (zero integrity) and the
+        // damage must be sharp. Even then it is a chance, so a knife fight does not reliably
+        // tear arms off; surgical amputation is the guaranteed way.
+        var sharp = delta.DamageDict.GetValueOrDefault(new ProtoId<DamageTypePrototype>("Slash")) > 0
+                    || delta.DamageDict.GetValueOrDefault(new ProtoId<DamageTypePrototype>("Piercing")) > 0;
+
+        if (!part.Severed
+            && proto.Severable
+            && sharp
+            && total >= proto.MaxIntegrity
+            && _random.Prob(proto.DismemberChance))
+        {
+            _anatomy.SeverPart(body, organ, anatomy, part);
+            return;
+        }
+
         var ev = new PartDamageChangedEvent(body, organ, part.Part, delta);
         RaiseLocalEvent(body, ref ev);
     }

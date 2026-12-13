@@ -103,7 +103,7 @@ public sealed class AnatomyMedicineTest : GameTest
         {
             Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
             var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
-            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(400));
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(40));
             Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
 
             var part = SEntMan.GetComponent<MedicalPartComponent>(arm);
@@ -128,7 +128,7 @@ public sealed class AnatomyMedicineTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
-            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(400));
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(40));
             Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
 
             Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True,
@@ -169,7 +169,7 @@ public sealed class AnatomyMedicineTest : GameTest
             var part = SEntMan.GetComponent<MedicalPartComponent>(arm);
 
             var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
-            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(400));
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(40));
             Assert.That(_damage.TryChangePartDamage(mob, "ArmRight", damage), Is.True);
 
             var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
@@ -420,7 +420,7 @@ public sealed class AnatomyMedicineTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
-            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(100));
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(40));
 
             Assert.That(_anatomy.TryGetPart(mob, "HandLeft", out var hand), Is.True);
             var handComp = SEntMan.GetComponent<MedicalPartComponent>(hand);
@@ -451,7 +451,7 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_anatomy.EnsureAnatomy(mob, out _), Is.True);
 
             var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
-            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(100));
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(20));
             Assert.That(_damage.TryChangePartDamage(mob, "Tail", damage), Is.True);
             Assert.That(_anatomy.TryGetPart(mob, "Tail", out var tail), Is.True);
             var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
