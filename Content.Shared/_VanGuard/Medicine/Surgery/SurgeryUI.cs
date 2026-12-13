@@ -23,10 +23,11 @@ public sealed class SurgeryPartEntry
     public readonly bool Bleeding;
     public readonly string? DollState;
     public readonly int DollLayer;
+    public readonly List<string> ExtraDollStates;
     public readonly List<string> Procedures;
 
     public SurgeryPartEntry(string part, bool present, bool severed, float health, bool bleeding,
-        string? dollState, int dollLayer, List<string> procedures)
+        string? dollState, int dollLayer, List<string> extraDollStates, List<string> procedures)
     {
         Part = part;
         Present = present;
@@ -35,6 +36,7 @@ public sealed class SurgeryPartEntry
         Bleeding = bleeding;
         DollState = dollState;
         DollLayer = dollLayer;
+        ExtraDollStates = extraDollStates;
         Procedures = procedures;
     }
 }

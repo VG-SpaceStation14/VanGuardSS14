@@ -99,6 +99,7 @@
   name: vg-surgery-step-incision
   tool: VGScalpel
   duration: 3
+  blockedStates: SkinOpen
   effects:
   - VGEffectSkinCut
   - VGEffectSkinOpen
@@ -130,6 +131,7 @@
   tool: VGRetractor
   duration: 4
   requiredStates: SkinOpen
+  blockedStates: CavityOpen
   effects:
   - VGEffectOpenCavity
   - VGEffectCavityBleed
@@ -157,6 +159,15 @@
   id: VGOpenIncision
   name: vg-surgery-open-incision
   priority: 10
+  targetParts:
+  - Torso
+  - Head
+  - ArmLeft
+  - ArmRight
+  - LegLeft
+  - LegRight
+  - Tail
+  - Wing
   steps:
   - VGStepIncision
 
@@ -164,6 +175,15 @@
   id: VGCloseIncision
   name: vg-surgery-close-incision
   priority: 20
+  targetParts:
+  - Torso
+  - Head
+  - ArmLeft
+  - ArmRight
+  - LegLeft
+  - LegRight
+  - Tail
+  - Wing
   steps:
   - VGStepCloseIncision
 
@@ -171,6 +191,16 @@
   id: VGClampBleeders
   name: vg-surgery-clamp-bleeders
   priority: 30
+  requiresBleeding: true
+  targetParts:
+  - Torso
+  - Head
+  - ArmLeft
+  - ArmRight
+  - LegLeft
+  - LegRight
+  - Tail
+  - Wing
   steps:
   - VGStepClampBleeders
 
@@ -178,8 +208,40 @@
   id: VGOpenCavity
   name: vg-surgery-open-cavity
   priority: 40
+  targetParts:
+  - Torso
+  - Head
   steps:
   - VGStepOpenCavity
+
+- type: vgSurgeryStep
+  id: VGStepSawLimbOpen
+  name: vg-surgery-step-saw
+  tool: VGSaw
+  duration: 6
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectSeverPart
+  - VGEffectAmputationBleed
+  - VGEffectAmputationBloodloss
+
+- type: vgSurgeryProcedure
+  id: VGAmputateOpenLimb
+  name: vg-surgery-amputate-open
+  priority: 51
+  targetParts:
+  - ArmLeft
+  - ArmRight
+  - HandLeft
+  - HandRight
+  - LegLeft
+  - LegRight
+  - FootLeft
+  - FootRight
+  - Tail
+  - Wing
+  steps:
+  - VGStepSawLimbOpen
 
 - type: vgSurgeryProcedure
   id: VGAmputateLimb
@@ -548,5 +610,14 @@
   id: VGSutureIncision
   name: vg-surgery-suture-incision
   priority: 21
+  targetParts:
+  - Torso
+  - Head
+  - ArmLeft
+  - ArmRight
+  - LegLeft
+  - LegRight
+  - Tail
+  - Wing
   steps:
   - VGStepSutureIncision

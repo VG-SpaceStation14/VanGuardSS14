@@ -122,6 +122,10 @@ public sealed partial class SurgeryProcedurePrototype : IPrototype
     [DataField]
     public bool RequiresHeldOrgan;
 
+    /// <summary>The procedure is only listed while the part is actively bleeding.</summary>
+    [DataField]
+    public bool RequiresBleeding;
+
     [DataField]
     public List<ProtoId<SurgeryStepPrototype>> Steps = new();
 }

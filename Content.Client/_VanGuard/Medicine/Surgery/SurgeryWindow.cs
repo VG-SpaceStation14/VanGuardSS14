@@ -112,7 +112,8 @@ public sealed class SurgeryWindow : DefaultWindow
                 SeparationOverride = 6,
             };
 
-            if (part.DollState is { } dollState && AnatomyTextures.Get(AnatomyTextures.DollRsi, dollState) is { } icon)
+            if (part.DollState is { } dollState
+                && AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{dollState}{AnatomyTextures.Level(part.Health)}") is { } icon)
             {
                 row.AddChild(new TextureRect
                 {
@@ -136,6 +137,15 @@ public sealed class SurgeryWindow : DefaultWindow
                     Text = Loc.GetString(procedure.Name),
                 };
 
+                var stepNames = procedure.Steps
+                    .Select(step => proto.TryIndex(step, out SurgeryStepPrototype? protoStep)
+                        ? Loc.GetString(protoStep.Name)
+                        : step.Id)
+                    .ToList();
+
+                if (stepNames.Count > 1)
+                    button.ToolTip = string.Join(" → ", stepNames);
+
                 var partId = part.Part;
                 button.OnPressed += _ => ProcedureSelected?.Invoke(partId, procedureId);
                 _content.AddChild(button);
@@ -158,6 +168,12 @@ public sealed class SurgeryWindow : DefaultWindow
 
             if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{part.DollState}{level}") is { } texture)
                 layered.Add((part.DollLayer, texture));
+
+            foreach (var extra in part.ExtraDollStates)
+            {
+                if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{extra}{level}") is { } extraTexture)
+                    layered.Add((part.DollLayer, extraTexture));
+            }
 
             if (part.Bleeding
                 && AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{part.DollState}_b") is { } bleed)

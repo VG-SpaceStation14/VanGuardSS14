@@ -6,6 +6,7 @@ using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.Body;
+using Content.Client._VanGuard.Medicine.Anatomy;
 using Content.Shared.FixedPoint;
 using Content.Shared.Humanoid;
 using Content.Shared.IdentityManagement;
@@ -176,41 +177,44 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
     /// </summary>
     private void PopulateLimbs(EntityUid target)
     {
-        LimbsLabel.Text = string.Empty;
+        LimbDoll.Layers.Clear();
 
         if (!_entityManager.TryGetComponent<MedicalAnatomyComponent>(target, out _)
             || !_entityManager.TryGetComponent<BodyComponent>(target, out var body)
             || body.Organs == null)
             return;
 
-        var lines = new List<(int Layer, string Text)>();
+        var layered = new List<(int Layer, Texture Texture)>();
+        var bleeding = new List<(int Layer, Texture Texture)>();
 
         foreach (var organ in body.Organs.ContainedEntities)
         {
-            if (!_entityManager.TryGetComponent<MedicalPartComponent>(organ, out var part))
+            if (!_entityManager.TryGetComponent<MedicalPartComponent>(organ, out var part)
+                || !_prototypes.TryIndex(part.Part, out AnatomyPartPrototype? proto))
                 continue;
 
-            if (!_prototypes.TryIndex(part.Part, out AnatomyPartPrototype? proto))
-                continue;
+            var ratio = part.MaxIntegrity <= 0f ? 0f : part.Integrity / part.MaxIntegrity;
+            var level = AnatomyTextures.Level(ratio);
 
-            var name = Loc.GetString($"vg-anatomy-part-{proto.ID.ToLowerInvariant()}");
-            var integrity = part.MaxIntegrity <= 0f ? 0f : part.Integrity / part.MaxIntegrity;
-            var bleeding = part.BleedRate > 0f && !part.BleedSuppressed
-                ? Loc.GetString("health-analyzer-window-limb-bleeding")
-                : string.Empty;
+            if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{proto.DollState}{level}") is { } texture)
+                layered.Add((proto.DollLayer, texture));
 
-            lines.Add((proto.DollLayer,
-                Loc.GetString("health-analyzer-window-limb-line",
-                    ("part", name),
-                    ("integrity", (int) (integrity * 100f)),
-                    ("bleeding", bleeding))));
+            foreach (var extra in proto.ExtraDollStates)
+            {
+                if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{extra}{level}") is { } extraTexture)
+                    layered.Add((proto.DollLayer, extraTexture));
+            }
+
+            if (part.BleedRate > 0f && !part.BleedSuppressed
+                && AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{proto.DollState}_b") is { } bleed)
+            {
+                bleeding.Add((proto.DollLayer, bleed));
+            }
         }
 
-        if (lines.Count == 0)
-            return;
-
-        lines.Sort((a, b) => a.Layer.CompareTo(b.Layer));
-        LimbsLabel.Text = string.Join("\n", lines.Select(l => l.Text));
+        layered.Sort((a, b) => a.Layer.CompareTo(b.Layer));
+        bleeding.Sort((a, b) => a.Layer.CompareTo(b.Layer));
+        LimbDoll.Layers = layered.Select(p => p.Texture).Concat(bleeding.Select(p => p.Texture)).ToList();
     }
 
     /// <summary>

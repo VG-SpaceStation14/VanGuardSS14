@@ -642,7 +642,8 @@ public sealed partial class SurgerySystem : EntitySystem
 
             var health = 0f;
             var bleeding = false;
-            if (present && TryComp<MedicalPartComponent>(organ, out var partComp))
+            MedicalPartComponent? partComp = null;
+            if (present && TryComp<MedicalPartComponent>(organ, out partComp))
             {
                 health = partComp.MaxIntegrity > 0f ? partComp.Integrity / partComp.MaxIntegrity : 0f;
                 bleeding = partComp.BleedRate > 0f && !partComp.BleedSuppressed;
@@ -658,6 +659,16 @@ public sealed partial class SurgerySystem : EntitySystem
                 if (present)
                 {
                     if (procedure.RequiresSevered || procedure.RequiresHeldPart)
+                        continue;
+
+                    if (procedure.RequiresBleeding
+                        && (partComp == null || partComp.BleedRate <= 0f || partComp.BleedSuppressed))
+                        continue;
+
+                    if (procedure.Steps.Count > 0
+                        && _proto.TryIndex(procedure.Steps[0], out var firstStep)
+                        && partComp != null
+                        && !StatesValid(partComp, firstStep))
                         continue;
 
                     if (procedure.OrganCategory is { } category)
@@ -687,7 +698,7 @@ public sealed partial class SurgerySystem : EntitySystem
                 continue;
 
             parts.Add(new SurgeryPartEntry(part.ID, present, !present, health, bleeding,
-                _anatomy.GetDollState(body, part.ID), part.DollLayer, procedures));
+                _anatomy.GetDollState(body, part.ID), part.DollLayer, part.ExtraDollStates, procedures));
         }
 
         return parts;

@@ -1,6 +1,7 @@
 <BoxContainer
     xmlns="https://spacestation14.io"
     xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
+    xmlns:medicine="clr-namespace:Content.Client._VanGuard.Medicine.Anatomy"
     VerticalExpand="True"
     Orientation="Vertical">
     <Label
@@ -35,8 +36,8 @@
             <Label Name="BloodLabel" />
             <Label Text="{Loc 'health-analyzer-window-entity-damage-total-text'}" />
             <Label Name="DamageLabel" />
-            <!-- VG-Tweak Start: anatomical limb report -->
-            <Label Name="LimbsLabel" />
+            <!-- VG-Tweak Start: anatomical damage doll -->
+            <medicine:SpriteDollView Name="LimbDoll" MinSize="64 64" SetSize="64 64" />
             <!-- VG-Tweak End -->
         </GridContainer>
     </BoxContainer>
