@@ -498,4 +498,24 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(anim.StartOffset, Is.Not.EqualTo(System.Numerics.Vector2.Zero));
         });
     }
+
+    [Test]
+    public async Task BluntDamageCausesAndBoneSetterClearsFracture()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var blunt = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt");
+            var damage = new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(25));
+            Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
+
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            var part = SEntMan.GetComponent<MedicalPartComponent>(arm);
+            Assert.That(part.Fractured, Is.True, "enough blunt damage should fracture the limb");
+
+            Assert.That(_anatomy.TryClearFracture(mob, "ArmLeft"), Is.True);
+            Assert.That(part.Fractured, Is.False);
+        });
+    }
 }

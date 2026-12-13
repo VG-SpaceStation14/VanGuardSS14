@@ -61,6 +61,12 @@ public sealed partial class MedicalPartComponent : Component
     public bool Severed;
 
     /// <summary>
+    ///     A broken bone. Blunt trauma causes it; a bone setter fixes it.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool Fractured;
+
+    /// <summary>
     ///     Persistent surgical state of the part.
     /// </summary>
     [DataField, AutoNetworkedField]

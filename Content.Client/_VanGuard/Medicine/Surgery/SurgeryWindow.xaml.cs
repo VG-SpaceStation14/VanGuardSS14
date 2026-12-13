@@ -128,6 +128,9 @@ public sealed partial class SurgeryWindow : DefaultWindow
             if (part.Bleeding)
                 text += $" [{Loc.GetString("vg-surgery-bleeding")}]";
 
+            if (part.Fractured)
+                text += $" [{Loc.GetString("vg-surgery-fractured")}]";
+
             var button = new Button
             {
                 Text = text,

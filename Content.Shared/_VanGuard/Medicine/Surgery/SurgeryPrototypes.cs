@@ -126,6 +126,10 @@ public sealed partial class SurgeryProcedurePrototype : IPrototype
     [DataField]
     public bool RequiresBleeding;
 
+    /// <summary>The procedure is only listed while the part has a fracture.</summary>
+    [DataField]
+    public bool RequiresFractured;
+
     [DataField]
     public List<ProtoId<SurgeryStepPrototype>> Steps = new();
 }
@@ -157,6 +161,8 @@ public enum SurgeryEffectKind : byte
     RemoveOrgan,
     /// <summary>Inserts a held internal organ into the part.</summary>
     InsertOrgan,
+    /// <summary>Clears a fracture with a bone setter.</summary>
+    SetFracture,
 }
 
 /// <summary>

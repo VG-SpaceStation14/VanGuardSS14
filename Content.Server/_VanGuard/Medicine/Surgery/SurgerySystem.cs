@@ -239,6 +239,10 @@ public sealed partial class SurgerySystem : EntitySystem
             && !_anatomy.TryGetPart(body, parentPart, out _))
             return false;
 
+        if (procedure.RequiresFractured
+            && (!TryComp<MedicalPartComponent>(organ, out var fracturedPart) || !fracturedPart.Fractured))
+            return false;
+
         if (procedure.OrganCategory is { } category)
         {
             if (procedure.RequiresOrganPresent
@@ -379,6 +383,10 @@ public sealed partial class SurgerySystem : EntitySystem
                     if (effect.BleedAmount > 0f && TryComp<BloodstreamComponent>(ent, out var patientBlood))
                         _bloodstream.TryBleedOut((ent.Owner, patientBlood), FixedPoint2.New(effect.BleedAmount));
 
+                    break;
+
+                case SurgeryEffectKind.SetFracture:
+                    _anatomy.TryClearFracture(ent, part.ID);
                     break;
 
                 case SurgeryEffectKind.RemoveOrgan:
@@ -547,6 +555,9 @@ public sealed partial class SurgerySystem : EntitySystem
                         && (partComp == null || partComp.BleedRate <= 0f || partComp.BleedSuppressed))
                         continue;
 
+                    if (procedure.RequiresFractured && (partComp == null || !partComp.Fractured))
+                        continue;
+
                     if (procedure.Steps.Count > 0
                         && _proto.TryIndex(procedure.Steps[0], out var firstStep)
                         && partComp != null
@@ -581,7 +592,7 @@ public sealed partial class SurgerySystem : EntitySystem
 
             parts.Add(new SurgeryPartEntry(part.ID, present, !present, health, bleeding,
                 _anatomy.GetDollState(body, part.ID), part.DollLayer, part.ExtraDollStates, procedures,
-                partComp?.SurgeryState ?? SurgeryStateFlags.None));
+                partComp?.SurgeryState ?? SurgeryStateFlags.None, partComp?.Fractured ?? false));
         }
 
         return parts;

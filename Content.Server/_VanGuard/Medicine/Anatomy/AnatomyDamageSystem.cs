@@ -188,6 +188,15 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
             part.BleedRate = 0f;
         }
 
+        var blunt = delta.DamageDict.GetValueOrDefault(new ProtoId<DamageTypePrototype>("Blunt"));
+        if (blunt > 0
+            && !part.Fractured
+            && part.Damage.DamageDict.GetValueOrDefault(new ProtoId<DamageTypePrototype>("Blunt")) >= 20)
+        {
+            part.Fractured = true;
+            Dirty(organ, part);
+        }
+
         Dirty(organ, part);
 
         // SS13-like dismemberment: a limb must already be destroyed (zero integrity) and the

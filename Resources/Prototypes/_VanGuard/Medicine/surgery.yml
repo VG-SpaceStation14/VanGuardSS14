@@ -91,6 +91,10 @@
   kind: SeverPart
 
 - type: vgSurgeryEffect
+  id: VGEffectSetFracture
+  kind: SetFracture
+
+- type: vgSurgeryEffect
   id: VGEffectAttachPart
   kind: AttachPart
 
@@ -594,6 +598,22 @@
   requiresHeldOrgan: true
   steps:
   - VGStepInsertBrain
+
+- type: vgSurgeryStep
+  id: VGStepSetFracture
+  name: vg-surgery-step-set-fracture
+  tool: VGBoneSetter
+  duration: 4
+  effects:
+  - VGEffectSetFracture
+
+- type: vgSurgeryProcedure
+  id: VGFixFracture
+  name: vg-surgery-fix-fracture
+  priority: 65
+  requiresFractured: true
+  steps:
+  - VGStepSetFracture
 
 - type: vgSurgeryStep
   id: VGStepSutureIncision

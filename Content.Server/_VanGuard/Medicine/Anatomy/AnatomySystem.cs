@@ -557,6 +557,21 @@ public sealed partial class AnatomySystem : EntitySystem
     }
 
     /// <summary>
+    ///     Clears a fracture after a bone setter was used.
+    /// </summary>
+    public bool TryClearFracture(EntityUid body, ProtoId<AnatomyPartPrototype> partId)
+    {
+        if (!TryGetPart(body, partId, out var organ)
+            || !TryComp<MedicalPartComponent>(organ, out var part)
+            || !part.Fractured)
+            return false;
+
+        part.Fractured = false;
+        Dirty(organ, part);
+        return true;
+    }
+
+    /// <summary>
     ///     Finds an internal organ of the given category inside a part.
     /// </summary>
     public bool TryGetOrganInPart(
