@@ -35,7 +35,9 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
         if (_sprite.LayerMapTryGet((ent, sprite), "VGSevered0", out _, false))
             return;
 
-        if (TryComp<VisualOrganComponent>(ent, out var visual))
+        if (ent.Comp.SeveredColor is { } severedColor)
+            _sprite.LayerSetColor((ent, sprite), 0, severedColor);
+        else if (TryComp<VisualOrganComponent>(ent, out var visual))
             _sprite.LayerSetColor((ent, sprite), 0, visual.Profile.SkinColor);
 
         if (!TryComp<VisualOrganMarkingsComponent>(ent, out var markings))

@@ -295,4 +295,9 @@
   parent: BaseSurgicalRecipe
   id: VGBoneSetterRecipe
   result: VGBoneSetter
+
+- type: latheRecipe
+  parent: BaseSurgicalRecipe
+  id: VGSurgicalTendingRecipe
+  result: VGSurgicalTending
 # VG-Tweak End

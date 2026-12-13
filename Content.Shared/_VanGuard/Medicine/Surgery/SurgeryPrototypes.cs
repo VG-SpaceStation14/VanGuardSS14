@@ -130,6 +130,10 @@ public sealed partial class SurgeryProcedurePrototype : IPrototype
     [DataField]
     public bool RequiresFractured;
 
+    /// <summary>The procedure is only listed while the part has localized damage.</summary>
+    [DataField]
+    public bool RequiresDamaged;
+
     [DataField]
     public List<ProtoId<SurgeryStepPrototype>> Steps = new();
 }

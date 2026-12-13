@@ -178,6 +178,12 @@ public sealed partial class SurgeryWindow : DefaultWindow
             var selectedProcedure = procedureId;
             button.OnPressed += _ =>
             {
+                if (procedure.Steps.Count == 1)
+                {
+                    ProcedureSelected?.Invoke(part.Part, selectedProcedure, 0);
+                    return;
+                }
+
                 _procedure = selectedProcedure;
                 ShowSteps();
             };

@@ -8,6 +8,10 @@
   id: VGBoneSetter
   name: vg-surgery-tool-bone-setter
 
+- type: vgSurgeryToolKind
+  id: VGTending
+  name: vg-surgery-tool-tending
+
 - type: entity
   id: VGSurgicalSuture
   parent: BaseToolSurgery
@@ -39,3 +43,18 @@
   - type: Item
     heldPrefix: setter
     storedRotation: 90
+
+- type: entity
+  id: VGSurgicalTending
+  parent: BaseToolSurgery
+  name: surgical dressings
+  description: Sterile dressings for treating severe brute and burn wounds.
+  components:
+  - type: VGSurgeryTool
+    kind: VGTending
+    speed: 1
+  - type: Sprite
+    sprite: Objects/Specific/Medical/medical.rsi
+    state: gauze
+  - type: Item
+    heldPrefix: gauze

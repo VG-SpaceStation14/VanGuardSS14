@@ -68,6 +68,7 @@
         # VG-Tweak Start: VanGuard extra surgical tools and sterility gear
         - id: VGSurgicalSuture
         - id: VGBoneSetter
+        - id: VGSurgicalTending
         - id: ClothingHandsGlovesNitrile
         # VG-Tweak End
         - id: ClothingMaskSterile

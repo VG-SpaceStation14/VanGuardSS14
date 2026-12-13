@@ -536,7 +536,12 @@ public sealed partial class AnatomySystem : EntitySystem
 
         ClearMarkings(body, part);
 
-        var direction = GetSeverDirection(body);
+        // A tail/wing flies north so it does not overlap the body sprite's empty south edge.
+        SetSeveredColor(body, organ, part);
+
+        var direction = part.Part.Id is "Tail" or "Wing"
+            ? new Vector2(0f, 1f)
+            : GetSeverDirection(body);
         var landing = Transform(body).Coordinates.Offset(direction * 0.8f);
         _transform.SetCoordinates(organ, landing);
 
@@ -641,6 +646,24 @@ public sealed partial class AnatomySystem : EntitySystem
 
         _relations.Relate(partOrgan, organ);
         return true;
+    }
+
+    private void SetSeveredColor(EntityUid body, EntityUid organ, MedicalPartComponent part)
+    {
+        if (TryComp<VisualOrganComponent>(organ, out var visual))
+        {
+            part.SeveredColor = visual.Profile.SkinColor;
+            return;
+        }
+
+        if (part.Part.Id is not ("Tail" or "Wing"))
+            return;
+
+        if (!TryGetPart(body, "Torso", out var torso)
+            || !TryComp<VisualOrganMarkingsComponent>(torso, out var markings))
+            return;
+
+        part.SeveredColor = _visualBody.GetMarkingColor((torso, markings), HumanoidVisualLayers.Tail);
     }
 
     private Vector2 GetSeverDirection(EntityUid body)

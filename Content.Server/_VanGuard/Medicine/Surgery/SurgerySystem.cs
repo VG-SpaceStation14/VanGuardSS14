@@ -243,6 +243,10 @@ public sealed partial class SurgerySystem : EntitySystem
             && (!TryComp<MedicalPartComponent>(organ, out var fracturedPart) || !fracturedPart.Fractured))
             return false;
 
+        if (procedure.RequiresDamaged
+            && (!TryComp<MedicalPartComponent>(organ, out var damagedPart) || damagedPart.Damage.GetTotal() <= 0))
+            return false;
+
         if (procedure.OrganCategory is { } category)
         {
             if (procedure.RequiresOrganPresent
@@ -556,6 +560,10 @@ public sealed partial class SurgerySystem : EntitySystem
                         continue;
 
                     if (procedure.RequiresFractured && (partComp == null || !partComp.Fractured))
+                        continue;
+
+                    if (procedure.RequiresDamaged
+                        && (partComp == null || partComp.Damage.GetTotal() <= 0))
                         continue;
 
                     if (procedure.Steps.Count > 0

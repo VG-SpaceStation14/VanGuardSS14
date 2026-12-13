@@ -95,6 +95,25 @@
   kind: SetFracture
 
 - type: vgSurgeryEffect
+  id: VGEffectTendBrute
+  kind: TendWounds
+  damage:
+    types:
+      Blunt: -10
+      Slash: -10
+      Piercing: -10
+
+- type: vgSurgeryEffect
+  id: VGEffectTendBurn
+  kind: TendWounds
+  damage:
+    types:
+      Heat: -10
+      Shock: -10
+      Cold: -5
+      Caustic: -5
+
+- type: vgSurgeryEffect
   id: VGEffectAttachPart
   kind: AttachPart
 
@@ -598,6 +617,40 @@
   requiresHeldOrgan: true
   steps:
   - VGStepInsertBrain
+
+- type: vgSurgeryStep
+  id: VGStepTendBrute
+  name: vg-surgery-step-tend-brute
+  tool: VGTending
+  duration: 3
+  effects:
+  - VGEffectTendBrute
+  - VGEffectStopBleeding
+
+- type: vgSurgeryStep
+  id: VGStepTendBurn
+  name: vg-surgery-step-tend-burn
+  tool: VGTending
+  duration: 3
+  effects:
+  - VGEffectTendBurn
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGTendBrute
+  name: vg-surgery-tend-brute
+  priority: 5
+  requiresDamaged: true
+  steps:
+  - VGStepTendBrute
+
+- type: vgSurgeryProcedure
+  id: VGTendBurn
+  name: vg-surgery-tend-burn
+  priority: 6
+  requiresDamaged: true
+  steps:
+  - VGStepTendBurn
 
 - type: vgSurgeryStep
   id: VGStepSetFracture

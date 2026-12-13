@@ -67,6 +67,12 @@ public sealed partial class MedicalPartComponent : Component
     public bool Fractured;
 
     /// <summary>
+    ///     Colour of the severed limb, copied from the body (skin or tail/wing marking colour).
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public Color? SeveredColor;
+
+    /// <summary>
     ///     Persistent surgical state of the part.
     /// </summary>
     [DataField, AutoNetworkedField]
