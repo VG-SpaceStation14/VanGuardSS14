@@ -1,6 +1,8 @@
 using System.Linq;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.Body;
+using Content.Shared.Body.Components;
+using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Humanoid;
@@ -56,6 +58,8 @@ public sealed partial class PerPartDamageVisualsSystem : EntitySystem
             if (body.Organs == null)
                 continue;
 
+            var bloodColor = GetBloodColor(uid);
+
             var parts = new Dictionary<string, MedicalPartComponent>();
             foreach (var organ in body.Organs.ContainedEntities)
             {
@@ -85,11 +89,26 @@ public sealed partial class PerPartDamageVisualsSystem : EntitySystem
                     bleeding |= part.BleedRate > 0f && !part.BleedSuppressed;
                 }
 
-                SetOverlay(uid, sprite, zone, "Brute", present ? brute : 0f, Color.Red, bleeding);
+                SetOverlay(uid, sprite, zone, "Brute", present ? brute : 0f, bloodColor, bleeding);
                 SetOverlay(uid, sprite, zone, "Burn", present ? burn : 0f, Color.White, false);
                 _ = layer;
             }
         }
+    }
+
+    private Color GetBloodColor(EntityUid uid)
+    {
+        if (!TryComp<BloodstreamComponent>(uid, out var blood))
+            return Color.Red;
+
+        var contents = blood.BloodReferenceSolution.Contents;
+        if (contents.Count == 0)
+            return Color.Red;
+
+        if (!ProtoMan.TryIndex<ReagentPrototype>(contents[0].Reagent.Prototype, out var reagent))
+            return Color.Red;
+
+        return reagent.SubstanceColor;
     }
 
     private void EnsureOverlays(EntityUid uid, SpriteComponent sprite)

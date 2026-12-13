@@ -133,6 +133,7 @@
   fallback: Torso
   hitWeight: 2
   maxIntegrity: 25
+  severable: true
   dollState: vulptail
   targetState: tail
   dollLayer: 1
@@ -151,6 +152,7 @@
   fallback: Torso
   hitWeight: 1
   maxIntegrity: 25
+  severable: true
   dollState: wing
   dollLayer: 0
   targetOffset: 2, 5

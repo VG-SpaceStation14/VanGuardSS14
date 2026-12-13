@@ -478,6 +478,17 @@ public sealed partial class AnatomySystem : EntitySystem
         if (!TryComp<BodyComponent>(body, out var bodyComp) || bodyComp.Organs == null)
             return false;
 
+        // A severed arm takes its hand with it; a leg takes the foot.
+        foreach (var child in _relations.AllChildren(organ).ToList())
+        {
+            if (TryComp<MedicalPartComponent>(child, out var childPart)
+                && !childPart.Severed
+                && _proto.Index(childPart.Part).Severable)
+            {
+                SeverPart(body, child, anatomy, childPart);
+            }
+        }
+
         if (!_container.Remove(organ, bodyComp.Organs))
             return false;
 
@@ -635,15 +646,23 @@ public sealed partial class AnatomySystem : EntitySystem
         if (!TryComp<BodyComponent>(body, out var bodyComp) || bodyComp.Organs == null)
             return false;
 
-        if (!_container.Insert(organ, bodyComp.Organs, containerXform: Transform(body)))
-            return false;
-
         var proto = _proto.Index(part.Part);
         EntityUid? parent = null;
-        if (proto.Parent is { } parentPart && TryGetPart(body, parentPart, out var parentOrgan))
+        if (proto.Parent is { } parentPart)
+        {
+            // A hand cannot be reattached while its arm is missing.
+            if (!TryGetPart(body, parentPart, out var parentOrgan))
+                return false;
+
             parent = parentOrgan;
+        }
         else if (FindOrgan(bodyComp, new ProtoId<OrganCategoryPrototype>("Torso")) is { } torso)
+        {
             parent = torso;
+        }
+
+        if (!_container.Insert(organ, bodyComp.Organs, containerXform: Transform(body)))
+            return false;
 
         if (parent is { } parentUid && HasComp<ParentOrganComponent>(parentUid) && HasComp<ChildOrganComponent>(organ))
             _relations.Relate(parentUid, organ);

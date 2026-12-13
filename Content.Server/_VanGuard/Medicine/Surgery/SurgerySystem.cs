@@ -51,6 +51,7 @@ public sealed partial class SurgerySystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<MedicalAnatomyComponent, GetVerbsEvent<InteractionVerb>>(OnGetVerbs);
+        SubscribeLocalEvent<VGSurgeryToolComponent, AfterInteractEvent>(OnToolUsedOnPatient);
         SubscribeLocalEvent<MedicalAnatomyComponent, BoundUIOpenedEvent>(OnUiOpened);
         SubscribeLocalEvent<MedicalAnatomyComponent, SurgeryPerformMessage>(OnPerform);
         SubscribeLocalEvent<MedicalAnatomyComponent, SurgeryDoAfterEvent>(OnStepDoAfter);
@@ -60,13 +61,31 @@ public sealed partial class SurgerySystem : EntitySystem
         _anatomy.PartAttached += OnPartAttached;
     }
 
-    private void OnGetVerbs(Entity<MedicalAnatomyComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+    private void OnToolUsedOnPatient(Entity<VGSurgeryToolComponent> ent, ref AfterInteractEvent args)
     {
-        if (!args.CanAccess || !args.CanInteract || args.Using is not { } used)
+        if (!args.CanReach || args.Target is not { } target || !HasComp<MedicalAnatomyComponent>(target))
             return;
 
-        if (!HasComp<VGSurgeryToolComponent>(used))
+        if (!_anatomy.EnsureAnatomy(target, out _) || !_interaction.InRangeUnobstructed(args.User, target, popup: true))
             return;
+
+        _ui.TryOpenUi(target, SurgeryUiKey.Key, args.User);
+        args.Handled = true;
+    }
+
+    private void OnGetVerbs(Entity<MedicalAnatomyComponent> ent, ref GetVerbsEvent<InteractionVerb> args)
+    {
+        if (!args.CanAccess || !args.CanInteract)
+            return;
+
+        EntityUid? used = args.Using;
+        if (used == null || !HasComp<VGSurgeryToolComponent>(used))
+        {
+            if (_hands.TryGetActiveItem(args.User, out var held) && HasComp<VGSurgeryToolComponent>(held))
+                used = held;
+            else if (!IsPatientLying(ent.Owner))
+                return;
+        }
 
         if (!_anatomy.EnsureAnatomy(ent, out _))
             return;
@@ -209,6 +228,10 @@ public sealed partial class SurgerySystem : EntitySystem
         }
 
         if (procedure.RequiresHeldPart && !TryGetHeldOrgan(user, part, out _))
+            return false;
+
+        if (procedure.RequiresHeldPart && part.Parent is { } parentPart
+            && !_anatomy.TryGetPart(body, parentPart, out _))
             return false;
 
         if (procedure.OrganCategory is { } category)

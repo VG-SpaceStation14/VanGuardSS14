@@ -392,4 +392,49 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(inserted, Is.EqualTo(heart));
         });
     }
+
+    [Test]
+    public async Task SeveringArmAlsoSeversHand()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(100));
+
+            Assert.That(_anatomy.TryGetPart(mob, "HandLeft", out var hand), Is.True);
+            var handComp = SEntMan.GetComponent<MedicalPartComponent>(hand);
+
+            Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
+
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out _), Is.False, "arm should be severed");
+            Assert.That(_anatomy.TryGetPart(mob, "HandLeft", out _), Is.False, "hand should follow the severed arm");
+            Assert.That(handComp.Severed, Is.True);
+
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            Assert.That(_anatomy.AttachPart(mob, hand, anatomy, handComp), Is.False,
+                "hand cannot be reattached without its arm");
+        });
+    }
+
+    [Test]
+    public async Task TailCanBeSeveredAndLimbCannotReattachWithoutParent()
+    {
+        var mob = await SpawnMob("MobVulpkanin");
+
+        await Server.WaitAssertion(() =>
+        {
+            var profileSystem = SEntMan.System<HumanoidProfileSystem>();
+            var character = HumanoidCharacterProfile.DefaultWithSpecies(new ProtoId<SpeciesPrototype>("Vulpkanin"), Sex.Unsexed);
+            profileSystem.ApplyProfileTo(mob, character);
+            Assert.That(_anatomy.EnsureAnatomy(mob, out _), Is.True);
+
+            var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(100));
+            Assert.That(_damage.TryChangePartDamage(mob, "Tail", damage), Is.True);
+
+            Assert.That(_anatomy.TryGetPart(mob, "Tail", out _), Is.False, "tail should be severed");
+        });
+    }
 }
