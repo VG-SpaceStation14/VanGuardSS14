@@ -1,0 +1,41 @@
+# Additional surgical instruments. Cleanroom VanGuard implementation, no upstream code copied.
+
+- type: vgSurgeryToolKind
+  id: VGSuture
+  name: vg-surgery-tool-suture
+
+- type: vgSurgeryToolKind
+  id: VGBoneSetter
+  name: vg-surgery-tool-bone-setter
+
+- type: entity
+  id: VGSurgicalSuture
+  parent: BaseToolSurgery
+  name: surgical suture
+  description: A sterile needle and thread for closing surgical incisions.
+  components:
+  - type: VGSurgeryTool
+    kind: VGSuture
+    speed: 0.9
+  - type: Sprite
+    sprite: Objects/Specific/Medical/medical.rsi
+    state: medicated-suture
+  - type: Item
+    heldPrefix: medicated-suture
+    storedRotation: -90
+
+- type: entity
+  id: VGBoneSetter
+  parent: BaseToolSurgery
+  name: bone setter
+  description: A surgical tool for setting broken bones.
+  components:
+  - type: VGSurgeryTool
+    kind: VGBoneSetter
+    speed: 1
+  - type: Sprite
+    sprite: Objects/Specific/Medical/Surgery/scissors.rsi
+    state: setter
+  - type: Item
+    heldPrefix: setter
+    storedRotation: 90

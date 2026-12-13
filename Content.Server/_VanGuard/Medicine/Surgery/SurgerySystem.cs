@@ -14,6 +14,13 @@ using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Interaction;
+using Content.Shared.Inventory;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Bed.Sleep;
+using Content.Shared.Chat;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Damage.Prototypes;
+using Content.Server.Chat.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Robust.Shared.Prototypes;
@@ -45,6 +52,10 @@ public sealed partial class SurgerySystem : EntitySystem
     [Dependency] private StandingStateSystem _standing = default!;
     [Dependency] private BloodSplatSystem _splats = default!;
     [Dependency] private BloodstreamSystem _bloodstream = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private DamageableSystem _damageable = default!;
+    [Dependency] private ChatSystem _chat = default!;
 
     public override void Initialize()
     {
@@ -366,6 +377,7 @@ public sealed partial class SurgerySystem : EntitySystem
         args.Handled = true;
 
         ApplyEffects(ent, anatomy, part, step, organ, user, args.Used);
+        ApplySurgeryConsequences(ent, part, user);
         _popup.PopupEntity(Loc.GetString("vg-surgery-step-done", ("step", Loc.GetString(step.Name))), ent, user);
 
         session.StepIndex++;
@@ -499,6 +511,39 @@ public sealed partial class SurgerySystem : EntitySystem
                     }
                     break;
             }
+        }
+    }
+
+    private bool IsAnesthetized(EntityUid patient)
+    {
+        return HasComp<SleepingComponent>(patient)
+               || HasComp<ForcedSleepingStatusEffectComponent>(patient)
+               || _mobState.IsIncapacitated(patient);
+    }
+
+    private void ApplySurgeryConsequences(Entity<MedicalAnatomyComponent> ent, AnatomyPartPrototype part, EntityUid user)
+    {
+        if (!IsAnesthetized(ent.Owner))
+        {
+            _chat.TrySendInGameICMessage(ent.Owner, Loc.GetString("vg-surgery-scream"), InGameICChatType.Emote, false);
+            _popup.PopupEntity(Loc.GetString("vg-surgery-awake"), ent, user);
+        }
+
+        var hasGloves = _inventory.TryGetSlotEntity(user, "gloves", out _);
+        var hasMask = _inventory.TryGetSlotEntity(user, "mask", out _);
+        if (hasGloves && hasMask)
+            return;
+
+        var toxin = FixedPoint2.New((hasGloves ? 0 : 1) + (hasMask ? 0 : 1));
+        var toxinType = new ProtoId<DamageTypePrototype>("Toxin");
+        var damage = new DamageSpecifier(_proto.Index(toxinType), toxin);
+        _damageable.TryChangeDamage(ent.Owner, damage, ignoreResistances: true, origin: user);
+        _popup.PopupEntity(Loc.GetString("vg-surgery-unsterile"), ent, user);
+
+        if (_anatomy.TryGetPart(ent.Owner, part.ID, out var organ) && TryComp<MedicalPartComponent>(organ, out var partComp))
+        {
+            partComp.BleedRate += 0.5f;
+            Dirty(organ, partComp);
         }
     }
 
@@ -648,7 +693,7 @@ public sealed partial class SurgerySystem : EntitySystem
 
     private void SendState(EntityUid body, EntityUid user)
     {
-        _ui.SetUiState(body, SurgeryUiKey.Key, new SurgeryBuiState(BuildState(body, user)));
+        _ui.SetUiState(body, SurgeryUiKey.Key, new SurgeryBuiState(BuildState(body, user), IsAnesthetized(body)));
     }
 
     private void UpdateUi(EntityUid body, EntityUid user)

@@ -43,10 +43,12 @@ public sealed class SurgeryPartEntry
 public sealed class SurgeryBuiState : BoundUserInterfaceState
 {
     public readonly List<SurgeryPartEntry> Parts;
+    public readonly bool Anesthetized;
 
-    public SurgeryBuiState(List<SurgeryPartEntry> parts)
+    public SurgeryBuiState(List<SurgeryPartEntry> parts, bool anesthetized = false)
     {
         Parts = parts;
+        Anesthetized = anesthetized;
     }
 }
 

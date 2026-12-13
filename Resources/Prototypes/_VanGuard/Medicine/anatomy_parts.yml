@@ -134,6 +134,7 @@
   hitWeight: 2
   maxIntegrity: 25
   severable: true
+  markingLayer: Tail
   dollState: vulptail
   targetState: tail
   dollLayer: 1
@@ -153,6 +154,7 @@
   hitWeight: 1
   maxIntegrity: 25
   severable: true
+  markingLayer: Tail
   dollState: wing
   dollLayer: 0
   targetOffset: 2, 5

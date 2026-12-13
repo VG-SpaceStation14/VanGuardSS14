@@ -532,3 +532,21 @@
   requiresHeldOrgan: true
   steps:
   - VGStepInsertBrain
+
+- type: vgSurgeryStep
+  id: VGStepSutureIncision
+  name: vg-surgery-step-suture
+  tool: VGSuture
+  duration: 3
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectRemoveSkinOpen
+  - VGEffectRemoveCavity
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGSutureIncision
+  name: vg-surgery-suture-incision
+  priority: 21
+  steps:
+  - VGStepSutureIncision

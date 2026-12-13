@@ -29,12 +29,17 @@ public sealed class SurgeryWindow : DefaultWindow
         {
             HScrollEnabled = false,
             VScrollEnabled = true,
+            HorizontalExpand = true,
+            VerticalExpand = true,
+            MinSize = new Vector2(240f, 380f),
         };
 
         _content = new BoxContainer
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = 4,
+            HorizontalExpand = true,
+            VerticalExpand = true,
         };
 
         scroll.AddChild(_content);
@@ -49,6 +54,8 @@ public sealed class SurgeryWindow : DefaultWindow
         {
             Orientation = BoxContainer.LayoutOrientation.Horizontal,
             SeparationOverride = 8,
+            HorizontalExpand = true,
+            VerticalExpand = true,
         };
 
         body.AddChild(_doll);
@@ -60,6 +67,14 @@ public sealed class SurgeryWindow : DefaultWindow
     {
         _content.RemoveAllChildren();
         UpdateDoll(state);
+
+        _content.AddChild(new Label
+        {
+            Text = state.Anesthetized
+                ? Loc.GetString("vg-surgery-anesthetized")
+                : Loc.GetString("vg-surgery-awake-warning"),
+            FontColorOverride = state.Anesthetized ? Color.FromHex("#86efac") : Color.FromHex("#fca5a5"),
+        });
 
         if (state.Parts.Count == 0)
         {
@@ -91,7 +106,25 @@ public sealed class SurgeryWindow : DefaultWindow
                 FontColorOverride = part.Severed ? Color.FromHex("#c084fc") : healthColor,
             };
 
-            _content.AddChild(header);
+            var row = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Horizontal,
+                SeparationOverride = 6,
+            };
+
+            if (part.DollState is { } dollState && AnatomyTextures.Get(AnatomyTextures.DollRsi, dollState) is { } icon)
+            {
+                row.AddChild(new TextureRect
+                {
+                    Texture = icon,
+                    MinSize = new Vector2(32f, 32f),
+                    SetSize = new Vector2(32f, 32f),
+                    Stretch = TextureRect.StretchMode.KeepAspectCentered,
+                });
+            }
+
+            row.AddChild(header);
+            _content.AddChild(row);
 
             foreach (var procedureId in part.Procedures)
             {
