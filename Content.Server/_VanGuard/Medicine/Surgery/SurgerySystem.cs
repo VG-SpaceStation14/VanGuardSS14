@@ -158,7 +158,10 @@ public sealed partial class SurgerySystem : EntitySystem
             || args.StepIndex < 0
             || args.StepIndex >= procedure.Steps.Count
             || !_proto.TryIndex(procedure.Steps[args.StepIndex], out var step))
+        {
+            _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
             return;
+        }
 
         if (!ProcedureAllowed(ent, anatomy, part, procedure, user, out var organ))
         {
@@ -197,7 +200,10 @@ public sealed partial class SurgerySystem : EntitySystem
         };
 
         if (!_doAfter.TryStartDoAfter(doAfter))
+        {
+            _popup.PopupEntity(Loc.GetString("vg-surgery-need-tool"), ent, user);
             return;
+        }
 
         _popup.PopupEntity(Loc.GetString("vg-surgery-start", ("step", Loc.GetString(step.Name))), ent, user);
     }
@@ -281,24 +287,39 @@ public sealed partial class SurgerySystem : EntitySystem
         var user = args.User;
         if (!_blocker.CanInteract(user, ent) || !IsInRange(user, ent) || !IsPatientLying(ent)
             || !_anatomy.EnsureAnatomy(ent, out var anatomy))
+        {
+            _popup.PopupEntity(Loc.GetString("vg-surgery-interrupted"), ent, user);
             return;
+        }
 
         if (!_proto.TryIndex<AnatomyPartPrototype>(args.Part, out var part)
             || !_proto.TryIndex<SurgeryProcedurePrototype>(args.Procedure, out var procedure)
             || args.StepIndex < 0
             || args.StepIndex >= procedure.Steps.Count
             || !_proto.TryIndex(procedure.Steps[args.StepIndex], out var step))
+        {
+            _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
             return;
+        }
 
         if (!ProcedureAllowed(ent, anatomy, part, procedure, user, out var organ))
+        {
+            _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
             return;
+        }
 
         if (!TryGetTool(user, step.Tool, out var tool) || args.Used != tool)
+        {
+            _popup.PopupEntity(Loc.GetString("vg-surgery-need-tool"), ent, user);
             return;
+        }
 
         if (organ is { } organUid && TryComp<MedicalPartComponent>(organUid, out var partComp)
             && !StatesValid(partComp, step))
+        {
+            _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
             return;
+        }
 
         args.Handled = true;
 

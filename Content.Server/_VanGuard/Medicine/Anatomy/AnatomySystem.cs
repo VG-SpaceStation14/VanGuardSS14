@@ -685,17 +685,20 @@ public sealed partial class AnatomySystem : EntitySystem
     /// </summary>
     private void DropCoveringEquipment(EntityUid body, ProtoId<AnatomyPartPrototype> part)
     {
-        var slot = part.Id switch
-        {
-            "HandLeft" or "HandRight" => "gloves",
-            "FootLeft" or "FootRight" => "shoes",
-            _ => null,
-        };
-
-        if (slot == null || !HasComp<InventoryComponent>(body))
+        if (!HasComp<InventoryComponent>(body))
             return;
 
-        _inventory.TryUnequip(body, body, slot, silent: true, force: true);
+        foreach (var slot in part.Id switch
+        {
+            "ArmLeft" or "ArmRight" => new[] { "gloves", "outerClothing" },
+            "HandLeft" or "HandRight" => new[] { "gloves" },
+            "LegLeft" or "LegRight" => new[] { "shoes", "jumpsuit" },
+            "FootLeft" or "FootRight" => new[] { "shoes" },
+            _ => Array.Empty<string>(),
+        })
+        {
+            _inventory.TryUnequip(body, body, slot, silent: true, force: true);
+        }
     }
 
     /// <summary>
