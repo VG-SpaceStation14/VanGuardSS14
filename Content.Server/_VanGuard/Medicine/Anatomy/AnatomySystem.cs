@@ -1,8 +1,10 @@
 using System.Linq;
+using System.Numerics;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Medicine.Targeting;
 using Content.Shared._VanGuard.Medicine.Surgery;
 using Content.Shared.Body;
+using Content.Shared.Movement.Components;
 using Content.Shared.Body.Components;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
@@ -14,6 +16,7 @@ using Content.Shared.Inventory;
 using Content.Server._VanGuard.Medicine.Blood;
 using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.Server._VanGuard.Medicine.Anatomy;
 
@@ -29,6 +32,8 @@ public sealed partial class AnatomySystem : EntitySystem
 {
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private OrganRelationSystem _relations = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    private readonly Dictionary<EntityUid, Vector2> _lastDirections = new();
     [Dependency] private SharedVisualBodySystem _visualBody = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private IPrototypeManager _proto = default!;
@@ -531,7 +536,14 @@ public sealed partial class AnatomySystem : EntitySystem
 
         ClearMarkings(body, part);
 
-        _transform.SetCoordinates(organ, Transform(body).Coordinates);
+        var direction = GetSeverDirection(body);
+        var landing = Transform(body).Coordinates.Offset(direction * 0.8f);
+        _transform.SetCoordinates(organ, landing);
+
+        var animation = EnsureComp<SeveredLimbAnimationComponent>(organ);
+        animation.StartOffset = -direction * 0.8f;
+        animation.StartedAt = _timing.CurTime;
+        animation.Duration = 0.45f;
 
         anatomy.Parts.Remove(part.Part);
         Dirty(body, anatomy);
@@ -614,6 +626,19 @@ public sealed partial class AnatomySystem : EntitySystem
 
         _relations.Relate(partOrgan, organ);
         return true;
+    }
+
+    private Vector2 GetSeverDirection(EntityUid body)
+    {
+        if (_lastDirections.TryGetValue(body, out var last) && last != Vector2.Zero)
+            return last;
+
+        if (TryComp<InputMoverComponent>(body, out var mover) && mover.WishDir != Vector2.Zero)
+            return Vector2.Normalize(mover.WishDir);
+
+        var rotation = Transform(body).WorldRotation;
+        var vector = rotation.ToVec();
+        return vector == Vector2.Zero ? new Vector2(0f, -1f) : vector;
     }
 
     /// <summary>

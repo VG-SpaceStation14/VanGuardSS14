@@ -190,15 +190,10 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
 
         Dirty(organ, part);
 
-        if (!part.Severed && proto.Severable && total >= proto.GetSeverAt())
-        {
-            _anatomy.SeverPart(body, organ, anatomy, part);
-        }
-        else
-        {
-            var ev = new PartDamageChangedEvent(body, organ, part.Part, delta);
-            RaiseLocalEvent(body, ref ev);
-        }
+        // Like SS13, damage alone does not tear a limb off. Amputation is a surgical procedure;
+        // otherwise a few knife hits would dismember the patient.
+        var ev = new PartDamageChangedEvent(body, organ, part.Part, delta);
+        RaiseLocalEvent(body, ref ev);
     }
 
     private float ComputeBleed(DamageSpecifier delta, AnatomyProfilePrototype profile)

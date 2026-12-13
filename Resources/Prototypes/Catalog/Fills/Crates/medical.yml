@@ -65,6 +65,11 @@
         - id: Drill
         - id: Saw
         - id: Hemostat
+        # VG-Tweak Start: VanGuard extra surgical tools and sterility gear
+        - id: VGSurgicalSuture
+        - id: VGBoneSetter
+        - id: ClothingHandsGlovesNitrile
+        # VG-Tweak End
         - id: ClothingMaskSterile
 
 - type: entity

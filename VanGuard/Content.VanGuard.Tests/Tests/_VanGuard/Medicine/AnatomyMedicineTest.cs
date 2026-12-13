@@ -107,16 +107,33 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
 
             var part = SEntMan.GetComponent<MedicalPartComponent>(arm);
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            Assert.That(_anatomy.SeverPart(mob, arm, anatomy, part), Is.True);
             Assert.That(part.Severed, Is.True, "arm should be severed");
             Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out _), Is.False, "severed arm should not be part of the body");
-
-            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
             Assert.That(_anatomy.TryGetPart(mob, "Torso", out var torso), Is.True);
             Assert.That(SEntMan.GetComponent<MedicalPartComponent>(torso).Damage.GetTotal().Float(),
                 Is.GreaterThan(0f), "severed arm damage should move to the torso");
             _ = anatomy;
             Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.GreaterThan(0f));
             Assert.That(SEntMan.GetComponent<BodyComponent>(mob).Organs!.ContainedEntities.Contains(arm), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task DamageDoesNotAutomaticallySeverLimbs()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(400));
+            Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
+
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True,
+                "damage alone must not remove the limb; amputation is surgical");
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(arm).Severed, Is.False);
         });
     }
 
@@ -154,10 +171,12 @@ public sealed class AnatomyMedicineTest : GameTest
             var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
             var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(400));
             Assert.That(_damage.TryChangePartDamage(mob, "ArmRight", damage), Is.True);
+
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            Assert.That(_anatomy.SeverPart(mob, arm, anatomy, part), Is.True);
             Assert.That(part.Severed, Is.True);
 
             var before = _damageable.GetTotalDamage(mob).Float();
-            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
 
             Assert.That(_anatomy.AttachPart(mob, arm, anatomy, part), Is.True);
             Assert.That(_anatomy.TryGetPart(mob, "ArmRight", out _), Is.True);
@@ -407,12 +426,13 @@ public sealed class AnatomyMedicineTest : GameTest
             var handComp = SEntMan.GetComponent<MedicalPartComponent>(hand);
 
             Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            Assert.That(_anatomy.SeverPart(mob, arm, anatomy, SEntMan.GetComponent<MedicalPartComponent>(arm)), Is.True);
 
             Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out _), Is.False, "arm should be severed");
             Assert.That(_anatomy.TryGetPart(mob, "HandLeft", out _), Is.False, "hand should follow the severed arm");
             Assert.That(handComp.Severed, Is.True);
-
-            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
             Assert.That(_anatomy.AttachPart(mob, hand, anatomy, handComp), Is.False,
                 "hand cannot be reattached without its arm");
         });
@@ -433,6 +453,9 @@ public sealed class AnatomyMedicineTest : GameTest
             var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
             var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(100));
             Assert.That(_damage.TryChangePartDamage(mob, "Tail", damage), Is.True);
+            Assert.That(_anatomy.TryGetPart(mob, "Tail", out var tail), Is.True);
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            Assert.That(_anatomy.SeverPart(mob, tail, anatomy, SEntMan.GetComponent<MedicalPartComponent>(tail)), Is.True);
 
             Assert.That(_anatomy.TryGetPart(mob, "Tail", out _), Is.False, "tail should be severed");
         });
@@ -455,6 +478,24 @@ public sealed class AnatomyMedicineTest : GameTest
         {
             Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.GreaterThan(0f),
                 "a body without a heart should suffocate");
+        });
+    }
+
+    [Test]
+    public async Task SeveredLimbGetsFlyAnimation()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            var part = SEntMan.GetComponent<MedicalPartComponent>(arm);
+            Assert.That(_anatomy.SeverPart(mob, arm, anatomy, part), Is.True);
+
+            Assert.That(SEntMan.HasComponent<SeveredLimbAnimationComponent>(arm), Is.True);
+            var anim = SEntMan.GetComponent<SeveredLimbAnimationComponent>(arm);
+            Assert.That(anim.StartOffset, Is.Not.EqualTo(System.Numerics.Vector2.Zero));
         });
     }
 }
