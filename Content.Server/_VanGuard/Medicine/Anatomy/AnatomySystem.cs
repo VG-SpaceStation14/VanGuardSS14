@@ -483,10 +483,37 @@ public sealed partial class AnatomySystem : EntitySystem
 
         _relations.Orphan(organ);
 
-        // Damage is moved to the body so that amputating a destroyed limb does not heal the patient.
-        anatomy.Unattributed = anatomy.Unattributed + part.Damage;
-        AnatomyData.ClampNonNegative(anatomy.Unattributed);
+        // Damage is moved to the nearest attached parent part, like SS13 transfers a lost limb's
+        // damage to the owner. Only when no parent is left does it become unattributed.
+        var movedDamage = part.Damage.Clone();
         part.Damage = new DamageSpecifier();
+
+        var parentId = _proto.Index(part.Part).Parent;
+        EntityUid? damageTarget = null;
+        while (parentId is { } id)
+        {
+            if (TryGetPart(body, id, out var parentUid))
+            {
+                damageTarget = parentUid;
+                break;
+            }
+
+            parentId = _proto.Index(id).Parent;
+        }
+
+        if (damageTarget is { } target
+            && TryComp<MedicalPartComponent>(target, out var parentPart))
+        {
+            parentPart.Damage = parentPart.Damage + movedDamage;
+            var parentProto = _proto.Index(parentPart.Part);
+            parentPart.Integrity = Math.Max(0f, parentProto.MaxIntegrity - parentPart.Damage.GetTotal().Float());
+            Dirty(target, parentPart);
+        }
+        else
+        {
+            anatomy.Unattributed = anatomy.Unattributed + movedDamage;
+            AnatomyData.ClampNonNegative(anatomy.Unattributed);
+        }
         part.BleedRate = 0f;
         part.Integrity = 0f;
         part.Severed = true;

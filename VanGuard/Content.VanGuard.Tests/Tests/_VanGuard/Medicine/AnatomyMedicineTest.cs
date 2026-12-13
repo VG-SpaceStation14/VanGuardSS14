@@ -111,7 +111,10 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out _), Is.False, "severed arm should not be part of the body");
 
             var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
-            Assert.That(anatomy.Unattributed.GetTotal().Float(), Is.GreaterThan(0f), "severed damage should be kept on the body");
+            Assert.That(_anatomy.TryGetPart(mob, "Torso", out var torso), Is.True);
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(torso).Damage.GetTotal().Float(),
+                Is.GreaterThan(0f), "severed arm damage should move to the torso");
+            _ = anatomy;
             Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.GreaterThan(0f));
             Assert.That(SEntMan.GetComponent<BodyComponent>(mob).Organs!.ContainedEntities.Contains(arm), Is.False);
         });
@@ -284,6 +287,60 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(body, Is.GreaterThan(150f));
             Assert.That(parts + anatomy.Unattributed.GetTotal().Float(), Is.EqualTo(body).Within(0.5f));
             Assert.That(parts, Is.GreaterThan(0f));
+        });
+    }
+
+    [Test]
+    public async Task SelfDamageUsesSelectedPart()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var targeting = SEntMan.GetComponent<Content.Shared._VanGuard.Medicine.Targeting.TargetingComponent>(mob);
+            targeting.Selected = "ArmLeft";
+            SEntMan.Dirty(mob, targeting);
+
+            var slash = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Slash");
+            var damage = new DamageSpecifier(_proto.Index(slash), FixedPoint2.New(20));
+            Assert.That(_damageable.TryChangeDamage(mob, damage, origin: mob), Is.True);
+
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(arm).Damage.GetTotal().Float(),
+                Is.EqualTo(20f).Within(0.01f));
+
+            Assert.That(_anatomy.TryGetPart(mob, "LegLeft", out var leg), Is.True);
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(leg).Damage.GetTotal().Float(),
+                Is.EqualTo(0f).Within(0.01f), "unselected leg must not be damaged");
+        });
+    }
+
+    [Test]
+    public async Task HealingUsesSelectedPart()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var blunt = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt");
+            var damage = new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(20));
+            Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
+            Assert.That(_damage.TryChangePartDamage(mob, "LegLeft", damage), Is.True);
+
+            var targeting = SEntMan.GetComponent<Content.Shared._VanGuard.Medicine.Targeting.TargetingComponent>(mob);
+            targeting.Selected = "ArmLeft";
+            SEntMan.Dirty(mob, targeting);
+
+            var heal = new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(-10));
+            Assert.That(_damageable.TryChangeDamage(mob, heal, origin: mob), Is.True);
+
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(arm).Damage.GetTotal().Float(),
+                Is.EqualTo(10f).Within(0.01f));
+
+            Assert.That(_anatomy.TryGetPart(mob, "LegLeft", out var leg), Is.True);
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(leg).Damage.GetTotal().Float(),
+                Is.EqualTo(20f).Within(0.01f), "healing the selected arm must not heal the leg");
         });
     }
 }

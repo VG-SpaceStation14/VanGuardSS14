@@ -209,7 +209,6 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
             return ResolveWithFallback(body, explicitPart) ?? explicitPart;
 
         if (origin is { } originUid
-            && originUid != body
             && TryComp<TargetingComponent>(originUid, out var targeting)
             && targeting.Selected is { } selected)
         {
