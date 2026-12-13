@@ -72,6 +72,7 @@ public sealed partial class PerPartDamageVisualsSystem : EntitySystem
                 var brute = 0f;
                 var burn = 0f;
                 var present = false;
+                var bleeding = false;
 
                 foreach (var partId in zoneParts)
                 {
@@ -81,10 +82,11 @@ public sealed partial class PerPartDamageVisualsSystem : EntitySystem
                     present = true;
                     brute += GroupDamage(part.Damage, BruteTypes);
                     burn += GroupDamage(part.Damage, BurnTypes);
+                    bleeding |= part.BleedRate > 0f && !part.BleedSuppressed;
                 }
 
-                SetOverlay(uid, sprite, zone, "Brute", present ? brute : 0f, Color.Red);
-                SetOverlay(uid, sprite, zone, "Burn", present ? burn : 0f, Color.White);
+                SetOverlay(uid, sprite, zone, "Brute", present ? brute : 0f, Color.Red, bleeding);
+                SetOverlay(uid, sprite, zone, "Burn", present ? burn : 0f, Color.White, false);
                 _ = layer;
             }
         }
@@ -131,11 +133,14 @@ public sealed partial class PerPartDamageVisualsSystem : EntitySystem
         }
     }
 
-    private void SetOverlay(EntityUid uid, SpriteComponent sprite, string zone, string group, float damage, Color color)
+    private void SetOverlay(EntityUid uid, SpriteComponent sprite, string zone, string group, float damage, Color color, bool bleeding)
     {
         var key = $"VG{zone}{group}";
         if (!_sprite.LayerMapTryGet((uid, sprite), key, out var index, false))
             return;
+
+        if (bleeding)
+            damage = MathF.Max(damage, Thresholds[0]);
 
         if (damage < Thresholds[0])
         {

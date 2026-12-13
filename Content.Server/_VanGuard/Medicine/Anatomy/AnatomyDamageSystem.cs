@@ -80,6 +80,23 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
         var multiplier = args.Damage.AnyPositive() ? proto.DamageMultiplier : 1f;
         args.Damage = AnatomyData.ScaleLocalized(args.Damage, profile, multiplier);
 
+        if (healing)
+        {
+            // SS13 brute packs only heal the limb they are applied to; excess is wasted instead of
+            // being converted into free healing for the rest of the body.
+            var localized = AnatomyData.FilterLocalized(args.Damage, profile);
+            foreach (var (type, value) in localized.DamageDict.ToArray())
+            {
+                if (value >= 0)
+                    continue;
+
+                var available = part.Damage.DamageDict.GetValueOrDefault(type)
+                                + ent.Comp.Unattributed.DamageDict.GetValueOrDefault(type);
+                var clamped = -FixedPoint2.Min(-value, available);
+                args.Damage.DamageDict[type] = clamped;
+            }
+        }
+
         if (!_pending.TryGetValue(ent, out var stack))
             _pending[ent] = stack = new Stack<ProtoId<AnatomyPartPrototype>>();
 
