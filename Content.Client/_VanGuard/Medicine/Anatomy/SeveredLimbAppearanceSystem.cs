@@ -5,6 +5,7 @@ using System.Linq;
 using Content.Shared.Humanoid.Markings;
 using Robust.Client.GameObjects;
 using Robust.Shared.Containers;
+using Robust.Shared.Maths;
 using Robust.Shared.Utility;
 using Robust.Shared.Prototypes;
 
@@ -19,27 +20,56 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
 
+    private sealed class AppliedState
+    {
+        public readonly List<string> AddedKeys = new();
+        public Color BaseColor;
+        public bool BaseVisible = true;
+        public bool OldEnableDirectionOverride;
+        public Direction OldDirectionOverride;
+    }
+
+    private readonly Dictionary<EntityUid, AppliedState> _applied = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<MedicalPartComponent, ComponentShutdown>(OnShutdown);
+    }
+
+    private void OnShutdown(Entity<MedicalPartComponent> ent, ref ComponentShutdown args)
+    {
+        _applied.Remove(ent);
+    }
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
         var query = EntityQueryEnumerator<MedicalPartComponent, SpriteComponent>();
-        while (query.MoveNext(out var uid, out var part, out _))
+        while (query.MoveNext(out var uid, out var part, out var sprite))
         {
             if (part.Severed)
-                Apply((uid, part));
+                Apply((uid, part), sprite);
+            else if (_applied.ContainsKey(uid))
+                Cleanup(uid, sprite);
         }
     }
 
-    private void Apply(Entity<MedicalPartComponent> ent)
+    private void Apply(Entity<MedicalPartComponent> ent, SpriteComponent sprite)
     {
-        if (!ent.Comp.Severed || !TryComp<SpriteComponent>(ent, out var sprite))
-            return;
-
         if (_sprite.LayerMapTryGet((ent, sprite), "VGSeveredBase", out _, false))
             return;
 
-        Dictionary<Content.Shared.Humanoid.HumanoidVisualLayers, List<Content.Shared.Humanoid.Markings.Marking>>? stored = null;
+        var state = new AppliedState
+        {
+            BaseColor = sprite.LayerData.Count > 0 ? sprite.LayerData[0].Color : Color.White,
+            BaseVisible = sprite.LayerData.Count > 0 && sprite.LayerData[0].Visible,
+            OldEnableDirectionOverride = sprite.EnableDirectionOverride,
+            OldDirectionOverride = sprite.DirectionOverride,
+        };
+
+        Dictionary<HumanoidVisualLayers, List<Marking>>? stored = null;
         if (ent.Comp.SeveredMarkings.Count > 0)
             stored = ent.Comp.SeveredMarkings;
         else if (TryComp<VisualOrganMarkingsComponent>(ent, out var markings))
@@ -60,7 +90,7 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
 
         if (isTailOrWing)
         {
-            sprite.DirectionOverride = Robust.Shared.Maths.Direction.North;
+            sprite.DirectionOverride = Direction.North;
             sprite.EnableDirectionOverride = true;
         }
 
@@ -80,17 +110,40 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
                         var layerIndex = _sprite.AddLayer((ent, sprite), layer.Sprite);
                         _sprite.LayerSetColor((ent, sprite), layerIndex,
                             marking.MarkingColors.Count > i ? marking.MarkingColors[i] : Color.White);
-                        _sprite.LayerMapSet((ent, sprite), $"VGSevered{index++}", layerIndex);
+                        var key = $"VGSevered{index++}";
+                        _sprite.LayerMapSet((ent, sprite), key, layerIndex);
+                        state.AddedKeys.Add(key);
                     }
                 }
             }
         }
 
-        AddChildParts(ent, sprite, ref index);
+        AddChildParts(ent, sprite, state, ref index);
         _sprite.LayerMapSet((ent, sprite), "VGSeveredBase", 0);
+        _applied[ent] = state;
     }
 
-    private void AddChildParts(Entity<MedicalPartComponent> parent, SpriteComponent sprite, ref int index)
+    private void Cleanup(EntityUid uid, SpriteComponent sprite)
+    {
+        if (!_applied.Remove(uid, out var state))
+            return;
+
+        foreach (var key in state.AddedKeys)
+            _sprite.RemoveLayer((uid, sprite), key, logMissing: false);
+
+        _sprite.LayerMapRemove((uid, sprite), "VGSeveredBase");
+
+        if (sprite.LayerData.Count > 0)
+        {
+            _sprite.LayerSetColor((uid, sprite), 0, state.BaseColor);
+            _sprite.LayerSetVisible((uid, sprite), 0, state.BaseVisible);
+        }
+
+        sprite.EnableDirectionOverride = state.OldEnableDirectionOverride;
+        sprite.DirectionOverride = state.OldDirectionOverride;
+    }
+
+    private void AddChildParts(Entity<MedicalPartComponent> parent, SpriteComponent sprite, AppliedState state, ref int index)
     {
         if (!_containers.TryGetContainer(parent.Owner, "VGSeveredChildren", out var container))
             return;
@@ -102,14 +155,16 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
 
             if (TryComp<VisualOrganComponent>(child, out var visual)
                 && visual.Data.RsiPath is { } rsi
-                && visual.Data.State is { } state
-                && AnatomyTextures.Get(rsi, state) is not null)
+                && visual.Data.State is { } stateId
+                && AnatomyTextures.Get(rsi, stateId) is not null)
             {
                 var layer = _sprite.AddLayer((parent, sprite),
-                    new SpriteSpecifier.Rsi(new ResPath(rsi), state));
+                    new SpriteSpecifier.Rsi(new ResPath(rsi), stateId));
                 _sprite.LayerSetColor((parent, sprite), layer,
                     childPart.SeveredColor ?? visual.Profile.SkinColor);
-                _sprite.LayerMapSet((parent, sprite), $"VGSeveredChild{index++}", layer);
+                var key = $"VGSeveredChild{index++}";
+                _sprite.LayerMapSet((parent, sprite), key, layer);
+                state.AddedKeys.Add(key);
             }
 
             // Markings of the stored child (for example a tattoo on a hand).
@@ -125,7 +180,9 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
                         var layer = _sprite.AddLayer((parent, sprite), proto.Sprites[i].Sprite);
                         _sprite.LayerSetColor((parent, sprite), layer,
                             marking.MarkingColors.Count > i ? marking.MarkingColors[i] : Color.White);
-                        _sprite.LayerMapSet((parent, sprite), $"VGSeveredChild{index++}", layer);
+                        var key = $"VGSeveredChild{index++}";
+                        _sprite.LayerMapSet((parent, sprite), key, layer);
+                        state.AddedKeys.Add(key);
                     }
                 }
             }

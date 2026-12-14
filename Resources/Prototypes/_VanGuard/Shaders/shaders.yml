@@ -17,3 +17,13 @@
   params:
     stain_seed: 0.0
     displacementSize: 127
+
+- type: shader
+  id: VGBodyPartIdentity
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/body_part_identity.swsl"
+
+- type: shader
+  id: VGBodyPartEraser
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/body_part_eraser.swsl"

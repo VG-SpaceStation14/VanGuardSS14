@@ -1,0 +1,7 @@
+light_mode unshaded;
+// Identity pass used to force the body sprite through its own render target.
+// The missing-limb eraser layers write transparent pixels with blend_mode none inside
+// that isolated target, so they cut clothing and overlays without touching the world behind.
+void fragment() {
+    COLOR = zTexture(UV);
+}

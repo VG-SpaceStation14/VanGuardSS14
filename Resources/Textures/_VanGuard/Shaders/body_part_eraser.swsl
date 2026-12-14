@@ -1,0 +1,8 @@
+// Invisible layer that clears pixels of the isolated body sprite in the shape of a
+// missing limb. blend_mode none replaces the destination instead of blending over it.
+light_mode unshaded;
+blend_mode none;
+
+void fragment() {
+    COLOR = vec4(0.0, 0.0, 0.0, 0.0);
+}
