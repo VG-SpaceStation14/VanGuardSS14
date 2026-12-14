@@ -534,14 +534,11 @@ public sealed partial class AnatomySystem : EntitySystem
         part.Integrity = 0f;
         part.Severed = true;
 
+        // Read the markings before they are removed from the body.
+        SetSeveredColor(body, organ, part);
         ClearMarkings(body, part);
 
-        // A tail/wing flies north so it does not overlap the body sprite's empty south edge.
-        SetSeveredColor(body, organ, part);
-
-        var direction = part.Part.Id is "Tail" or "Wing"
-            ? new Vector2(0f, 1f)
-            : GetSeverDirection(body);
+        var direction = GetSeverDirection(body);
         var landing = Transform(body).Coordinates.Offset(direction * 1.1f);
         _transform.SetCoordinates(organ, landing);
         _transform.AttachToGridOrMap(organ);

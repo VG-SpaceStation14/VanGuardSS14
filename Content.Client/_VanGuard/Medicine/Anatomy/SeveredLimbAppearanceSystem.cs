@@ -32,7 +32,7 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
         if (!ent.Comp.Severed || !TryComp<SpriteComponent>(ent, out var sprite))
             return;
 
-        if (_sprite.LayerMapTryGet((ent, sprite), "VGSevered0", out _, false))
+        if (_sprite.LayerMapTryGet((ent, sprite), "VGSeveredBase", out _, false))
             return;
 
         if (ent.Comp.SeveredColor is { } severedColor)
@@ -40,26 +40,40 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
         else if (TryComp<VisualOrganComponent>(ent, out var visual))
             _sprite.LayerSetColor((ent, sprite), 0, visual.Profile.SkinColor);
 
-        if (!TryComp<VisualOrganMarkingsComponent>(ent, out var markings))
-            return;
+        if (ent.Comp.Part.Id is "Tail" or "Wing")
+        {
+            sprite.DirectionOverride = Robust.Shared.Maths.Direction.North;
+            sprite.EnableDirectionOverride = true;
+        }
 
         var index = 1;
-        foreach (var list in markings.Markings.Values)
-        {
-            foreach (var marking in list)
-            {
-                if (!_proto.TryIndex(marking.MarkingId, out MarkingPrototype? proto))
-                    continue;
+        Dictionary<Content.Shared.Humanoid.HumanoidVisualLayers, List<Content.Shared.Humanoid.Markings.Marking>>? stored = null;
+        if (ent.Comp.SeveredMarkings.Count > 0)
+            stored = ent.Comp.SeveredMarkings;
+        else if (TryComp<VisualOrganMarkingsComponent>(ent, out var markings))
+            stored = markings.Markings;
 
-                for (var i = 0; i < proto.Sprites.Count; i++)
+        if (stored != null)
+        {
+            foreach (var list in stored.Values)
+            {
+                foreach (var marking in list)
                 {
-                    var layer = proto.Sprites[i];
-                    var layerIndex = _sprite.AddLayer((ent, sprite), layer.Sprite);
-                    _sprite.LayerSetColor((ent, sprite), layerIndex,
-                        marking.MarkingColors.Count > i ? marking.MarkingColors[i] : Color.White);
-                    _sprite.LayerMapSet((ent, sprite), $"VGSevered{index++}", layerIndex);
+                    if (!_proto.TryIndex(marking.MarkingId, out MarkingPrototype? proto))
+                        continue;
+
+                    for (var i = 0; i < proto.Sprites.Count; i++)
+                    {
+                        var layer = proto.Sprites[i];
+                        var layerIndex = _sprite.AddLayer((ent, sprite), layer.Sprite);
+                        _sprite.LayerSetColor((ent, sprite), layerIndex,
+                            marking.MarkingColors.Count > i ? marking.MarkingColors[i] : Color.White);
+                        _sprite.LayerMapSet((ent, sprite), $"VGSevered{index++}", layerIndex);
+                    }
                 }
             }
         }
+
+        _sprite.LayerMapSet((ent, sprite), "VGSeveredBase", 0);
     }
 }

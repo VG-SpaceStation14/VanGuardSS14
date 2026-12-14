@@ -82,7 +82,7 @@ public sealed partial class MedicalPartComponent : Component
     ///     Markings that were removed from the body when the part was severed, so they can be
     ///     restored on reattachment.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public Dictionary<HumanoidVisualLayers, List<Marking>> SeveredMarkings = new();
 }
 

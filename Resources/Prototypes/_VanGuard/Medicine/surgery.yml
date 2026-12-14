@@ -94,6 +94,11 @@
   kind: StopBleeding
 
 - type: vgSurgeryEffect
+  id: VGEffectStopBleedingAll
+  kind: StopBleeding
+  allParts: true
+
+- type: vgSurgeryEffect
   id: VGEffectOpenCavity
   kind: SetStates
   addStates: CavityOpen
@@ -605,7 +610,7 @@
   duration: 4
   effects:
   - VGEffectTendAllBrute
-  - VGEffectStopBleeding
+  - VGEffectStopBleedingAll
 
 - type: vgSurgeryStep
   id: VGStepTendAllBurn
@@ -614,7 +619,7 @@
   duration: 4
   effects:
   - VGEffectTendAllBurn
-  - VGEffectStopBleeding
+  - VGEffectStopBleedingAll
 
 - type: vgSurgeryStep
   id: VGStepTendBurn
