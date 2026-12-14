@@ -3,26 +3,38 @@
 
 - type: vgSurgeryToolKind
   id: VGScalpel
+  iconRsi: /Textures/Objects/Specific/Medical/Surgery/scalpel.rsi
+  iconState: scalpel
   name: vg-surgery-tool-scalpel
 
 - type: vgSurgeryToolKind
   id: VGHemostat
+  iconRsi: /Textures/Objects/Specific/Medical/Surgery/scissors.rsi
+  iconState: hemostat
   name: vg-surgery-tool-hemostat
 
 - type: vgSurgeryToolKind
   id: VGRetractor
+  iconRsi: /Textures/Objects/Specific/Medical/Surgery/scissors.rsi
+  iconState: retractor
   name: vg-surgery-tool-retractor
 
 - type: vgSurgeryToolKind
   id: VGCautery
+  iconRsi: /Textures/Objects/Specific/Medical/Surgery/cautery.rsi
+  iconState: cautery
   name: vg-surgery-tool-cautery
 
 - type: vgSurgeryToolKind
   id: VGSaw
+  iconRsi: /Textures/Objects/Specific/Medical/Surgery/saw.rsi
+  iconState: saw
   name: vg-surgery-tool-saw
 
 - type: vgSurgeryToolKind
   id: VGDrill
+  iconRsi: /Textures/Objects/Specific/Medical/Surgery/drill.rsi
+  iconState: drill
   name: vg-surgery-tool-drill
 
 - type: vgSurgeryEffect

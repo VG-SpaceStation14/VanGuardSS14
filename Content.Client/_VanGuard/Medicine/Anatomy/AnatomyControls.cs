@@ -191,18 +191,7 @@ public sealed class TargetingControl : SpriteDollView
             return;
 
         _hovered = hovered;
-
-        if (hovered == null)
-        {
-            ToolTip = null;
-            return;
-        }
-
-        var zone = Zones.First(z => z.Part == hovered);
-        var name = Loc.GetString($"vg-anatomy-part-{hovered.ToLowerInvariant()}");
-        ToolTip = zone.Enabled
-            ? $"{name} — {(int) (zone.Health * 100f)}%"
-            : $"{name} ({Loc.GetString("vg-targeting-unavailable")})";
+        ToolTip = null;
     }
 
     protected override void KeyBindUp(GUIBoundKeyEventArgs args)

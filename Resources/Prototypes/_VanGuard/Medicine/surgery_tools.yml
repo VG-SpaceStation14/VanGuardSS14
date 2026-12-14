@@ -2,14 +2,20 @@
 
 - type: vgSurgeryToolKind
   id: VGSuture
+  iconRsi: /Textures/Objects/Specific/Medical/medical.rsi
+  iconState: medicated-suture
   name: vg-surgery-tool-suture
 
 - type: vgSurgeryToolKind
   id: VGBoneSetter
+  iconRsi: /Textures/Objects/Specific/Medical/Surgery/scissors.rsi
+  iconState: setter
   name: vg-surgery-tool-bone-setter
 
 - type: vgSurgeryToolKind
   id: VGTending
+  iconRsi: /Textures/Objects/Specific/Medical/medical.rsi
+  iconState: gauze
   name: vg-surgery-tool-tending
 
 - type: entity

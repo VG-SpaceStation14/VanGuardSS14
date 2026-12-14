@@ -518,4 +518,51 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(part.Fractured, Is.False);
         });
     }
+
+    [Test]
+    public async Task BurnDamageAndHealingStayLocalized()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var heat = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Heat");
+            var damage = new DamageSpecifier(_proto.Index(heat), FixedPoint2.New(20));
+            Assert.That(_damage.TryChangePartDamage(mob, "LegLeft", damage), Is.True);
+
+            Assert.That(_anatomy.TryGetPart(mob, "LegLeft", out var leg), Is.True);
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(leg).Damage.GetTotal().Float(),
+                Is.EqualTo(20f).Within(0.01f));
+
+            var heal = new DamageSpecifier(_proto.Index(heat), FixedPoint2.New(-8));
+            Assert.That(_damage.TryChangePartDamage(mob, "LegLeft", heal), Is.True);
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(leg).Damage.GetTotal().Float(),
+                Is.EqualTo(12f).Within(0.01f));
+            Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.EqualTo(12f).Within(0.01f));
+        });
+    }
+
+    [Test]
+    public async Task UniversalProstheticCanReplaceSeveredLimb()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            Assert.That(_anatomy.SeverPart(mob, arm, anatomy,
+                SEntMan.GetComponent<MedicalPartComponent>(arm)), Is.True);
+
+            EntityUid prosthetic = default;
+            prosthetic = SSpawn("VGProstheticArmLeft");
+            var heldPart = SEntMan.EnsureComponent<MedicalPartComponent>(prosthetic);
+            heldPart.Part = "ArmLeft";
+            heldPart.Severed = true;
+
+            Assert.That(_anatomy.AttachPart(mob, prosthetic, anatomy, heldPart), Is.True);
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var attached), Is.True);
+            Assert.That(attached, Is.EqualTo(prosthetic));
+        });
+    }
 }

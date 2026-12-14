@@ -16,6 +16,14 @@ public sealed partial class SurgeryToolKindPrototype : IPrototype
 
     [DataField(required: true)]
     public LocId Name;
+
+    /// <summary>RSI path used for the medical-item icon in the surgery UI.</summary>
+    [DataField]
+    public string? IconRsi;
+
+    /// <summary>RSI state used for the medical-item icon in the surgery UI.</summary>
+    [DataField]
+    public string? IconState;
 }
 
 /// <summary>
