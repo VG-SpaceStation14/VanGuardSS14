@@ -39,7 +39,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         if (_targeting != null)
         {
             LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
-                LayoutContainer.LayoutPresetMode.MinSize, margin: 10);
+                LayoutContainer.LayoutPresetMode.MinSize, margin: 5);
             _targeting.PartSelected += OnPartSelected;
         }
 
@@ -57,7 +57,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
             _doll = new HealthDollGui();
             screen.AddChild(_doll);
             LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.TopRight,
-                LayoutContainer.LayoutPresetMode.MinSize, margin: 10);
+                LayoutContainer.LayoutPresetMode.MinSize, margin: 5);
         }
 
         _doll.ReportRequested += PrintLimbReport;
@@ -73,7 +73,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
             _targeting.PartSelected += OnPartSelected;
             screen.AddChild(_targeting);
             LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
-                LayoutContainer.LayoutPresetMode.MinSize, margin: 10);
+                LayoutContainer.LayoutPresetMode.MinSize, margin: 5);
         }
     }
 
