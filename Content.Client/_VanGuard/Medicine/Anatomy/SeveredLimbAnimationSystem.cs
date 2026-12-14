@@ -14,6 +14,21 @@ public sealed partial class SeveredLimbAnimationSystem : EntitySystem
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private IGameTiming _timing = default!;
 
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<SeveredLimbAnimationComponent, ComponentShutdown>(OnShutdown);
+    }
+
+    private void OnShutdown(Entity<SeveredLimbAnimationComponent> ent, ref ComponentShutdown args)
+    {
+        if (TryComp<SpriteComponent>(ent, out var sprite))
+        {
+            _sprite.SetOffset((ent, sprite), Vector2.Zero);
+            _sprite.SetRotation((ent, sprite), Angle.Zero);
+        }
+    }
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);

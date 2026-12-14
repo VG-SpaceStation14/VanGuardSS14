@@ -253,6 +253,12 @@ public sealed partial class SurgerySystem : EntitySystem
             && (!TryComp<MedicalPartComponent>(organ, out var damagedPart) || damagedPart.Damage.GetTotal() <= 0))
             return false;
 
+        if (procedure.RequiresBleeding
+            && (!TryComp<MedicalPartComponent>(organ, out var bleedingPart)
+                || bleedingPart.BleedRate <= 0f
+                || bleedingPart.BleedSuppressed))
+            return false;
+
         if (procedure.OrganCategory is { } category)
         {
             if (procedure.RequiresOrganPresent

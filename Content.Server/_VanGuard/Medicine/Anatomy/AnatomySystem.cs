@@ -738,6 +738,8 @@ public sealed partial class AnatomySystem : EntitySystem
         part.Damage = new DamageSpecifier();
         part.Integrity = proto.MaxIntegrity;
         part.MaxIntegrity = proto.MaxIntegrity;
+        part.SeveredColor = null;
+        RemComp<SeveredLimbAnimationComponent>(organ);
 
         RestoreMarkings(body, part);
 
