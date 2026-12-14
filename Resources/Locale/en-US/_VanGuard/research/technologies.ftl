@@ -8,5 +8,5 @@ research-technology-uranium-generator = Uranium Generator
 
 research-technology-civilian-mobility = Civilian Mobility
 
-research-technology-vg-surgical-tools = VanGuard Surgical Instruments
+research-technology-vg-surgical-tools = Advanced Surgical Instruments
 research-technology-vg-prosthetics = Universal Limb Prostheses
