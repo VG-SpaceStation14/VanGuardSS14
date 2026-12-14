@@ -2,6 +2,7 @@
     xmlns="https://spacestation14.io"
     xmlns:controls="clr-namespace:Content.Client._VanGuard.Medicine.Surgery"
     xmlns:ui="clr-namespace:Content.Client.UserInterface.Controls"
+    Title="{Loc 'vg-surgery-window-title'}"
     MinSize="400 420">
     <BoxContainer Orientation="Vertical" HorizontalExpand="True" VerticalExpand="True">
         <BoxContainer Orientation="Horizontal" HorizontalExpand="True" Margin="0 0 0 8">

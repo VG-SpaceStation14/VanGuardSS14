@@ -31,6 +31,7 @@ vg-anatomy-status-fractured = fractured
 vg-health-examine-header = [bold]Body parts:[/bold]
 
 ## Surgery feedback
+vg-surgery-window-title = Surgery
 vg-surgery-tool-scalpel = scalpel
 vg-surgery-tool-hemostat = hemostat
 vg-surgery-tool-retractor = retractor
