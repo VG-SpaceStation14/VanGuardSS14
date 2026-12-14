@@ -203,7 +203,6 @@ public sealed partial class SurgeryWindow : DefaultWindow
             if (!_prototypes.TryIndex(stepId, out SurgeryStepPrototype? step))
                 continue;
 
-            var valid = StepValid(part.State, step);
             var toolName = step.Tool is { } toolId
                            && _prototypes.TryIndex(toolId, out SurgeryToolKindPrototype? toolKind)
                 ? $" — {Loc.GetString(toolKind.Name)}"
@@ -212,11 +211,7 @@ public sealed partial class SurgeryWindow : DefaultWindow
             {
                 Text = $"{i + 1}. {Loc.GetString(step.Name)}{toolName}",
                 HorizontalExpand = true,
-                Disabled = !valid,
             };
-
-            if (!valid)
-                button.ToolTip = Loc.GetString("vg-surgery-step-wrong-state");
 
             var index = i;
             var selectedProcedure = _procedure;
@@ -261,15 +256,5 @@ public sealed partial class SurgeryWindow : DefaultWindow
         parent.AddChild(row);
     }
 
-    private static bool StepValid(SurgeryStateFlags state, SurgeryStepPrototype step)
-    {
-        if (step.RequiredStates != SurgeryStateFlags.None
-            && (state & step.RequiredStates) != step.RequiredStates)
-            return false;
 
-        if (step.BlockedStates != SurgeryStateFlags.None && (state & step.BlockedStates) != 0)
-            return false;
-
-        return true;
-    }
 }

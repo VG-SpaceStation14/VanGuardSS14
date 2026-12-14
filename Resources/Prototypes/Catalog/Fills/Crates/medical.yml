@@ -69,16 +69,7 @@
         - id: VGSurgicalSuture
         - id: VGBoneSetter
         - id: VGSurgicalTending
-        # VG-Tweak Start: universal prosthesis set
-        - id: VGProstheticArmLeft
-        - id: VGProstheticArmRight
-        - id: VGProstheticHandLeft
-        - id: VGProstheticHandRight
-        - id: VGProstheticLegLeft
-        - id: VGProstheticLegRight
-        - id: VGProstheticFootLeft
-        - id: VGProstheticFootRight
-        # VG-Tweak End
+
         - id: ClothingHandsGlovesNitrile
         # VG-Tweak End
         - id: ClothingMaskSterile

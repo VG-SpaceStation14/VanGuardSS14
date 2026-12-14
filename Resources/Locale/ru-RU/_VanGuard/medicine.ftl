@@ -143,3 +143,27 @@ ent-OrganVGTailTajaran = хвост таярана
 ent-OrganVGTailReptilian = хвост рептилоида
 ent-OrganVGTailVox = хвост вокса
 ent-OrganVGWingMoth = крылья мотылька
+
+ent-VGProstheticArmLeft = универсальный протез левой руки
+ent-VGProstheticArmLeftDesc = Искусственная левая рука, заменяющая утраченную конечность.
+ent-VGProstheticArmRight = универсальный протез правой руки
+ent-VGProstheticArmRightDesc = Искусственная правая рука, заменяющая утраченную конечность.
+ent-VGProstheticHandLeft = универсальный протез левой кисти
+ent-VGProstheticHandLeftDesc = Искусственная левая кисть, заменяющая утраченную конечность.
+ent-VGProstheticHandRight = универсальный протез правой кисти
+ent-VGProstheticHandRightDesc = Искусственная правая кисть, заменяющая утраченную конечность.
+ent-VGProstheticLegLeft = универсальный протез левой ноги
+ent-VGProstheticLegLeftDesc = Искусственная левая нога, заменяющая утраченную конечность.
+ent-VGProstheticLegRight = универсальный протез правой ноги
+ent-VGProstheticLegRightDesc = Искусственная правая нога, заменяющая утраченную конечность.
+ent-VGProstheticFootLeft = универсальный протез левой стопы
+ent-VGProstheticFootLeftDesc = Искусственная левая стопа, заменяющая утраченную конечность.
+ent-VGProstheticFootRight = универсальный протез правой стопы
+ent-VGProstheticFootRightDesc = Искусственная правая стопа, заменяющая утраченную конечность.
+
+ent-VGSurgicalSuture = хирургическая нить
+ent-VGSurgicalSutureDesc = Стерильная игла с нитью для ушивания хирургических разрезов.
+ent-VGBoneSetter = костоправ
+ent-VGBoneSetterDesc = Хирургический инструмент для вправления переломов.
+ent-VGSurgicalTending = хирургические повязки
+ent-VGSurgicalTendingDesc = Стерильные повязки для обработки тяжёлых тупых ран и ожогов.

@@ -21,8 +21,8 @@
 - type: entity
   id: VGSurgicalSuture
   parent: BaseToolSurgery
-  name: surgical suture
-  description: A sterile needle and thread for closing surgical incisions.
+  name: ent-VGSurgicalSuture
+  description: ent-VGSurgicalSutureDesc
   components:
   - type: VGSurgeryTool
     kind: VGSuture
@@ -37,8 +37,8 @@
 - type: entity
   id: VGBoneSetter
   parent: BaseToolSurgery
-  name: bone setter
-  description: A surgical tool for setting broken bones.
+  name: ent-VGBoneSetter
+  description: ent-VGBoneSetterDesc
   components:
   - type: VGSurgeryTool
     kind: VGBoneSetter
@@ -53,8 +53,8 @@
 - type: entity
   id: VGSurgicalTending
   parent: BaseToolSurgery
-  name: surgical dressings
-  description: Sterile dressings for treating severe brute and burn wounds.
+  name: ent-VGSurgicalTending
+  description: ent-VGSurgicalTendingDesc
   components:
   - type: VGSurgeryTool
     kind: VGTending
