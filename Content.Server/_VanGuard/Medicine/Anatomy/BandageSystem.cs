@@ -7,8 +7,9 @@ using Content.Shared.Medical.Healing;
 namespace Content.Server._VanGuard.Medicine.Anatomy;
 
 /// <summary>
-///     Makes bandages and tourniquets stop bleeding of the part they were applied to instead of
-///     reducing a global bleed counter.
+///     Makes bandages and tourniquets stop bleeding of the patient's selected part instead of
+///     reducing a global bleed counter. The patient's targeting selection is the requested local
+///     treatment zone; the healer's own targeting selection is for their attacks, not this action.
 /// </summary>
 public sealed partial class BandageSystem : EntitySystem
 {
@@ -33,21 +34,7 @@ public sealed partial class BandageSystem : EntitySystem
         if (!_anatomy.EnsureAnatomy(ent, out _))
             return;
 
-        ProtoId<AnatomyPartPrototype>? target = null;
-
-        if (TryComp<TargetingComponent>(args.User, out var targeting)
-            && targeting.Selected is { } selected
-            && _anatomy.TryGetPart(ent, selected, out var selectedOrgan)
-            && TryComp<MedicalPartComponent>(selectedOrgan, out var selectedPart))
-        {
-            target = selectedPart.Part;
-        }
-        else if (_damage.TryGetMostDamagedPart(ent, out var mostDamaged))
-        {
-            target = mostDamaged;
-        }
-
-        if (target is not { } partId || !_anatomy.TryGetPart(ent, partId, out var organ))
+        if (!TryResolveTreatmentPart(ent, out var organ))
             return;
 
         if (!TryComp<MedicalPartComponent>(organ, out var part))
@@ -56,5 +43,29 @@ public sealed partial class BandageSystem : EntitySystem
         part.BleedRate = 0f;
         part.BleedSuppressed = true;
         Dirty(organ, part);
+    }
+
+    /// <summary>
+    ///     Resolves the local treatment zone from the patient, not from the healer. An explicit
+    ///     patient selection is authoritative: if it no longer names an attached part, the bandage
+    ///     must not silently move to another limb. With no selection, the most damaged part is used.
+    /// </summary>
+    private bool TryResolveTreatmentPart(EntityUid patient, out EntityUid organ)
+    {
+        organ = default;
+
+        if (TryComp<TargetingComponent>(patient, out var targeting)
+            && targeting.Selected is { } selected)
+        {
+            if (targeting.Body is { } selectedBody && selectedBody != GetNetEntity(patient))
+                return false;
+
+            return _anatomy.TryGetPart(patient, selected, out organ);
+        }
+
+        if (!_damage.TryGetMostDamagedPart(patient, out var mostDamaged))
+            return false;
+
+        return _anatomy.TryGetPart(patient, mostDamaged, out organ);
     }
 }
