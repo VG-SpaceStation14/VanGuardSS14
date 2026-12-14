@@ -12,7 +12,6 @@ using Content.Shared.Damage.Systems;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Humanoid.Prototypes;
-using Content.Shared.Inventory;
 using Content.Server._VanGuard.Medicine.Blood;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
@@ -57,7 +56,6 @@ public sealed partial class AnatomySystem : EntitySystem
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private BloodTypeSystem _bloodType = default!;
     [Dependency] private DamageableSystem _damageable = default!;
-    [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     private readonly Dictionary<ProtoId<OrganCategoryPrototype>, ProtoId<AnatomyPartPrototype>> _partByCategory = new();
@@ -523,7 +521,6 @@ public sealed partial class AnatomySystem : EntitySystem
             childPart.SeveredColor = null;
 
             ClearMarkings(body, childPart);
-            DropCoveringEquipment(body, childPart.Part);
             anatomy.Parts.Remove(childPart.Part);
 
             var childrenContainer = _container.EnsureContainer<Container>(organ, SeveredChildrenContainer);
@@ -593,8 +590,6 @@ public sealed partial class AnatomySystem : EntitySystem
         anatomy.Parts.Remove(part.Part);
         Dirty(body, anatomy);
         Dirty(organ, part);
-
-        DropCoveringEquipment(body, part.Part);
 
         var severedEv = new PartSeveredEvent(body, organ, part.Part);
         RaiseLocalEvent(body, ref severedEv);
@@ -717,28 +712,6 @@ public sealed partial class AnatomySystem : EntitySystem
         var rotation = Transform(body).WorldRotation;
         var vector = rotation.ToVec();
         return vector == Vector2.Zero ? new Vector2(0f, -1f) : vector;
-    }
-
-    /// <summary>
-    ///     Drops equipment that was worn on the severed part, so clothing does not float on a
-    ///     missing limb.
-    /// </summary>
-    private void DropCoveringEquipment(EntityUid body, ProtoId<AnatomyPartPrototype> part)
-    {
-        if (!HasComp<InventoryComponent>(body))
-            return;
-
-        foreach (var slot in part.Id switch
-        {
-            "ArmLeft" or "ArmRight" => new[] { "gloves" },
-            "HandLeft" or "HandRight" => new[] { "gloves" },
-            "LegLeft" or "LegRight" => new[] { "shoes" },
-            "FootLeft" or "FootRight" => new[] { "shoes" },
-            _ => Array.Empty<string>(),
-        })
-        {
-            _inventory.TryUnequip(body, body, slot, silent: true, force: true);
-        }
     }
 
     /// <summary>
