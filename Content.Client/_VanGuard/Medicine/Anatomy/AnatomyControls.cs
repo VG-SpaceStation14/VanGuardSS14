@@ -92,30 +92,35 @@ public class SpriteDollView : UIWidget
     public SpriteDollView()
     {
         MouseFilter = MouseFilterMode.Ignore;
-        MinSize = SetSize = new Vector2(96f, 96f);
+        MinSize = SetSize = new Vector2(64f, 64f);
     }
 
     protected override void Draw(DrawingHandleScreen handle)
     {
         base.Draw(handle);
-        DrawDoll(handle, Layers, Size);
+        DrawDoll(handle, Layers, Size, UIScale);
     }
 
-    internal static void DrawDoll(DrawingHandleScreen handle, List<Texture> layers, Vector2 size)
+    internal static UIBox2 GetCanvasRect(Vector2 size, float uiScale)
     {
-        var scale = MathF.Min(size.X / Canvas, size.Y / Canvas);
-        var origin = (size - new Vector2(Canvas) * scale) / 2f;
-        var rect = UIBox2.FromDimensions(origin, new Vector2(Canvas) * scale);
+        var physicalSize = size * uiScale;
+        var scale = MathF.Min(physicalSize.X / Canvas, physicalSize.Y / Canvas);
+        var origin = (physicalSize - new Vector2(Canvas) * scale) / 2f;
+        return UIBox2.FromDimensions(origin, new Vector2(Canvas) * scale);
+    }
 
+    internal static void DrawDoll(DrawingHandleScreen handle, List<Texture> layers, Vector2 size, float uiScale)
+    {
+        var rect = GetCanvasRect(size, uiScale);
         foreach (var layer in layers)
             handle.DrawTextureRect(layer, rect);
     }
 
-    internal static Vector2 ToCanvas(Vector2 point, Vector2 size)
+    internal static Vector2 ToCanvas(Vector2 point, Vector2 size, float uiScale)
     {
-        var scale = MathF.Min(size.X / Canvas, size.Y / Canvas);
-        var origin = (size - new Vector2(Canvas) * scale) / 2f;
-        return (point - origin) / scale;
+        var rect = GetCanvasRect(size, uiScale);
+        var physicalPoint = point * uiScale;
+        return (physicalPoint - rect.TopLeft) / (rect.Width / Canvas);
     }
 }
 
@@ -150,15 +155,13 @@ public sealed class TargetingControl : SpriteDollView
     public TargetingControl()
     {
         MouseFilter = MouseFilterMode.Stop;
-        // Old VanGuard/SS13 selector size.
-        MinSize = SetSize = new Vector2(96f, 96f);
+        // Match the health doll and the rest of the HUD; the draw itself is UI-scale aware.
+        MinSize = SetSize = new Vector2(64f, 64f);
     }
 
     protected override void Draw(DrawingHandleScreen handle)
     {
-        var scale = MathF.Min(Size.X / Canvas, Size.Y / Canvas);
-        var origin = (Size - new Vector2(Canvas) * scale) / 2f;
-        var rect = UIBox2.FromDimensions(origin, new Vector2(Canvas) * scale);
+        var rect = GetCanvasRect(Size, UIScale);
 
         // The selector follows the UI theme, exactly like SS13/old VanGuard. The resource cache
         // falls back to the Default theme when the current theme has no target_doll.png.
@@ -227,7 +230,7 @@ public sealed class TargetingControl : SpriteDollView
 
     private string? ZoneAt(Vector2 point)
     {
-        var canvasPoint = ToCanvas(point, Size);
+        var canvasPoint = ToCanvas(point, Size, UIScale);
 
         var x = (int) MathF.Floor(canvasPoint.X);
         var y = (int) MathF.Floor(canvasPoint.Y);
