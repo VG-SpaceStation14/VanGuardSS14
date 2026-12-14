@@ -20,5 +20,3 @@ ent-VGSurgicalSuture = surgical suture
     .desc = A sterile needle and thread for closing surgical incisions.
 ent-VGBoneSetter = bone setter
     .desc = A surgical tool for setting broken bones.
-ent-VGSurgicalTending = surgical dressings
-    .desc = Sterile dressings for treating severe brute and burn wounds.

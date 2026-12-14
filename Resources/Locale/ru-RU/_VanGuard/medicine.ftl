@@ -50,7 +50,6 @@ vg-surgery-insert-brain = установить мозг
 vg-surgery-tool-suture = хирургическая нить
 vg-surgery-tool-bone-setter = костоправ
 vg-surgery-step-suture = ушивание нитью
-vg-surgery-tool-tending = хирургические повязки
 vg-surgery-step-tend-brute = обработка тупых ран
 vg-surgery-step-tend-burn = обработка ожогов
 vg-surgery-tend-brute = обработать тупые раны
@@ -162,8 +161,6 @@ ent-VGSurgicalSuture = хирургическая нить
     .desc = Стерильная игла с нитью для ушивания хирургических разрезов.
 ent-VGBoneSetter = костоправ
     .desc = Хирургический инструмент для вправления переломов.
-ent-VGSurgicalTending = хирургические повязки
-    .desc = Стерильные повязки для обработки тяжёлых тупых ран и ожогов.
 
 vg-surgery-step-tend-all-brute = обработка всех тупых ран
 vg-surgery-step-tend-all-burn = обработка всех ожогов

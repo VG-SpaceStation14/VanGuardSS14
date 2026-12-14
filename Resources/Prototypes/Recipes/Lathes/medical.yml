@@ -297,13 +297,6 @@
   result: VGBoneSetter
 
 - type: latheRecipe
-  parent: BaseSurgicalRecipe
-  id: VGSurgicalTendingRecipe
-  result: VGSurgicalTending
-# VG-Tweak End
-
-# VG-Tweak Start: universal limb prostheses
-- type: latheRecipe
   abstract: true
   parent: BaseToolRecipe
   id: BaseVGProstheticRecipe

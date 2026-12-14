@@ -30,6 +30,7 @@ namespace Content.Server._VanGuard.Medicine.Anatomy;
 /// </remarks>
 public sealed partial class AnatomySystem : EntitySystem
 {
+    public const string SeveredChildrenContainer = "VGSeveredChildren";
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private OrganRelationSystem _relations = default!;
     [Dependency] private IGameTiming _timing = default!;
@@ -483,18 +484,38 @@ public sealed partial class AnatomySystem : EntitySystem
         if (!TryComp<BodyComponent>(body, out var bodyComp) || bodyComp.Organs == null)
             return false;
 
-        // A severed arm takes its hand with it; a leg takes the foot.
-        foreach (var child in _relations.AllChildren(organ).ToList())
+        // An arm and its hand are one item. Store the attached child part inside the parent
+        // instead of dropping a second limb; AttachPart restores it automatically.
+        foreach (var child in _relations.AllChildren(organ).Select(c => c.Owner).ToList())
         {
-            if (TryComp<MedicalPartComponent>(child, out var childPart)
-                && !childPart.Severed
-                && _proto.Index(childPart.Part).Severable)
-            {
-                SeverPart(body, child, anatomy, childPart);
-            }
+            if (!TryComp<MedicalPartComponent>(child, out var childPart) || childPart.Severed)
+                continue;
+
+            if (!_container.Remove(child, bodyComp.Organs, reparent: false))
+                continue;
+
+            part.Damage = part.Damage + childPart.Damage;
+            childPart.Damage = new DamageSpecifier();
+            part.BleedRate += childPart.BleedRate;
+            childPart.BleedRate = 0f;
+            childPart.BleedSuppressed = true;
+            childPart.Severed = true;
+            childPart.Integrity = 0f;
+            childPart.SeveredColor = null;
+
+            ClearMarkings(body, childPart);
+            DropCoveringEquipment(body, childPart.Part);
+            anatomy.Parts.Remove(childPart.Part);
+
+            var childrenContainer = _container.EnsureContainer<Container>(organ, SeveredChildrenContainer);
+            _container.Insert(child, childrenContainer, force: true);
+
+            Dirty(child, childPart);
+            var childEv = new PartSeveredEvent(body, child, childPart.Part);
+            RaiseLocalEvent(body, ref childEv);
         }
 
-        if (!_container.Remove(organ, bodyComp.Organs))
+        if (!_container.Remove(organ, bodyComp.Organs, reparent: false))
             return false;
 
         _relations.Orphan(organ);
@@ -688,9 +709,9 @@ public sealed partial class AnatomySystem : EntitySystem
 
         foreach (var slot in part.Id switch
         {
-            "ArmLeft" or "ArmRight" => new[] { "gloves", "outerClothing" },
+            "ArmLeft" or "ArmRight" => new[] { "gloves", "outerClothing", "jumpsuit" },
             "HandLeft" or "HandRight" => new[] { "gloves" },
-            "LegLeft" or "LegRight" => new[] { "shoes", "jumpsuit" },
+            "LegLeft" or "LegRight" => new[] { "shoes", "jumpsuit", "outerClothing" },
             "FootLeft" or "FootRight" => new[] { "shoes" },
             _ => Array.Empty<string>(),
         })
@@ -744,9 +765,56 @@ public sealed partial class AnatomySystem : EntitySystem
         Dirty(body, anatomy);
         Dirty(organ, part);
 
+        RestoreSeveredChildren(body, organ, anatomy, bodyComp);
+
         var attachedEv = new PartAttachedEvent(body, organ, part.Part);
         RaiseLocalEvent(body, ref attachedEv);
         return true;
+    }
+
+    private void RestoreSeveredChildren(
+        EntityUid body,
+        EntityUid parentOrgan,
+        MedicalAnatomyComponent anatomy,
+        BodyComponent bodyComp)
+    {
+        if (!_container.TryGetContainer(parentOrgan, SeveredChildrenContainer, out var container)
+            || container == null)
+            return;
+
+        foreach (var child in container.ContainedEntities.ToList())
+        {
+            if (!TryComp<MedicalPartComponent>(child, out var childPart))
+                continue;
+
+            if (!_container.Remove(child, container, reparent: false))
+                continue;
+
+            if (!_container.Insert(child, bodyComp.Organs!, containerXform: Transform(body)))
+                continue;
+
+            if (!_relations.AllParents(child).Any(parent => parent.Owner == parentOrgan))
+                _relations.Relate(parentOrgan, child);
+
+            var childProto = _proto.Index(childPart.Part);
+            childPart.Severed = false;
+            childPart.Damage = new DamageSpecifier();
+            childPart.Integrity = childProto.MaxIntegrity;
+            childPart.MaxIntegrity = childProto.MaxIntegrity;
+            childPart.BleedRate = 0f;
+            childPart.BleedSuppressed = false;
+            childPart.SeveredColor = null;
+            RemComp<SeveredLimbAnimationComponent>(child);
+
+            RestoreMarkings(body, childPart);
+
+            anatomy.Parts[childPart.Part] = child;
+            Dirty(child, childPart);
+            Dirty(body, anatomy);
+
+            var childEv = new PartAttachedEvent(body, child, childPart.Part);
+            RaiseLocalEvent(body, ref childEv);
+        }
     }
 
     private void ClearMarkings(EntityUid body, MedicalPartComponent part)

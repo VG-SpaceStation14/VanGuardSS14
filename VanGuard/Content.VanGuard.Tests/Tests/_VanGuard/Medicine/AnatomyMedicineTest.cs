@@ -183,6 +183,8 @@ public sealed class AnatomyMedicineTest : GameTest
 
             Assert.That(_anatomy.AttachPart(mob, arm, anatomy, part), Is.True);
             Assert.That(_anatomy.TryGetPart(mob, "ArmRight", out _), Is.True);
+            Assert.That(_anatomy.TryGetPart(mob, "HandRight", out _), Is.True,
+                "the hand stored inside the arm should return with it");
             Assert.That(part.Severed, Is.False);
             Assert.That(part.Damage.GetTotal().Float(), Is.EqualTo(0f).Within(0.01f));
             Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.EqualTo(before).Within(0.01f),

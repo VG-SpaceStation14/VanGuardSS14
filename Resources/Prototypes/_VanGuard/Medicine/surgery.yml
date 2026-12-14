@@ -597,7 +597,7 @@
 - type: vgSurgeryStep
   id: VGStepTendBrute
   name: vg-surgery-step-tend-brute
-  tool: VGTending
+  tool: VGHemostat
   duration: 3
   requiredStates: SkinOpen
   repeatable: true
@@ -608,7 +608,7 @@
 - type: vgSurgeryStep
   id: VGStepTendAllBrute
   name: vg-surgery-step-tend-all-brute
-  tool: VGTending
+  tool: VGHemostat
   duration: 4
   repeatable: true
   effects:
@@ -618,7 +618,7 @@
 - type: vgSurgeryStep
   id: VGStepTendAllBurn
   name: vg-surgery-step-tend-all-burn
-  tool: VGTending
+  tool: VGHemostat
   duration: 4
   repeatable: true
   effects:
@@ -628,7 +628,7 @@
 - type: vgSurgeryStep
   id: VGStepTendBurn
   name: vg-surgery-step-tend-burn
-  tool: VGTending
+  tool: VGHemostat
   duration: 3
   requiredStates: SkinOpen
   repeatable: true
@@ -730,7 +730,6 @@
 - type: vgSurgeryStep
   id: VGStepAttachArmLeft
   name: vg-surgery-step-attach-limb
-  tool: VGRetractor
   duration: 5
   requiredStates: SkinOpen
   effects:
@@ -746,6 +745,7 @@
   attachPart: ArmLeft
   steps:
   - VGStepAttachArmLeft
+  - VGStepCloseIncision
 
 - type: vgSurgeryEffect
   id: VGEffectAttachArmRight
@@ -755,7 +755,6 @@
 - type: vgSurgeryStep
   id: VGStepAttachArmRight
   name: vg-surgery-step-attach-limb
-  tool: VGRetractor
   duration: 5
   requiredStates: SkinOpen
   effects:
@@ -771,6 +770,7 @@
   attachPart: ArmRight
   steps:
   - VGStepAttachArmRight
+  - VGStepCloseIncision
 
 - type: vgSurgeryEffect
   id: VGEffectAttachHandLeft
@@ -780,7 +780,6 @@
 - type: vgSurgeryStep
   id: VGStepAttachHandLeft
   name: vg-surgery-step-attach-limb
-  tool: VGRetractor
   duration: 5
   requiredStates: SkinOpen
   effects:
@@ -796,6 +795,7 @@
   attachPart: HandLeft
   steps:
   - VGStepAttachHandLeft
+  - VGStepCloseIncision
 
 - type: vgSurgeryEffect
   id: VGEffectAttachHandRight
@@ -805,7 +805,6 @@
 - type: vgSurgeryStep
   id: VGStepAttachHandRight
   name: vg-surgery-step-attach-limb
-  tool: VGRetractor
   duration: 5
   requiredStates: SkinOpen
   effects:
@@ -821,6 +820,7 @@
   attachPart: HandRight
   steps:
   - VGStepAttachHandRight
+  - VGStepCloseIncision
 
 - type: vgSurgeryEffect
   id: VGEffectAttachLegLeft
@@ -830,7 +830,6 @@
 - type: vgSurgeryStep
   id: VGStepAttachLegLeft
   name: vg-surgery-step-attach-limb
-  tool: VGRetractor
   duration: 5
   requiredStates: SkinOpen
   effects:
@@ -846,6 +845,7 @@
   attachPart: LegLeft
   steps:
   - VGStepAttachLegLeft
+  - VGStepCloseIncision
 
 - type: vgSurgeryEffect
   id: VGEffectAttachLegRight
@@ -855,7 +855,6 @@
 - type: vgSurgeryStep
   id: VGStepAttachLegRight
   name: vg-surgery-step-attach-limb
-  tool: VGRetractor
   duration: 5
   requiredStates: SkinOpen
   effects:
@@ -871,6 +870,7 @@
   attachPart: LegRight
   steps:
   - VGStepAttachLegRight
+  - VGStepCloseIncision
 
 - type: vgSurgeryEffect
   id: VGEffectAttachFootLeft
@@ -880,7 +880,6 @@
 - type: vgSurgeryStep
   id: VGStepAttachFootLeft
   name: vg-surgery-step-attach-limb
-  tool: VGRetractor
   duration: 5
   requiredStates: SkinOpen
   effects:
@@ -896,6 +895,7 @@
   attachPart: FootLeft
   steps:
   - VGStepAttachFootLeft
+  - VGStepCloseIncision
 
 - type: vgSurgeryEffect
   id: VGEffectAttachFootRight
@@ -905,7 +905,6 @@
 - type: vgSurgeryStep
   id: VGStepAttachFootRight
   name: vg-surgery-step-attach-limb
-  tool: VGRetractor
   duration: 5
   requiredStates: SkinOpen
   effects:
@@ -921,6 +920,7 @@
   attachPart: FootRight
   steps:
   - VGStepAttachFootRight
+  - VGStepCloseIncision
 
 - type: vgSurgeryEffect
   id: VGEffectAttachTail
@@ -930,7 +930,6 @@
 - type: vgSurgeryStep
   id: VGStepAttachTail
   name: vg-surgery-step-attach-limb
-  tool: VGRetractor
   duration: 5
   requiredStates: SkinOpen
   effects:
@@ -946,6 +945,7 @@
   attachPart: Tail
   steps:
   - VGStepAttachTail
+  - VGStepCloseIncision
 
 - type: vgSurgeryEffect
   id: VGEffectAttachWing
@@ -955,7 +955,6 @@
 - type: vgSurgeryStep
   id: VGStepAttachWing
   name: vg-surgery-step-attach-limb
-  tool: VGRetractor
   duration: 5
   requiredStates: SkinOpen
   effects:
@@ -971,3 +970,4 @@
   attachPart: Wing
   steps:
   - VGStepAttachWing
+  - VGStepCloseIncision

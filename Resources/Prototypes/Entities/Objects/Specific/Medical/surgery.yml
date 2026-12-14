@@ -192,6 +192,8 @@
   # VG-Tweak Start: VanGuard surgical tool kind
   - type: VGSurgeryTool
     kind: VGHemostat
+    startSound: /Audio/Items/Medical/brutepack_begin.ogg
+    endSound: /Audio/Items/Medical/brutepack_end.ogg
   # VG-Tweak End
   - type: Sprite
     state: hemostat

@@ -4,9 +4,11 @@ using Content.Shared.Atmos;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+// VG-Tweak Start: anatomical damage doll
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.Body;
 using Content.Client._VanGuard.Medicine.Anatomy;
+// VG-Tweak End
 using Content.Shared.FixedPoint;
 using Content.Shared.Humanoid;
 using Content.Shared.IdentityManagement;
@@ -159,7 +161,9 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
             });
         }
 
+        // VG-Tweak Start: anatomical damage doll instead of a long limb text list
         PopulateLimbs(target.Value);
+        // VG-Tweak End
 
         // Damage Groups
         var damageSortedGroups =
@@ -172,6 +176,7 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
         DrawDiagnosticGroups(damageSortedGroups, damagePerType);
     }
 
+    // VG-Tweak Start: anatomical damage doll
     /// <summary>
     ///     Adds the anatomical limb report to the scan result, like SS13/Goob health analyzers.
     /// </summary>
@@ -216,6 +221,7 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
         bleeding.Sort((a, b) => a.Layer.CompareTo(b.Layer));
         LimbDoll.Layers = layered.Select(p => p.Texture).Concat(bleeding.Select(p => p.Texture)).ToList();
     }
+    // VG-Tweak End
 
     /// <summary>
     /// Populate the temperature label.

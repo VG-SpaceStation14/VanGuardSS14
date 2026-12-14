@@ -140,7 +140,6 @@
   recipeUnlocks:
   - VGSurgicalSutureRecipe
   - VGBoneSetterRecipe
-  - VGSurgicalTendingRecipe
   technologyPrerequisites:
   - BiochemicalStasis
 

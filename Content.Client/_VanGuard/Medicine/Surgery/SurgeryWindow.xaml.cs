@@ -183,9 +183,17 @@ public sealed partial class SurgeryWindow : DefaultWindow
                 ShowSteps();
             };
 
-            AddChoice(Surgeries, GetToolIcon(procedure.Steps.Count > 0
-                ? _prototypes.Index(procedure.Steps[0]).Tool
-                : null), button);
+            ProtoId<SurgeryToolKindPrototype>? iconTool = null;
+            foreach (var stepId in procedure.Steps)
+            {
+                if (_prototypes.TryIndex(stepId, out SurgeryStepPrototype? iconStep) && iconStep.Tool is { } tool)
+                {
+                    iconTool = tool;
+                    break;
+                }
+            }
+
+            AddChoice(Surgeries, GetToolIcon(iconTool), button);
         }
     }
 

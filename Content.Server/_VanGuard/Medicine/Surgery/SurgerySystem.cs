@@ -359,7 +359,8 @@ public sealed partial class SurgerySystem : EntitySystem
         SurgeryStepPrototype step,
         EntityUid tool)
     {
-        var duration = TimeSpan.FromSeconds(step.Duration * Math.Max(0.1f, Comp<VGSurgeryToolComponent>(tool).Speed));
+        var speed = TryComp<VGSurgeryToolComponent>(tool, out var toolSpeed) ? toolSpeed.Speed : 1f;
+        var duration = TimeSpan.FromSeconds(step.Duration * Math.Max(0.1f, speed));
         var doAfter = new DoAfterArgs(EntityManager, user, duration,
             new SurgeryDoAfterEvent
             {

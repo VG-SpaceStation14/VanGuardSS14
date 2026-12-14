@@ -239,15 +239,9 @@ namespace Content.Client.Gameplay
                 var transformSystem = _entitySystemManager.GetEntitySystem<SharedTransformSystem>();
                 var mapSystem = _entitySystemManager.GetEntitySystem<MapSystem>();
 
-                // VG-Tweak Start: the pointer can be over a map the client has not loaded yet
-                // (MapId 0 during screen transitions), which crashed input with an unknown map id.
-                if (mapSystem.TryFindGridAt(mousePosWorld, out var uid, out _))
-                    coordinates = mapSystem.MapToGrid(uid, mousePosWorld);
-                else if (mapSystem.MapExists(mousePosWorld.MapId))
-                    coordinates = transformSystem.ToCoordinates(mousePosWorld);
-                else
-                    coordinates = EntityCoordinates.Invalid;
-                // VG-Tweak End
+                coordinates = mapSystem.TryFindGridAt(mousePosWorld, out var uid, out _) ?
+                    mapSystem.MapToGrid(uid, mousePosWorld) :
+                    transformSystem.ToCoordinates(mousePosWorld);
             }
             else
             {

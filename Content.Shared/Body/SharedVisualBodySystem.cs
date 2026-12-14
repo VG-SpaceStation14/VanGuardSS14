@@ -109,6 +109,7 @@ public abstract partial class SharedVisualBodySystem : EntitySystem
         Dirty(ent);
     }
 
+    // VG-Tweak Start: read a marking colour for severed appendages
     /// <summary>
     ///     Returns the first resolved colour of a marking on the given visual layer, if any.
     /// </summary>
@@ -126,6 +127,7 @@ public abstract partial class SharedVisualBodySystem : EntitySystem
 
         return null;
     }
+    // VG-Tweak End
 
     protected virtual void SetOrganMarkings(Entity<VisualOrganMarkingsComponent> ent, Dictionary<HumanoidVisualLayers, List<Marking>> markings, Dictionary<HumanoidVisualLayers, DisplacementData> displacement)
     {
