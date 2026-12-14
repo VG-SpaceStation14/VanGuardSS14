@@ -234,6 +234,28 @@ public sealed class SurgeryRevisionTest : GameTest
                 "missing-limb visual data must be cleared after attachment");
             Assert.That(SEntMan.GetComponent<MedicalPartComponent>(arm).Severed, Is.False);
         });
+
+        // The limb is already back, but the torso incision is still open. The attach procedure
+        // must remain listed so its final closing step can still be reached.
+        await Server.WaitAssertion(() =>
+        {
+            _ui.CloseUi((patient, null), SurgeryUiKey.Key);
+            Assert.That(_ui.TryOpenUi((patient, null), SurgeryUiKey.Key, surgeon), Is.True);
+        });
+
+        await Server.WaitRunTicks(1);
+
+        await Server.WaitAssertion(() =>
+        {
+            var state = GetSurgeryState(patient);
+            Assert.That(state, Is.Not.Null);
+            var torso = state!.Parts.Single(p => p.Part == "Torso");
+            var procedure = torso.Procedures.SingleOrDefault(p => p.Procedure == "VGAttachArmLeft");
+            Assert.That(procedure, Is.Not.Null,
+                "the attach procedure must stay available while its closing step remains");
+            Assert.That(procedure!.NextStep, Is.EqualTo(2));
+            Assert.That(procedure.StepFailure, Is.EqualTo(SurgeryFailure.NeedTool));
+        });
     }
 
     [Test]

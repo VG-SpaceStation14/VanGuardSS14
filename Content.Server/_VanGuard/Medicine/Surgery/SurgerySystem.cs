@@ -343,13 +343,25 @@ public sealed partial class SurgerySystem : EntitySystem
 
         if (procedure.AttachPart is { } attachId)
         {
-            if (_anatomy.TryGetPart(body, attachId, out _)
-                || !_anatomy.IsPartSupported(body, attachId))
+            if (!_anatomy.IsPartSupported(body, attachId))
                 return false;
 
             var attachProto = _proto.Index(attachId);
             if (attachProto.Parent is { } parent && parent != part.ID)
                 return false;
+
+            // Once the limb is back, keep the attach procedure available only for its
+            // remaining steps (notably the final close). Hiding it immediately makes that
+            // closing step unreachable because the held limb is already gone.
+            if (_anatomy.TryGetPart(body, attachId, out _))
+            {
+                var attachStep = FindAttachStep(procedure);
+                if (organ is not { } targetOrgan
+                    || !TryComp<MedicalPartComponent>(targetOrgan, out var targetPart)
+                    || attachStep < 0
+                    || GetNextStep(targetPart, procedure, body, _proto.Index<AnatomyPartPrototype>(part.ID)) <= attachStep)
+                    return false;
+            }
         }
 
         if (procedure.OrganCategory is { } category && procedure.RequiresOrganPresent)
@@ -498,6 +510,18 @@ public sealed partial class SurgerySystem : EntitySystem
 
         attachPart = default;
         return false;
+    }
+
+    private int FindAttachStep(SurgeryProcedurePrototype procedure)
+    {
+        for (var i = 0; i < procedure.Steps.Count; i++)
+        {
+            if (_proto.TryIndex(procedure.Steps[i], out SurgeryStepPrototype? step)
+                && TryGetAttachPart(step, out _))
+                return i;
+        }
+
+        return -1;
     }
 
     private SurgeryFailure FindHeldLimb(
@@ -944,6 +968,14 @@ public sealed partial class SurgerySystem : EntitySystem
         for (var i = 0; i < procedure.Steps.Count; i++)
         {
             if (!_proto.TryIndex(procedure.Steps[i], out var step) || !StatesValid(part, step))
+                continue;
+
+            // The limb itself is inserted by the attach step. Once it is back, that step is
+            // already complete even though its required states (an open incision) still hold;
+            // skipping it lets the procedure advance to its final closing step.
+            if (TryGetAttachPart(step, out var attachPart)
+                && body != default
+                && _anatomy.TryGetPart(body, attachPart, out _))
                 continue;
 
             if (step.Repeatable && !StepStillNeeded(body, partProto, step))
