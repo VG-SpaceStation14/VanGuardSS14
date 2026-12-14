@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Server._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Buckle.Components;
@@ -8,7 +9,11 @@ using Content.Server._VanGuard.Blood;
 using Content.Shared._VanGuard.Medicine.Surgery;
 using Content.Shared.Damage;
 using Content.Shared.DoAfter;
+using Content.Shared.Hands;
+using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Item;
+using Content.Shared.Stacks;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.Components;
@@ -21,6 +26,7 @@ using Content.Shared.Chat;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Damage.Prototypes;
 using Content.Server.Chat.Systems;
+using Content.Server.Stack;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Robust.Shared.Prototypes;
@@ -59,6 +65,7 @@ public sealed partial class SurgerySystem : EntitySystem
     [Dependency] private DamageableSystem _damageable = default!;
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private StackSystem _stack = default!;
 
     public override void Initialize()
     {
@@ -72,6 +79,42 @@ public sealed partial class SurgerySystem : EntitySystem
 
         _anatomy.PartSevered += OnPartSevered;
         _anatomy.PartAttached += OnPartAttached;
+
+        // The surgery window must stop offering a step as soon as the surgeon's hands change.
+        SubscribeLocalEvent<HandsComponent, DidEquipHandEvent>(OnHandsChanged);
+        SubscribeLocalEvent<HandsComponent, DidUnequipHandEvent>(OnHandsChanged);
+        SubscribeLocalEvent<ItemComponent, HandSelectedEvent>(OnItemSelected);
+        SubscribeLocalEvent<ItemComponent, HandDeselectedEvent>(OnItemDeselected);
+    }
+
+    private void OnHandsChanged(Entity<HandsComponent> ent, ref DidEquipHandEvent args)
+    {
+        RefreshUisForUser(args.User);
+    }
+
+    private void OnHandsChanged(Entity<HandsComponent> ent, ref DidUnequipHandEvent args)
+    {
+        RefreshUisForUser(args.User);
+    }
+
+    private void OnItemSelected(Entity<ItemComponent> ent, ref HandSelectedEvent args)
+    {
+        RefreshUisForUser(args.User);
+    }
+
+    private void OnItemDeselected(Entity<ItemComponent> ent, ref HandDeselectedEvent args)
+    {
+        RefreshUisForUser(args.User);
+    }
+
+    private void RefreshUisForUser(EntityUid user)
+    {
+        var query = EntityQueryEnumerator<MedicalAnatomyComponent>();
+        while (query.MoveNext(out var body, out _))
+        {
+            if (_ui.IsUiOpen(body, SurgeryUiKey.Key, user))
+                SendState(body, user);
+        }
     }
 
     private void OnToolUsedOnPatient(Entity<VGSurgeryToolComponent> ent, ref AfterInteractEvent args)
@@ -140,20 +183,11 @@ public sealed partial class SurgerySystem : EntitySystem
     private void OnPerform(Entity<MedicalAnatomyComponent> ent, ref SurgeryPerformMessage args)
     {
         var user = args.Actor;
-        if (!Exists(user) || !_anatomy.EnsureAnatomy(ent, out var anatomy))
+        if (!Exists(user) || !_anatomy.EnsureAnatomy(ent, out _))
             return;
 
-        if (!_ui.IsUiOpen(ent.Owner, SurgeryUiKey.Key, user) || !_blocker.CanInteract(user, ent))
+        if (!_ui.IsUiOpen(ent.Owner, SurgeryUiKey.Key, user))
             return;
-
-        if (!IsInRange(user, ent))
-            return;
-
-        if (!IsPatientLying(ent))
-        {
-            _popup.PopupEntity(Loc.GetString("vg-surgery-need-lying"), ent, user);
-            return;
-        }
 
         if (!_proto.TryIndex<AnatomyPartPrototype>(args.Part, out var part)
             || !_proto.TryIndex<SurgeryProcedurePrototype>(args.Procedure, out var procedure)
@@ -165,23 +199,10 @@ public sealed partial class SurgerySystem : EntitySystem
             return;
         }
 
-        if (!ProcedureAllowed(ent, anatomy, part, procedure, user, out var organ))
+        var failure = ValidateStep(ent, part, procedure, args.StepIndex, user, out _, out var tool);
+        if (failure != SurgeryFailure.None)
         {
-            _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
-            return;
-        }
-
-        if (organ is { } organUid && TryComp<MedicalPartComponent>(organUid, out var partComp)
-            && (!StatesValid(partComp, step)
-                || (step.Repeatable && !StepStillNeeded(ent.Owner, part, step))))
-        {
-            _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
-            return;
-        }
-
-        if (!TryGetTool(user, step.Tool, out var tool) || !AttachStepHeldLimbValid(user, step))
-        {
-            _popup.PopupEntity(Loc.GetString("vg-surgery-need-tool"), ent, user);
+            _popup.PopupEntity(Loc.GetString(SurgeryFailureHelper.GetMessage(failure)), ent, user);
             return;
         }
 
@@ -191,15 +212,76 @@ public sealed partial class SurgerySystem : EntitySystem
         _popup.PopupEntity(Loc.GetString("vg-surgery-start", ("step", Loc.GetString(step.Name))), ent, user);
     }
 
-    private bool ProcedureAllowed(
+    /// <summary>
+    ///     The single authority on whether a step may run now. It is used by the UI state builder,
+    ///     the do-after start and the do-after completion, so all three can never disagree about
+    ///     the physical state, the step order, the tool or the held limb/organ.
+    /// </summary>
+    private SurgeryFailure ValidateStep(
         EntityUid body,
-        MedicalAnatomyComponent anatomy,
         AnatomyPartPrototype part,
         SurgeryProcedurePrototype procedure,
+        int stepIndex,
         EntityUid user,
+        out EntityUid? organ,
+        out EntityUid tool)
+    {
+        organ = null;
+        tool = default;
+
+        if (!_blocker.CanInteract(user, body))
+            return SurgeryFailure.CannotInteract;
+
+        if (!_interaction.InRangeUnobstructed(user, body))
+            return SurgeryFailure.TooFar;
+
+        if (!IsPatientLying(body))
+            return SurgeryFailure.NeedLying;
+
+        if (stepIndex < 0
+            || stepIndex >= procedure.Steps.Count
+            || !_proto.TryIndex(procedure.Steps[stepIndex], out var step))
+            return SurgeryFailure.Invalid;
+
+        if (!ProcedureAnatomyAllowed(body, part, procedure, out organ))
+            return SurgeryFailure.Unavailable;
+
+        if (organ is not { } organUid
+            || !TryComp<MedicalPartComponent>(organUid, out var partComp))
+            return SurgeryFailure.Unavailable;
+
+        if (!StatesValid(partComp, step))
+            return SurgeryFailure.WrongStep;
+
+        if (step.Repeatable && !StepStillNeeded(body, part, step))
+            return SurgeryFailure.NotNeeded;
+
+        // The requested step must be exactly the next physical step. A client cannot skip ahead
+        // just because a later step's state flags happen to be satisfied.
+        if (GetNextStep(partComp, procedure, body, part) != stepIndex)
+            return SurgeryFailure.WrongStep;
+
+        if (procedure.RequiresHeldOrgan
+            && (procedure.OrganCategory is not { } category
+                || !TryGetHeldOrganOfCategory(user, category, out _)))
+            return SurgeryFailure.NeedOrgan;
+
+        return ResolveStepTool(body, user, step, out tool);
+    }
+
+    /// <summary>
+    ///     Checks the anatomical conditions of a procedure. Dynamic conditions (a held organ or a
+    ///     held limb) are checked per step so the window can still list the procedure and explain
+    ///     what the surgeon must pick up.
+    /// </summary>
+    private bool ProcedureAnatomyAllowed(
+        EntityUid body,
+        AnatomyPartPrototype part,
+        SurgeryProcedurePrototype procedure,
         out EntityUid? organ)
     {
         organ = null;
+
         if (procedure.TargetParts.Count > 0 && !procedure.TargetParts.Contains(part.ID))
             return false;
 
@@ -222,15 +304,20 @@ public sealed partial class SurgerySystem : EntitySystem
         }
 
         if (procedure.RequiresFractured
-            && (!TryComp<MedicalPartComponent>(organ, out var fracturedPart) || !fracturedPart.Fractured))
+            && (organ is not { } fracturedOrgan
+                || !TryComp<MedicalPartComponent>(fracturedOrgan, out var fracturedPart)
+                || !fracturedPart.Fractured))
             return false;
 
         if (procedure.RequiresDamaged
-            && (!TryComp<MedicalPartComponent>(organ, out var damagedPart) || damagedPart.Damage.GetTotal() <= 0))
+            && (organ is not { } damagedOrgan
+                || !TryComp<MedicalPartComponent>(damagedOrgan, out var damagedPart)
+                || damagedPart.Damage.GetTotal() <= 0))
             return false;
 
         if (procedure.RequiresBleeding
-            && (!TryComp<MedicalPartComponent>(organ, out var bleedingPart)
+            && (organ is not { } bleedingOrgan
+                || !TryComp<MedicalPartComponent>(bleedingOrgan, out var bleedingPart)
                 || bleedingPart.BleedRate <= 0f
                 || bleedingPart.BleedSuppressed))
             return false;
@@ -245,7 +332,8 @@ public sealed partial class SurgerySystem : EntitySystem
                 if (!AnyPartHasDamageGroup(body, requiredGroup))
                     return false;
             }
-            else if (!TryComp<MedicalPartComponent>(organ, out var groupPart)
+            else if (organ is not { } groupOrgan
+                     || !TryComp<MedicalPartComponent>(groupOrgan, out var groupPart)
                      || !PartHasDamageGroup(groupPart, requiredGroup))
             {
                 return false;
@@ -257,15 +345,15 @@ public sealed partial class SurgerySystem : EntitySystem
             if (_anatomy.TryGetPart(body, attachId, out _)
                 || !_anatomy.IsPartSupported(body, attachId))
                 return false;
+
+            var attachProto = _proto.Index(attachId);
+            if (attachProto.Parent is { } parent && parent != part.ID)
+                return false;
         }
 
-        if (procedure.OrganCategory is { } category)
+        if (procedure.OrganCategory is { } category && procedure.RequiresOrganPresent)
         {
-            if (procedure.RequiresOrganPresent
-                && !_anatomy.TryGetOrganInPart(body, part.ID, category, out _))
-                return false;
-
-            if (procedure.RequiresHeldOrgan && !TryGetHeldOrganOfCategory(user, category, out _))
+            if (!_anatomy.TryGetOrganInPart(body, part.ID, category, out _))
                 return false;
         }
 
@@ -291,12 +379,8 @@ public sealed partial class SurgerySystem : EntitySystem
             return;
 
         var user = args.User;
-        if (!_blocker.CanInteract(user, ent) || !IsInRange(user, ent) || !IsPatientLying(ent)
-            || !_anatomy.EnsureAnatomy(ent, out var anatomy))
-        {
-            _popup.PopupEntity(Loc.GetString("vg-surgery-interrupted"), ent, user);
+        if (!Exists(user) || !_anatomy.EnsureAnatomy(ent, out var anatomy))
             return;
-        }
 
         if (!_proto.TryIndex<AnatomyPartPrototype>(args.Part, out var part)
             || !_proto.TryIndex<SurgeryProcedurePrototype>(args.Procedure, out var procedure)
@@ -308,23 +392,18 @@ public sealed partial class SurgerySystem : EntitySystem
             return;
         }
 
-        if (!ProcedureAllowed(ent, anatomy, part, procedure, user, out var organ))
+        var failure = ValidateStep(ent, part, procedure, args.StepIndex, user, out var organ, out var tool);
+        if (failure != SurgeryFailure.None)
         {
-            _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
+            _popup.PopupEntity(Loc.GetString(SurgeryFailureHelper.GetMessage(failure)), ent, user);
+            UpdateUi(ent, user);
             return;
         }
 
-        if (!TryGetTool(user, step.Tool, out var tool) || args.Used != tool || !AttachStepHeldLimbValid(user, step))
+        if (args.Used != tool || !_hands.IsHolding(user, args.Used))
         {
-            _popup.PopupEntity(Loc.GetString("vg-surgery-need-tool"), ent, user);
-            return;
-        }
-
-        if (organ is { } organUid && TryComp<MedicalPartComponent>(organUid, out var partComp)
-            && (!StatesValid(partComp, step)
-                || (step.Repeatable && !StepStillNeeded(ent.Owner, part, step))))
-        {
-            _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
+            _popup.PopupEntity(Loc.GetString(SurgeryFailureHelper.GetMessage(SurgeryFailure.NeedTool)), ent, user);
+            UpdateUi(ent, user);
             return;
         }
 
@@ -340,27 +419,123 @@ public sealed partial class SurgerySystem : EntitySystem
 
         _popup.PopupEntity(Loc.GetString("vg-surgery-step-done", ("step", Loc.GetString(step.Name))), ent, user);
 
-        if (step.Repeatable
-            && StepStillNeeded(ent.Owner, part, step)
-            && TryGetTool(user, step.Tool, out var repeatTool)
-            && TryStartStepDoAfter(ent, user, args.Part, args.Procedure, args.StepIndex, step, repeatTool))
-            return;
+        if (step.Repeatable)
+        {
+            var repeatFailure = ValidateStep(ent, part, procedure, args.StepIndex, user, out _, out var repeatTool);
+            if (repeatFailure == SurgeryFailure.None
+                && TryStartStepDoAfter(ent, user, args.Part, args.Procedure, args.StepIndex, step, repeatTool))
+                return;
+        }
 
         UpdateUi(ent, user);
     }
 
-    private bool AttachStepHeldLimbValid(EntityUid user, SurgeryStepPrototype step)
+    private SurgeryFailure ResolveStepTool(EntityUid body, EntityUid user, SurgeryStepPrototype step, out EntityUid tool)
+    {
+        tool = default;
+
+        if (step.Tool is { } requiredTool)
+        {
+            if (!_hands.TryGetActiveItem(user, out var held)
+                || held is not { } heldUid
+                || !TryComp<VGSurgeryToolComponent>(heldUid, out var toolComp)
+                || toolComp.Kind != requiredTool)
+                return SurgeryFailure.NeedTool;
+
+            tool = heldUid;
+            return SurgeryFailure.None;
+        }
+
+        if (TryGetAttachPart(step, out var attachPart))
+            return FindHeldLimb(body, user, attachPart, out tool);
+
+        // A step without an explicit tool still needs a surgical instrument unless it attaches
+        // a limb (where the limb itself is the item being used).
+        if (!_hands.TryGetActiveItem(user, out var active)
+            || active is not { } activeUid
+            || !TryComp<VGSurgeryToolComponent>(activeUid, out _))
+            return SurgeryFailure.NeedTool;
+
+        tool = activeUid;
+        return SurgeryFailure.None;
+    }
+
+    private bool TryGetAttachPart(SurgeryStepPrototype step, out ProtoId<AnatomyPartPrototype> attachPart)
     {
         foreach (var effectId in step.Effects)
         {
-            if (!_proto.TryIndex(effectId, out var effect)
-                || effect.Kind != SurgeryEffectKind.AttachLimb
-                || effect.AttachPart is not { } attachId)
-                continue;
-
-            return TryGetHeldOrganOfCategory(user, _proto.Index(attachId).Category, out _);
+            if (_proto.TryIndex(effectId, out var effect)
+                && effect.Kind == SurgeryEffectKind.AttachLimb
+                && effect.AttachPart is { } id)
+            {
+                attachPart = id;
+                return true;
+            }
         }
 
+        attachPart = default;
+        return false;
+    }
+
+    private SurgeryFailure FindHeldLimb(
+        EntityUid body,
+        EntityUid user,
+        ProtoId<AnatomyPartPrototype> attachId,
+        out EntityUid limb)
+    {
+        limb = default;
+        var sawCandidate = false;
+        _hands.TryGetActiveItem(user, out var active);
+        if (active is { } activeUid)
+        {
+            if (IsCompatibleLimb(body, activeUid, attachId, out var failure))
+            {
+                limb = activeUid;
+                return SurgeryFailure.None;
+            }
+
+            if (failure == SurgeryFailure.WrongLimb)
+                sawCandidate = true;
+        }
+
+        foreach (var held in _hands.EnumerateHeld(user))
+        {
+            if (held == active)
+                continue;
+
+            if (IsCompatibleLimb(body, held, attachId, out var failure))
+            {
+                limb = held;
+                return SurgeryFailure.None;
+            }
+
+            if (failure == SurgeryFailure.WrongLimb)
+                sawCandidate = true;
+        }
+
+        return sawCandidate ? SurgeryFailure.WrongLimb : SurgeryFailure.NeedLimb;
+    }
+
+    private bool IsCompatibleLimb(EntityUid body, EntityUid item, ProtoId<AnatomyPartPrototype> attachId, out SurgeryFailure failure)
+    {
+        failure = SurgeryFailure.NeedLimb;
+
+        if (!TryComp<MedicalPartComponent>(item, out var part))
+            return false;
+
+        if (part.Part != attachId)
+        {
+            failure = SurgeryFailure.WrongLimb;
+            return false;
+        }
+
+        if (_anatomy.CanAttachPart(body, item, part) != AttachPartFailure.None)
+        {
+            failure = SurgeryFailure.WrongLimb;
+            return false;
+        }
+
+        failure = SurgeryFailure.None;
         return true;
     }
 
@@ -375,6 +550,12 @@ public sealed partial class SurgerySystem : EntitySystem
     {
         var speed = TryComp<VGSurgeryToolComponent>(tool, out var toolSpeed) ? toolSpeed.Speed : 1f;
         var duration = TimeSpan.FromSeconds(step.Duration * Math.Max(0.1f, speed));
+
+        // A compatible limb held in the off-hand is still a valid surgical item. Keep the do-after
+        // hand checks enabled only when the item is the active-hand item, and revalidate the hand
+        // contents at completion in OnStepDoAfter.
+        var needHand = _hands.GetActiveItem(user) == tool;
+
         var doAfter = new DoAfterArgs(EntityManager, user, duration,
             new SurgeryDoAfterEvent
             {
@@ -385,7 +566,7 @@ public sealed partial class SurgerySystem : EntitySystem
         {
             BreakOnMove = true,
             BreakOnDamage = true,
-            NeedHand = true,
+            NeedHand = needHand,
             DistanceThreshold = 2f,
             DuplicateCondition = DuplicateConditions.SameEvent,
             CancelDuplicate = true,
@@ -515,7 +696,8 @@ public sealed partial class SurgerySystem : EntitySystem
                     if (effect.Organ is { } insertedCategory
                         && TryGetHeldOrganOfCategory(user, insertedCategory, out var heldOrgan))
                     {
-                        _hands.TryDrop(user, heldOrgan, checkActionBlocker: false);
+                        // The container insertion moves the organ out of the hand by itself. If the
+                        // insertion fails the organ stays in the surgeon's hand, never on the floor.
                         if (!_anatomy.TryInsertOrgan(ent, part.ID, heldOrgan))
                             _popup.PopupEntity(Loc.GetString("vg-surgery-insert-failed"), ent, user);
                     }
@@ -525,14 +707,37 @@ public sealed partial class SurgerySystem : EntitySystem
                 case SurgeryEffectKind.AttachLimb:
                     if (effect.AttachPart is { } attachId)
                     {
-                        var attachProto = _proto.Index(attachId);
-                        if (TryGetHeldOrganOfCategory(user, attachProto.Category, out var limb))
+                        EntityUid limb;
+                        MedicalPartComponent? heldPart;
+
+                        if (tool is { } usedLimb
+                            && TryComp<MedicalPartComponent>(usedLimb, out var usedPart)
+                            && usedPart.Part == attachId)
                         {
-                            var heldPart = EnsureComp<MedicalPartComponent>(limb);
-                            heldPart.Part = attachProto.ID;
-                            heldPart.Severed = true;
-                            _hands.TryDrop(user, limb, checkActionBlocker: false);
-                            _anatomy.AttachPart(ent, limb, anatomy, heldPart);
+                            limb = usedLimb;
+                            heldPart = usedPart;
+                        }
+                        else if (FindHeldLimb(ent, user, attachId, out var foundLimb) == SurgeryFailure.None
+                                 && TryComp<MedicalPartComponent>(foundLimb, out var foundPart))
+                        {
+                            limb = foundLimb;
+                            heldPart = foundPart;
+                        }
+                        else
+                        {
+                            _popup.PopupEntity(Loc.GetString("vg-surgery-need-part"), ent, user);
+                            break;
+                        }
+
+                        var attachResult = _anatomy.TryAttachPart(ent, limb, anatomy, heldPart, out _);
+                        if (attachResult == AttachPartFailure.None)
+                        {
+                            _popup.PopupEntity(Loc.GetString("vg-surgery-attached",
+                                ("part", Loc.GetString($"vg-anatomy-part-{attachId.Id.ToLowerInvariant()}"))), ent, user);
+                        }
+                        else
+                        {
+                            _popup.PopupEntity(Loc.GetString("vg-surgery-wrong-part"), ent, user);
                         }
                     }
                     break;
@@ -574,33 +779,37 @@ public sealed partial class SurgerySystem : EntitySystem
         }
     }
 
-    private bool TryGetTool(EntityUid user, ProtoId<SurgeryToolKindPrototype>? required, out EntityUid tool)
-    {
-        tool = default;
-        if (!_hands.TryGetActiveItem(user, out var held) || held is not { } heldUid)
-            return false;
-
-        if (!TryComp<VGSurgeryToolComponent>(heldUid, out var toolComp))
-            return false;
-
-        if (required is { } kind && toolComp.Kind != kind)
-            return false;
-
-        tool = heldUid;
-        return true;
-    }
-
     private bool TryGetHeldOrganOfCategory(EntityUid user, ProtoId<OrganCategoryPrototype> category, out EntityUid organ)
     {
         organ = default;
-        if (!_hands.TryGetActiveItem(user, out var held) || held is not { } heldUid)
-            return false;
 
-        if (!TryComp<OrganComponent>(heldUid, out var organComp) || organComp.Category != category)
-            return false;
+        // The active hand wins, but the item may be held in the other hand (for example while a
+        // hemostat is active). Both hands are therefore considered.
+        if (_hands.TryGetActiveItem(user, out var held) && held is { } activeUid
+            && IsOrganOfCategory(activeUid, category))
+        {
+            organ = activeUid;
+            return true;
+        }
 
-        organ = heldUid;
-        return true;
+        foreach (var handItem in _hands.EnumerateHeld(user))
+        {
+            if (handItem == held)
+                continue;
+
+            if (IsOrganOfCategory(handItem, category))
+            {
+                organ = handItem;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsOrganOfCategory(EntityUid item, ProtoId<OrganCategoryPrototype> category)
+    {
+        return TryComp<OrganComponent>(item, out var organComp) && organComp.Category == category;
     }
 
     private bool IsPatientLying(EntityUid body)
@@ -609,11 +818,6 @@ public sealed partial class SurgerySystem : EntitySystem
             return true;
 
         return !TryComp<StandingStateComponent>(body, out _) || _standing.IsDown(body);
-    }
-
-    private bool IsInRange(EntityUid user, EntityUid body)
-    {
-        return _interaction.InRangeUnobstructed(user, body, popup: true);
     }
 
     private bool PartHasDamageGroup(MedicalPartComponent part, ProtoId<DamageGroupPrototype> groupId)
@@ -727,98 +931,36 @@ public sealed partial class SurgerySystem : EntitySystem
         foreach (var part in _proto.EnumeratePrototypes<AnatomyPartPrototype>().OrderBy(p => p.ID))
         {
             var present = _anatomy.TryGetPart(body, part.ID, out var organ);
-            var supported = present || _anatomy.IsPartSupported(body, part.ID);
-            if (!supported)
+            if (!present && !_anatomy.IsPartSupported(body, part.ID))
                 continue;
 
             var health = 0f;
             var bleeding = false;
             MedicalPartComponent? partComp = null;
-            if (present && TryComp<MedicalPartComponent>(organ, out partComp))
+            if (present && TryComp(organ, out partComp))
             {
                 health = partComp.MaxIntegrity > 0f ? partComp.Integrity / partComp.MaxIntegrity : 0f;
                 bleeding = partComp.BleedRate > 0f && !partComp.BleedSuppressed;
             }
 
-            var procedures = new List<string>();
-            var nextSteps = new Dictionary<string, int>();
-
-            foreach (var procedure in _proto.EnumeratePrototypes<SurgeryProcedurePrototype>().OrderBy(p => p.Priority))
+            var procedures = new List<SurgeryProcedureEntry>();
+            if (present && partComp != null)
             {
-                if (procedure.TargetParts.Count > 0 && !procedure.TargetParts.Contains(part.ID))
-                    continue;
-
-                if (present)
+                foreach (var procedure in _proto.EnumeratePrototypes<SurgeryProcedurePrototype>().OrderBy(p => p.Priority))
                 {
-                    if (procedure.RequiresSevered)
+                    if (procedure.TargetParts.Count > 0 && !procedure.TargetParts.Contains(part.ID))
                         continue;
 
-                    if (procedure.RequiresBleeding
-                        && (partComp == null || partComp.BleedRate <= 0f || partComp.BleedSuppressed))
+                    if (!ProcedureAnatomyAllowed(body, part, procedure, out _))
                         continue;
 
-                    if (procedure.RequiresFractured && (partComp == null || !partComp.Fractured))
+                    var next = GetNextStep(partComp, procedure, body, part);
+                    if (next < 0)
                         continue;
 
-                    if (procedure.RequiresDamaged
-                        && (partComp == null || partComp.Damage.GetTotal() <= 0))
-                        continue;
-
-                    if (procedure.RequiresAnyPartDamaged && !AnyPartDamaged(body))
-                        continue;
-
-                    if (procedure.RequiredDamageGroup is { } requiredGroup)
-                    {
-                        if (procedure.RequiresAnyPartDamaged)
-                        {
-                            if (!AnyPartHasDamageGroup(body, requiredGroup))
-                                continue;
-                        }
-                        else if (partComp == null || !PartHasDamageGroup(partComp, requiredGroup))
-                        {
-                            continue;
-                        }
-                    }
-
-                    if (procedure.AttachPart is { } attachId)
-                    {
-                        if (_anatomy.TryGetPart(body, attachId, out _)
-                            || !_anatomy.IsPartSupported(body, attachId))
-                            continue;
-                    }
-
-                    if (partComp != null)
-                    {
-                        var next = GetNextStep(partComp, procedure, body, part);
-                        if (next < 0)
-                            continue;
-
-                        nextSteps[procedure.ID] = next;
-                    }
-                    else
-                    {
-                        nextSteps[procedure.ID] = 0;
-                    }
-
-                    if (procedure.OrganCategory is { } category)
-                    {
-                        if (procedure.RequiresOrganPresent
-                            && !_anatomy.TryGetOrganInPart(body, part.ID, category, out _))
-                            continue;
-
-                        if (procedure.RequiresHeldOrgan
-                            && !TryGetHeldOrganOfCategory(user, category, out _))
-                            continue;
-                    }
+                    var failure = ValidateStep(body, part, procedure, next, user, out _, out _);
+                    procedures.Add(new SurgeryProcedureEntry(procedure.ID, next, failure == SurgeryFailure.None, failure));
                 }
-                else
-                {
-                    if (!procedure.RequiresSevered || procedure.RequiresAttached)
-                        continue;
-
-                }
-
-                procedures.Add(procedure.ID);
             }
 
             if (procedures.Count == 0)
@@ -826,7 +968,7 @@ public sealed partial class SurgerySystem : EntitySystem
 
             parts.Add(new SurgeryPartEntry(part.ID, present, !present, health, bleeding,
                 _anatomy.GetDollState(body, part.ID), part.DollLayer, part.ExtraDollStates, procedures,
-                partComp?.SurgeryState ?? SurgeryStateFlags.None, partComp?.Fractured ?? false, nextSteps));
+                partComp?.SurgeryState ?? SurgeryStateFlags.None, partComp?.Fractured ?? false));
         }
 
         return parts;

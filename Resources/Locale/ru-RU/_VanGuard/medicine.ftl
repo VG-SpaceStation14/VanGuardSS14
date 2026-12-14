@@ -96,6 +96,11 @@ vg-surgery-step-done = Шаг завершён: { $step }
 vg-surgery-severed = { $part } отчленена
 vg-surgery-attached = { $part } пришита
 vg-surgery-wrong-part = Это не та часть
+vg-surgery-need-organ = Нужен подходящий орган в руке
+vg-surgery-too-far = Слишком далеко
+vg-surgery-cannot-interact = Вы не можете взаимодействовать с пациентом
+vg-surgery-nothing-to-treat = Больше нечего обрабатывать
+vg-surgery-step-needs-limb = нужна часть: { $part }
 
 ## Blood
 vg-blood-a-positive = A+

@@ -627,9 +627,11 @@ public sealed class AnatomyMedicineTest : GameTest
             var attach = _proto.Index<SurgeryProcedurePrototype>(new ProtoId<SurgeryProcedurePrototype>("VGAttachArmLeft"));
             Assert.That(_anatomy.TryGetPart(mob, "Torso", out var torso), Is.True);
             var torsoPart = SEntMan.GetComponent<MedicalPartComponent>(torso);
-            Assert.That(_surgery.GetNextStep(torsoPart, attach), Is.EqualTo(-1));
+            Assert.That(_surgery.GetNextStep(torsoPart, attach), Is.EqualTo(0),
+                "the attach procedure must start with a real incision step");
             torsoPart.SurgeryState = SurgeryStateFlags.SkinOpen;
-            Assert.That(_surgery.GetNextStep(torsoPart, attach), Is.EqualTo(0));
+            Assert.That(_surgery.GetNextStep(torsoPart, attach), Is.EqualTo(1),
+                "after the incision the limb attachment step becomes the next step");
         });
     }
 

@@ -22,6 +22,22 @@ using Robust.Shared.Timing;
 namespace Content.Server._VanGuard.Medicine.Anatomy;
 
 /// <summary>
+///     Why <see cref="AnatomySystem.TryAttachPart"/> refused to reattach a limb.
+/// </summary>
+public enum AttachPartFailure : byte
+{
+    None,
+    NotSevered,
+    AlreadyAttached,
+    AlreadyPresent,
+    Unsupported,
+    WrongCategory,
+    ParentMissing,
+    NoBody,
+    InsertFailed,
+}
+
+/// <summary>
 ///     Builds and maintains the anatomical model of a body.
 /// </summary>
 /// <remarks>
@@ -726,23 +742,40 @@ public sealed partial class AnatomySystem : EntitySystem
     }
 
     /// <summary>
-    ///     Reattaches a severed organ to a body.
+    ///     Reattaches a severed organ to a body. The low-level boolean wrapper is kept for callers
+    ///     that only need success/failure; surgical code uses <see cref="TryAttachPart"/> to show a
+    ///     reason and to avoid changing any state when the reattachment is invalid.
     /// </summary>
     public bool AttachPart(EntityUid body, EntityUid organ, MedicalAnatomyComponent anatomy, MedicalPartComponent part)
     {
-        if (!part.Severed)
-            return false;
+        return TryAttachPart(body, organ, anatomy, part, out _) == AttachPartFailure.None;
+    }
+
+    /// <summary>
+    ///     Validates and reattaches a severed organ. Nothing is modified when validation fails.
+    /// </summary>
+    public AttachPartFailure TryAttachPart(
+        EntityUid body,
+        EntityUid organ,
+        MedicalAnatomyComponent anatomy,
+        MedicalPartComponent part,
+        out EntityUid? parent)
+    {
+        parent = null;
+
+        var failure = CanAttachPart(body, organ, part);
+        if (failure != AttachPartFailure.None)
+            return failure;
 
         if (!TryComp<BodyComponent>(body, out var bodyComp) || bodyComp.Organs == null)
-            return false;
+            return AttachPartFailure.NoBody;
 
         var proto = _proto.Index(part.Part);
-        EntityUid? parent = null;
         if (proto.Parent is { } parentPart)
         {
             // A hand cannot be reattached while its arm is missing.
             if (!TryGetPart(body, parentPart, out var parentOrgan))
-                return false;
+                return AttachPartFailure.ParentMissing;
 
             parent = parentOrgan;
         }
@@ -752,7 +785,7 @@ public sealed partial class AnatomySystem : EntitySystem
         }
 
         if (!_container.Insert(organ, bodyComp.Organs, containerXform: Transform(body)))
-            return false;
+            return AttachPartFailure.InsertFailed;
 
         if (parent is { } parentUid && HasComp<ParentOrganComponent>(parentUid) && HasComp<ChildOrganComponent>(organ))
             _relations.Relate(parentUid, organ);
@@ -775,7 +808,44 @@ public sealed partial class AnatomySystem : EntitySystem
 
         var attachedEv = new PartAttachedEvent(body, organ, part.Part);
         RaiseLocalEvent(body, ref attachedEv);
-        return true;
+        return AttachPartFailure.None;
+    }
+
+    /// <summary>
+    ///     Returns whether the organ may be attached to this body and slot. Checks the part is
+    ///     actually severed, not already in a body, matches the organ category, is supported by
+    ///     the body's species and has a present parent part.
+    /// </summary>
+    public AttachPartFailure CanAttachPart(EntityUid body, EntityUid organ, MedicalPartComponent part)
+    {
+        if (!part.Severed)
+            return AttachPartFailure.NotSevered;
+
+        if (!TryComp<OrganComponent>(organ, out var organComp))
+            return AttachPartFailure.WrongCategory;
+
+        if (organComp.Body != null)
+            return AttachPartFailure.AlreadyAttached;
+
+        if (!_proto.TryIndex(part.Part, out var proto))
+            return AttachPartFailure.WrongCategory;
+
+        if (organComp.Category is { } category && category != proto.Category)
+            return AttachPartFailure.WrongCategory;
+
+        if (!TryComp<BodyComponent>(body, out var bodyComp) || bodyComp.Organs == null)
+            return AttachPartFailure.NoBody;
+
+        if (!IsPartSupported(body, part.Part))
+            return AttachPartFailure.Unsupported;
+
+        if (TryGetPart(body, part.Part, out _))
+            return AttachPartFailure.AlreadyPresent;
+
+        if (proto.Parent is { } parentPart && !TryGetPart(body, parentPart, out _))
+            return AttachPartFailure.ParentMissing;
+
+        return AttachPartFailure.None;
     }
 
     private void RestoreSeveredChildren(

@@ -744,6 +744,7 @@
   - Torso
   attachPart: ArmLeft
   steps:
+  - VGStepIncision
   - VGStepAttachArmLeft
   - VGStepCloseIncision
 
@@ -769,6 +770,7 @@
   - Torso
   attachPart: ArmRight
   steps:
+  - VGStepIncision
   - VGStepAttachArmRight
   - VGStepCloseIncision
 
@@ -794,6 +796,7 @@
   - ArmLeft
   attachPart: HandLeft
   steps:
+  - VGStepIncision
   - VGStepAttachHandLeft
   - VGStepCloseIncision
 
@@ -819,6 +822,7 @@
   - ArmRight
   attachPart: HandRight
   steps:
+  - VGStepIncision
   - VGStepAttachHandRight
   - VGStepCloseIncision
 
@@ -844,6 +848,7 @@
   - Torso
   attachPart: LegLeft
   steps:
+  - VGStepIncision
   - VGStepAttachLegLeft
   - VGStepCloseIncision
 
@@ -869,6 +874,7 @@
   - Torso
   attachPart: LegRight
   steps:
+  - VGStepIncision
   - VGStepAttachLegRight
   - VGStepCloseIncision
 
@@ -894,6 +900,7 @@
   - LegLeft
   attachPart: FootLeft
   steps:
+  - VGStepIncision
   - VGStepAttachFootLeft
   - VGStepCloseIncision
 
@@ -919,6 +926,7 @@
   - LegRight
   attachPart: FootRight
   steps:
+  - VGStepIncision
   - VGStepAttachFootRight
   - VGStepCloseIncision
 
@@ -944,6 +952,7 @@
   - Torso
   attachPart: Tail
   steps:
+  - VGStepIncision
   - VGStepAttachTail
   - VGStepCloseIncision
 
@@ -969,5 +978,6 @@
   - Torso
   attachPart: Wing
   steps:
+  - VGStepIncision
   - VGStepAttachWing
   - VGStepCloseIncision

@@ -1,5 +1,6 @@
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.DoAfter;
+using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 
@@ -9,6 +10,69 @@ namespace Content.Shared._VanGuard.Medicine.Surgery;
 public enum SurgeryUiKey : byte
 {
     Key,
+}
+
+/// <summary>
+///     Reason a surgical step or procedure cannot be performed now. The enum is sent to the
+///     client so the window can explain why the next step is disabled; the server still re-checks
+///     the real conditions before and after every do-after.
+/// </summary>
+[Serializable, NetSerializable]
+public enum SurgeryFailure : byte
+{
+    None,
+    Invalid,
+    Unavailable,
+    NeedLying,
+    TooFar,
+    CannotInteract,
+    NeedTool,
+    NeedLimb,
+    WrongLimb,
+    NeedOrgan,
+    WrongStep,
+    NotNeeded,
+}
+
+public static class SurgeryFailureHelper
+{
+    public static LocId GetMessage(SurgeryFailure failure)
+    {
+        return failure switch
+        {
+            SurgeryFailure.NeedLying => "vg-surgery-need-lying",
+            SurgeryFailure.TooFar => "vg-surgery-too-far",
+            SurgeryFailure.CannotInteract => "vg-surgery-cannot-interact",
+            SurgeryFailure.NeedTool => "vg-surgery-need-tool",
+            SurgeryFailure.NeedLimb => "vg-surgery-need-part",
+            SurgeryFailure.WrongLimb => "vg-surgery-wrong-part",
+            SurgeryFailure.NeedOrgan => "vg-surgery-need-organ",
+            SurgeryFailure.WrongStep => "vg-surgery-step-wrong-state",
+            SurgeryFailure.NotNeeded => "vg-surgery-nothing-to-treat",
+            _ => "vg-surgery-invalid",
+        };
+    }
+}
+
+/// <summary>
+///     A procedure offered for a part, with the next physical step and whether that step can be
+///     started with the current tool/limb in hand.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class SurgeryProcedureEntry
+{
+    public readonly string Procedure;
+    public readonly int NextStep;
+    public readonly bool StepAvailable;
+    public readonly SurgeryFailure StepFailure;
+
+    public SurgeryProcedureEntry(string procedure, int nextStep, bool stepAvailable, SurgeryFailure stepFailure)
+    {
+        Procedure = procedure;
+        NextStep = nextStep;
+        StepAvailable = stepAvailable;
+        StepFailure = stepFailure;
+    }
 }
 
 /// <summary>
@@ -25,14 +89,13 @@ public sealed class SurgeryPartEntry
     public readonly string? DollState;
     public readonly int DollLayer;
     public readonly List<string> ExtraDollStates;
-    public readonly List<string> Procedures;
+    public readonly List<SurgeryProcedureEntry> Procedures;
     public readonly SurgeryStateFlags State;
     public readonly bool Fractured;
-    public readonly Dictionary<string, int> NextSteps;
 
     public SurgeryPartEntry(string part, bool present, bool severed, float health, bool bleeding,
-        string? dollState, int dollLayer, List<string> extraDollStates, List<string> procedures,
-        SurgeryStateFlags state, bool fractured, Dictionary<string, int> nextSteps)
+        string? dollState, int dollLayer, List<string> extraDollStates, List<SurgeryProcedureEntry> procedures,
+        SurgeryStateFlags state, bool fractured)
     {
         Part = part;
         Present = present;
@@ -45,7 +108,6 @@ public sealed class SurgeryPartEntry
         Procedures = procedures;
         State = state;
         Fractured = fractured;
-        NextSteps = nextSteps;
     }
 }
 

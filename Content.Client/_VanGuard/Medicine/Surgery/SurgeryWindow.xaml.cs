@@ -156,14 +156,19 @@ public sealed partial class SurgeryWindow : DefaultWindow
         if (part == null)
             return;
 
-        foreach (var procedureId in part.Procedures)
+        foreach (var entry in part.Procedures)
         {
+            var procedureId = entry.Procedure;
             if (!_prototypes.TryIndex(procedureId, out SurgeryProcedurePrototype? procedure))
                 continue;
 
+            var procedureText = Loc.GetString(procedure.Name);
+            if (!entry.StepAvailable)
+                procedureText += $" — {Loc.GetString(SurgeryFailureHelper.GetMessage(entry.StepFailure))}";
+
             var button = new Button
             {
-                Text = Loc.GetString(procedure.Name),
+                Text = procedureText,
                 HorizontalExpand = true,
             };
 
@@ -205,9 +210,10 @@ public sealed partial class SurgeryWindow : DefaultWindow
             || !_prototypes.TryIndex(_procedure, out SurgeryProcedurePrototype? procedure))
             return;
 
-        _ = part.NextSteps.TryGetValue(_procedure, out var nextStep);
-        if (!part.NextSteps.ContainsKey(_procedure))
-            nextStep = -1;
+        var selectedEntry = part.Procedures.FirstOrDefault(entry => entry.Procedure == _procedure);
+        var nextStep = selectedEntry?.NextStep ?? -1;
+        var stepAvailable = selectedEntry?.StepAvailable ?? false;
+        var stepFailure = selectedEntry?.StepFailure ?? SurgeryFailure.Unavailable;
 
         for (var i = 0; i < procedure.Steps.Count; i++)
         {
@@ -218,14 +224,15 @@ public sealed partial class SurgeryWindow : DefaultWindow
             var toolName = step.Tool is { } toolId
                            && _prototypes.TryIndex(toolId, out SurgeryToolKindPrototype? toolKind)
                 ? $" — {Loc.GetString(toolKind.Name)}"
-                : string.Empty;
+                : GetAttachRequirement(step);
+
             var complete = nextStep < 0 || i < nextStep;
             var next = i == nextStep;
             var button = new Button
             {
                 Text = $"{i + 1}. {Loc.GetString(step.Name)}{toolName}",
                 HorizontalExpand = true,
-                Disabled = !next,
+                Disabled = !next || !stepAvailable,
                 Modulate = complete ? Color.Green : Color.White,
             };
 
@@ -234,7 +241,33 @@ public sealed partial class SurgeryWindow : DefaultWindow
             var selectedPart = part.Part;
             button.OnPressed += _ => ProcedureSelected?.Invoke(selectedPart, selectedProcedure, index);
             AddChoice(Steps, GetToolIcon(step.Tool), button);
+
+            if (next && !stepAvailable)
+            {
+                Steps.AddChild(new Label
+                {
+                    Text = Loc.GetString(SurgeryFailureHelper.GetMessage(stepFailure)),
+                    FontColorOverride = Color.FromHex("#fca5a5"),
+                    Margin = new Thickness(38, 0, 0, 4),
+                });
+            }
         }
+    }
+
+    private string GetAttachRequirement(SurgeryStepPrototype step)
+    {
+        foreach (var effectId in step.Effects)
+        {
+            if (!_prototypes.TryIndex(effectId, out SurgeryEffectPrototype? effect)
+                || effect.Kind != SurgeryEffectKind.AttachLimb
+                || effect.AttachPart is not { } attachPart)
+                continue;
+
+            var partName = Loc.GetString($"vg-anatomy-part-{attachPart.Id.ToLowerInvariant()}");
+            return $" — {Loc.GetString("vg-surgery-step-needs-limb", ("part", partName))}";
+        }
+
+        return string.Empty;
     }
 
     private Texture? GetToolIcon(ProtoId<SurgeryToolKindPrototype>? toolId)
