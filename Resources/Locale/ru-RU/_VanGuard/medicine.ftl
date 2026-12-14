@@ -26,13 +26,11 @@ vg-surgery-step-close = ушивание
 vg-surgery-step-clamp = зажим сосудов
 vg-surgery-step-cavity = вскрытие полости
 vg-surgery-step-saw = отпиливание
-vg-surgery-step-attach = пришивание
 vg-surgery-open-incision = разрез
 vg-surgery-close-incision = закрыть разрез
 vg-surgery-clamp-bleeders = зажать кровотечение
 vg-surgery-open-cavity = вскрыть полость
 vg-surgery-amputate = ампутация
-vg-surgery-reattach = пришить конечность
 
 ## Surgery messages
 vg-surgery-step-remove-organ = извлечение органа
@@ -166,3 +164,19 @@ ent-VGBoneSetter = костоправ
 ent-VGBoneSetterDesc = Хирургический инструмент для вправления переломов.
 ent-VGSurgicalTending = хирургические повязки
 ent-VGSurgicalTendingDesc = Стерильные повязки для обработки тяжёлых тупых ран и ожогов.
+
+vg-surgery-step-tend-all-brute = обработка всех тупых ран
+vg-surgery-step-tend-all-burn = обработка всех ожогов
+vg-surgery-tend-all-brute = обработать все тупые раны
+vg-surgery-tend-all-burn = обработать все ожоги
+vg-surgery-step-attach-limb = присоединить конечность
+vg-surgery-attach-armleft = прикрепить левую руку
+vg-surgery-attach-armright = прикрепить правую руку
+vg-surgery-attach-handleft = прикрепить левую кисть
+vg-surgery-attach-handright = прикрепить правую кисть
+vg-surgery-attach-legleft = прикрепить левую ногу
+vg-surgery-attach-legright = прикрепить правую ногу
+vg-surgery-attach-footleft = прикрепить левую стопу
+vg-surgery-attach-footright = прикрепить правую стопу
+vg-surgery-attach-tail = прикрепить хвост
+vg-surgery-attach-wing = прикрепить крыло

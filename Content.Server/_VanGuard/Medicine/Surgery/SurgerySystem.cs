@@ -238,13 +238,6 @@ public sealed partial class SurgerySystem : EntitySystem
                 return false;
         }
 
-        if (procedure.RequiresHeldPart && !TryGetHeldOrgan(user, part, out _))
-            return false;
-
-        if (procedure.RequiresHeldPart && part.Parent is { } parentPart
-            && !_anatomy.TryGetPart(body, parentPart, out _))
-            return false;
-
         if (procedure.RequiresFractured
             && (!TryComp<MedicalPartComponent>(organ, out var fracturedPart) || !fracturedPart.Fractured))
             return false;
@@ -258,6 +251,17 @@ public sealed partial class SurgerySystem : EntitySystem
                 || bleedingPart.BleedRate <= 0f
                 || bleedingPart.BleedSuppressed))
             return false;
+
+        if (procedure.RequiresAnyPartDamaged && !AnyPartDamaged(body))
+            return false;
+
+        if (procedure.AttachPart is { } attachId)
+        {
+            if (_anatomy.TryGetPart(body, attachId, out _)
+                || !_anatomy.IsPartSupported(body, attachId)
+                || !TryGetHeldOrganOfCategory(user, _proto.Index(attachId).Category, out _))
+                return false;
+        }
 
         if (procedure.OrganCategory is { } category)
         {
@@ -369,16 +373,34 @@ public sealed partial class SurgerySystem : EntitySystem
                     break;
 
                 case SurgeryEffectKind.StopBleeding:
+                    if (effect.AllParts)
+                    {
+                        foreach (var (_, partOrgan, partState) in _anatomy.EnumerateParts(ent))
+                        {
+                            partState.BleedRate = 0f;
+                            partState.BleedSuppressed = true;
+                            Dirty(partOrgan, partState);
+                        }
+
+                        break;
+                    }
+
                     if (!hasOrgan)
                         break;
+
                     partComp!.BleedRate = 0f;
                     partComp.BleedSuppressed = true;
                     Dirty(currentOrgan, partComp);
                     break;
 
                 case SurgeryEffectKind.TendWounds:
-                    if (!effect.Damage.Empty)
-                        _anatomyDamage.TryChangePartDamage(ent, part.ID, -effect.Damage, user);
+                    if (effect.Damage.Empty)
+                        break;
+
+                    if (effect.AllParts)
+                        _anatomyDamage.TryHealAllParts(ent, effect.Damage);
+                    else
+                        _anatomyDamage.TryChangePartDamage(ent, part.ID, effect.Damage, user);
                     break;
 
                 case SurgeryEffectKind.Damage:
@@ -442,16 +464,21 @@ public sealed partial class SurgerySystem : EntitySystem
 
                     break;
 
-                case SurgeryEffectKind.AttachPart:
-                    if (TryGetHeldOrgan(user, part, out var held))
+                case SurgeryEffectKind.AttachLimb:
+                    if (effect.AttachPart is { } attachId)
                     {
-                        var heldPart = EnsureComp<MedicalPartComponent>(held);
-                        heldPart.Part = part.ID;
-                        heldPart.Severed = true;
-                        _hands.TryDrop(user, held, checkActionBlocker: false);
-                        _anatomy.AttachPart(ent, held, anatomy, heldPart);
+                        var attachProto = _proto.Index(attachId);
+                        if (TryGetHeldOrganOfCategory(user, attachProto.Category, out var limb))
+                        {
+                            var heldPart = EnsureComp<MedicalPartComponent>(limb);
+                            heldPart.Part = attachProto.ID;
+                            heldPart.Severed = true;
+                            _hands.TryDrop(user, limb, checkActionBlocker: false);
+                            _anatomy.AttachPart(ent, limb, anatomy, heldPart);
+                        }
                     }
                     break;
+
             }
         }
     }
@@ -505,22 +532,6 @@ public sealed partial class SurgerySystem : EntitySystem
         return true;
     }
 
-    private bool TryGetHeldOrgan(EntityUid user, AnatomyPartPrototype part, out EntityUid organ)
-    {
-        organ = default;
-        if (!_hands.TryGetActiveItem(user, out var held) || held is not { } heldUid)
-            return false;
-
-        if (!TryComp<Content.Shared.Body.OrganComponent>(heldUid, out var organComp))
-            return false;
-
-        if (organComp.Category != part.Category)
-            return false;
-
-        organ = heldUid;
-        return true;
-    }
-
     private bool TryGetHeldOrganOfCategory(EntityUid user, ProtoId<OrganCategoryPrototype> category, out EntityUid organ)
     {
         organ = default;
@@ -545,6 +556,17 @@ public sealed partial class SurgerySystem : EntitySystem
     private bool IsInRange(EntityUid user, EntityUid body)
     {
         return _interaction.InRangeUnobstructed(user, body, popup: true);
+    }
+
+    private bool AnyPartDamaged(EntityUid body)
+    {
+        foreach (var (_, _, part) in _anatomy.EnumerateParts(body))
+        {
+            if (part.Damage.GetTotal() > 0)
+                return true;
+        }
+
+        return false;
     }
 
     public int GetNextStep(MedicalPartComponent part, SurgeryProcedurePrototype procedure)
@@ -591,7 +613,7 @@ public sealed partial class SurgerySystem : EntitySystem
 
                 if (present)
                 {
-                    if (procedure.RequiresSevered || procedure.RequiresHeldPart)
+                    if (procedure.RequiresSevered)
                         continue;
 
                     if (procedure.RequiresBleeding
@@ -604,6 +626,17 @@ public sealed partial class SurgerySystem : EntitySystem
                     if (procedure.RequiresDamaged
                         && (partComp == null || partComp.Damage.GetTotal() <= 0))
                         continue;
+
+                    if (procedure.RequiresAnyPartDamaged && !AnyPartDamaged(body))
+                        continue;
+
+                    if (procedure.AttachPart is { } attachId)
+                    {
+                        if (_anatomy.TryGetPart(body, attachId, out _)
+                            || !_anatomy.IsPartSupported(body, attachId)
+                            || !TryGetHeldOrganOfCategory(user, _proto.Index(attachId).Category, out _))
+                            continue;
+                    }
 
                     if (partComp != null)
                     {
@@ -634,8 +667,6 @@ public sealed partial class SurgerySystem : EntitySystem
                     if (!procedure.RequiresSevered || procedure.RequiresAttached)
                         continue;
 
-                    if (procedure.RequiresHeldPart && !TryGetHeldOrgan(user, part, out _))
-                        continue;
                 }
 
                 procedures.Add(procedure.ID);

@@ -594,4 +594,33 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_surgery.GetNextStep(part, amputate), Is.EqualTo(1));
         });
     }
+
+    [Test]
+    public async Task TendAllHealsEveryLimbAndAttachUnlocksAfterIncision()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var blunt = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt");
+            var damage = new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(20));
+            Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
+            Assert.That(_damage.TryChangePartDamage(mob, "LegLeft", damage), Is.True);
+
+            var heal = new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(-10));
+            Assert.That(_damage.TryHealAllParts(mob, heal), Is.True);
+
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            Assert.That(_anatomy.TryGetPart(mob, "LegLeft", out var leg), Is.True);
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(arm).Damage.GetTotal().Float(), Is.EqualTo(10f).Within(0.01f));
+            Assert.That(SEntMan.GetComponent<MedicalPartComponent>(leg).Damage.GetTotal().Float(), Is.EqualTo(10f).Within(0.01f));
+
+            var attach = _proto.Index<SurgeryProcedurePrototype>(new ProtoId<SurgeryProcedurePrototype>("VGAttachArmLeft"));
+            Assert.That(_anatomy.TryGetPart(mob, "Torso", out var torso), Is.True);
+            var torsoPart = SEntMan.GetComponent<MedicalPartComponent>(torso);
+            Assert.That(_surgery.GetNextStep(torsoPart, attach), Is.EqualTo(-1));
+            torsoPart.SurgeryState = SurgeryStateFlags.SkinOpen;
+            Assert.That(_surgery.GetNextStep(torsoPart, attach), Is.EqualTo(0));
+        });
+    }
 }

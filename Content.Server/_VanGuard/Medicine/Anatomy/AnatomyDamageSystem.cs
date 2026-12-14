@@ -484,6 +484,28 @@ public sealed partial class AnatomyDamageSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Heals every attached part. Used by the torso-wide tending operations.
+    /// </summary>
+    public bool TryHealAllParts(EntityUid body, DamageSpecifier heal)
+    {
+        if (!_anatomy.EnsureAnatomy(body, out _))
+            return false;
+
+        var healed = false;
+        foreach (var (partId, _, part) in _anatomy.EnumerateParts(body))
+        {
+            if (part.Damage.GetTotal() <= 0)
+                continue;
+
+            // The caller passes negative damage (a heal), matching the data-driven values.
+            if (TryChangePartDamage(body, partId, heal))
+                healed = true;
+        }
+
+        return healed;
+    }
+
+    /// <summary>
     ///     Returns the most damaged attached part, used as a default target for healing.
     /// </summary>
     public bool TryGetMostDamagedPart(EntityUid body, out ProtoId<AnatomyPartPrototype> part)

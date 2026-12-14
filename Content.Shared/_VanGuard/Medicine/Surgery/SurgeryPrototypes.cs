@@ -112,12 +112,6 @@ public sealed partial class SurgeryProcedurePrototype : IPrototype
     [DataField]
     public bool RequiresAttached = true;
 
-    /// <summary>
-    ///     The procedure is only listed when the surgeon holds an organ of the target part.
-    /// </summary>
-    [DataField]
-    public bool RequiresHeldPart;
-
     /// <summary>Internal organ category involved in the procedure.</summary>
     [DataField]
     public ProtoId<OrganCategoryPrototype>? OrganCategory;
@@ -142,6 +136,16 @@ public sealed partial class SurgeryProcedurePrototype : IPrototype
     [DataField]
     public bool RequiresDamaged;
 
+    /// <summary>The procedure is only listed while any attached part has localized damage.</summary>
+    [DataField]
+    public bool RequiresAnyPartDamaged;
+
+    /// <summary>
+    ///     For attach procedures: the limb that is missing and will be attached at this parent part.
+    /// </summary>
+    [DataField]
+    public ProtoId<AnatomyPartPrototype>? AttachPart;
+
     [DataField]
     public List<ProtoId<SurgeryStepPrototype>> Steps = new();
 }
@@ -161,8 +165,6 @@ public enum SurgeryEffectKind : byte
     SetStates,
     /// <summary>Severs the part from the body.</summary>
     SeverPart,
-    /// <summary>Reattaches a held severed organ.</summary>
-    AttachPart,
     /// <summary>Plays an emote on the patient.</summary>
     Emote,
     /// <summary>Adds bleeding to the part and throws blood splatter.</summary>
@@ -175,6 +177,8 @@ public enum SurgeryEffectKind : byte
     InsertOrgan,
     /// <summary>Clears a fracture with a bone setter.</summary>
     SetFracture,
+    /// <summary>Attaches a missing limb to the target parent part.</summary>
+    AttachLimb,
 }
 
 /// <summary>
@@ -207,6 +211,14 @@ public sealed partial class SurgeryEffectPrototype : IPrototype
 
     [DataField]
     public string? Emote;
+
+    /// <summary>Apply a tending/stop-bleeding effect to every attached part.</summary>
+    [DataField]
+    public bool AllParts;
+
+    /// <summary>For attach effects: the limb being attached.</summary>
+    [DataField]
+    public ProtoId<AnatomyPartPrototype>? AttachPart;
 
     /// <summary>Organ category for <see cref="SurgeryEffectKind.RemoveOrgan"/> and InsertOrgan.</summary>
     [DataField]

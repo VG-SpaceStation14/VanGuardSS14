@@ -116,8 +116,19 @@
       Piercing: -10
 
 - type: vgSurgeryEffect
-  id: VGEffectTendBurn
+  id: VGEffectTendAllBrute
   kind: TendWounds
+  allParts: true
+  damage:
+    types:
+      Blunt: -10
+      Slash: -10
+      Piercing: -10
+
+- type: vgSurgeryEffect
+  id: VGEffectTendAllBurn
+  kind: TendWounds
+  allParts: true
   damage:
     types:
       Heat: -10
@@ -126,8 +137,14 @@
       Caustic: -5
 
 - type: vgSurgeryEffect
-  id: VGEffectAttachPart
-  kind: AttachPart
+  id: VGEffectTendBurn
+  kind: TendWounds
+  damage:
+    types:
+      Heat: -10
+      Shock: -10
+      Cold: -5
+      Caustic: -5
 
 - type: vgSurgeryStep
   id: VGStepIncision
@@ -181,14 +198,6 @@
   - VGEffectSeverPart
   - VGEffectAmputationBleed
   - VGEffectAmputationBloodloss
-
-- type: vgSurgeryStep
-  id: VGStepAttachLimb
-  name: vg-surgery-step-attach
-  tool: VGRetractor
-  duration: 5
-  effects:
-  - VGEffectAttachPart
 
 - type: vgSurgeryProcedure
   id: VGOpenIncision
@@ -267,27 +276,6 @@
   steps:
   - VGStepIncision
   - VGStepSawLimb
-
-- type: vgSurgeryProcedure
-  id: VGReattachLimb
-  name: vg-surgery-reattach
-  priority: 60
-  requiresAttached: false
-  requiresSevered: true
-  requiresHeldPart: true
-  targetParts:
-  - ArmLeft
-  - ArmRight
-  - HandLeft
-  - HandRight
-  - LegLeft
-  - LegRight
-  - FootLeft
-  - FootRight
-  - Tail
-  - Wing
-  steps:
-  - VGStepAttachLimb
 
 - type: vgSurgeryEffect
   id: VGEffectRemoveHeart
@@ -611,6 +599,24 @@
   - VGEffectStopBleeding
 
 - type: vgSurgeryStep
+  id: VGStepTendAllBrute
+  name: vg-surgery-step-tend-all-brute
+  tool: VGTending
+  duration: 4
+  effects:
+  - VGEffectTendAllBrute
+  - VGEffectStopBleeding
+
+- type: vgSurgeryStep
+  id: VGStepTendAllBurn
+  name: vg-surgery-step-tend-all-burn
+  tool: VGTending
+  duration: 4
+  effects:
+  - VGEffectTendAllBurn
+  - VGEffectStopBleeding
+
+- type: vgSurgeryStep
   id: VGStepTendBurn
   name: vg-surgery-step-tend-burn
   tool: VGTending
@@ -626,6 +632,26 @@
   requiresDamaged: true
   steps:
   - VGStepTendBrute
+
+- type: vgSurgeryProcedure
+  id: VGTendAllBrute
+  name: vg-surgery-tend-all-brute
+  priority: 4
+  targetParts:
+  - Torso
+  requiresAnyPartDamaged: true
+  steps:
+  - VGStepTendAllBrute
+
+- type: vgSurgeryProcedure
+  id: VGTendAllBurn
+  name: vg-surgery-tend-all-burn
+  priority: 5
+  targetParts:
+  - Torso
+  requiresAnyPartDamaged: true
+  steps:
+  - VGStepTendAllBurn
 
 - type: vgSurgeryProcedure
   id: VGTendBurn
@@ -677,3 +703,252 @@
   - Wing
   steps:
   - VGStepSutureIncision
+- type: vgSurgeryEffect
+  id: VGEffectAttachArmLeft
+  kind: AttachLimb
+  attachPart: ArmLeft
+
+- type: vgSurgeryStep
+  id: VGStepAttachArmLeft
+  name: vg-surgery-step-attach-limb
+  tool: VGRetractor
+  duration: 5
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectAttachArmLeft
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGAttachArmLeft
+  name: vg-surgery-attach-armleft
+  priority: 60
+  targetParts:
+  - Torso
+  attachPart: ArmLeft
+  steps:
+  - VGStepAttachArmLeft
+
+- type: vgSurgeryEffect
+  id: VGEffectAttachArmRight
+  kind: AttachLimb
+  attachPart: ArmRight
+
+- type: vgSurgeryStep
+  id: VGStepAttachArmRight
+  name: vg-surgery-step-attach-limb
+  tool: VGRetractor
+  duration: 5
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectAttachArmRight
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGAttachArmRight
+  name: vg-surgery-attach-armright
+  priority: 60
+  targetParts:
+  - Torso
+  attachPart: ArmRight
+  steps:
+  - VGStepAttachArmRight
+
+- type: vgSurgeryEffect
+  id: VGEffectAttachHandLeft
+  kind: AttachLimb
+  attachPart: HandLeft
+
+- type: vgSurgeryStep
+  id: VGStepAttachHandLeft
+  name: vg-surgery-step-attach-limb
+  tool: VGRetractor
+  duration: 5
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectAttachHandLeft
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGAttachHandLeft
+  name: vg-surgery-attach-handleft
+  priority: 60
+  targetParts:
+  - ArmLeft
+  attachPart: HandLeft
+  steps:
+  - VGStepAttachHandLeft
+
+- type: vgSurgeryEffect
+  id: VGEffectAttachHandRight
+  kind: AttachLimb
+  attachPart: HandRight
+
+- type: vgSurgeryStep
+  id: VGStepAttachHandRight
+  name: vg-surgery-step-attach-limb
+  tool: VGRetractor
+  duration: 5
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectAttachHandRight
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGAttachHandRight
+  name: vg-surgery-attach-handright
+  priority: 60
+  targetParts:
+  - ArmRight
+  attachPart: HandRight
+  steps:
+  - VGStepAttachHandRight
+
+- type: vgSurgeryEffect
+  id: VGEffectAttachLegLeft
+  kind: AttachLimb
+  attachPart: LegLeft
+
+- type: vgSurgeryStep
+  id: VGStepAttachLegLeft
+  name: vg-surgery-step-attach-limb
+  tool: VGRetractor
+  duration: 5
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectAttachLegLeft
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGAttachLegLeft
+  name: vg-surgery-attach-legleft
+  priority: 60
+  targetParts:
+  - Torso
+  attachPart: LegLeft
+  steps:
+  - VGStepAttachLegLeft
+
+- type: vgSurgeryEffect
+  id: VGEffectAttachLegRight
+  kind: AttachLimb
+  attachPart: LegRight
+
+- type: vgSurgeryStep
+  id: VGStepAttachLegRight
+  name: vg-surgery-step-attach-limb
+  tool: VGRetractor
+  duration: 5
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectAttachLegRight
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGAttachLegRight
+  name: vg-surgery-attach-legright
+  priority: 60
+  targetParts:
+  - Torso
+  attachPart: LegRight
+  steps:
+  - VGStepAttachLegRight
+
+- type: vgSurgeryEffect
+  id: VGEffectAttachFootLeft
+  kind: AttachLimb
+  attachPart: FootLeft
+
+- type: vgSurgeryStep
+  id: VGStepAttachFootLeft
+  name: vg-surgery-step-attach-limb
+  tool: VGRetractor
+  duration: 5
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectAttachFootLeft
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGAttachFootLeft
+  name: vg-surgery-attach-footleft
+  priority: 60
+  targetParts:
+  - LegLeft
+  attachPart: FootLeft
+  steps:
+  - VGStepAttachFootLeft
+
+- type: vgSurgeryEffect
+  id: VGEffectAttachFootRight
+  kind: AttachLimb
+  attachPart: FootRight
+
+- type: vgSurgeryStep
+  id: VGStepAttachFootRight
+  name: vg-surgery-step-attach-limb
+  tool: VGRetractor
+  duration: 5
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectAttachFootRight
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGAttachFootRight
+  name: vg-surgery-attach-footright
+  priority: 60
+  targetParts:
+  - LegRight
+  attachPart: FootRight
+  steps:
+  - VGStepAttachFootRight
+
+- type: vgSurgeryEffect
+  id: VGEffectAttachTail
+  kind: AttachLimb
+  attachPart: Tail
+
+- type: vgSurgeryStep
+  id: VGStepAttachTail
+  name: vg-surgery-step-attach-limb
+  tool: VGRetractor
+  duration: 5
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectAttachTail
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGAttachTail
+  name: vg-surgery-attach-tail
+  priority: 60
+  targetParts:
+  - Torso
+  attachPart: Tail
+  steps:
+  - VGStepAttachTail
+
+- type: vgSurgeryEffect
+  id: VGEffectAttachWing
+  kind: AttachLimb
+  attachPart: Wing
+
+- type: vgSurgeryStep
+  id: VGStepAttachWing
+  name: vg-surgery-step-attach-limb
+  tool: VGRetractor
+  duration: 5
+  requiredStates: SkinOpen
+  effects:
+  - VGEffectAttachWing
+  - VGEffectStopBleeding
+
+- type: vgSurgeryProcedure
+  id: VGAttachWing
+  name: vg-surgery-attach-wing
+  priority: 60
+  targetParts:
+  - Torso
+  attachPart: Wing
+  steps:
+  - VGStepAttachWing
