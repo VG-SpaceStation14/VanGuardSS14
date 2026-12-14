@@ -4,6 +4,8 @@ using Content.Shared.Humanoid;
 using System.Linq;
 using Content.Shared.Humanoid.Markings;
 using Robust.Client.GameObjects;
+using Robust.Shared.Containers;
+using Robust.Shared.Utility;
 using Robust.Shared.Prototypes;
 
 namespace Content.Client._VanGuard.Medicine.Anatomy;
@@ -15,6 +17,7 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
 {
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private SharedContainerSystem _containers = default!;
 
     public override void Update(float frameTime)
     {
@@ -83,6 +86,49 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
             }
         }
 
+        AddChildParts(ent, sprite, ref index);
         _sprite.LayerMapSet((ent, sprite), "VGSeveredBase", 0);
+    }
+
+    private void AddChildParts(Entity<MedicalPartComponent> parent, SpriteComponent sprite, ref int index)
+    {
+        if (!_containers.TryGetContainer(parent.Owner, "VGSeveredChildren", out var container))
+            return;
+
+        foreach (var child in container.ContainedEntities)
+        {
+            if (!TryComp<MedicalPartComponent>(child, out var childPart))
+                continue;
+
+            if (TryComp<VisualOrganComponent>(child, out var visual)
+                && visual.Data.RsiPath is { } rsi
+                && visual.Data.State is { } state
+                && AnatomyTextures.Get(rsi, state) is not null)
+            {
+                var layer = _sprite.AddLayer((parent, sprite),
+                    new SpriteSpecifier.Rsi(new ResPath(rsi), state));
+                _sprite.LayerSetColor((parent, sprite), layer,
+                    childPart.SeveredColor ?? visual.Profile.SkinColor);
+                _sprite.LayerMapSet((parent, sprite), $"VGSeveredChild{index++}", layer);
+            }
+
+            // Markings of the stored child (for example a tattoo on a hand).
+            foreach (var list in childPart.SeveredMarkings.Values)
+            {
+                foreach (var marking in list)
+                {
+                    if (!_proto.TryIndex(marking.MarkingId, out MarkingPrototype? proto))
+                        continue;
+
+                    for (var i = 0; i < proto.Sprites.Count; i++)
+                    {
+                        var layer = _sprite.AddLayer((parent, sprite), proto.Sprites[i].Sprite);
+                        _sprite.LayerSetColor((parent, sprite), layer,
+                            marking.MarkingColors.Count > i ? marking.MarkingColors[i] : Color.White);
+                        _sprite.LayerMapSet((parent, sprite), $"VGSeveredChild{index++}", layer);
+                    }
+                }
+            }
+        }
     }
 }
