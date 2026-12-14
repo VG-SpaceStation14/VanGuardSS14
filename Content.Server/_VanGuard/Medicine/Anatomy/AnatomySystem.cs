@@ -15,6 +15,7 @@ using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Inventory;
 using Content.Server._VanGuard.Medicine.Blood;
 using Robust.Shared.Containers;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -491,6 +492,8 @@ public sealed partial class AnatomySystem : EntitySystem
             if (!TryComp<MedicalPartComponent>(child, out var childPart) || childPart.Severed)
                 continue;
 
+            RememberSeveredVisual(anatomy, child, childPart);
+
             if (!_container.Remove(child, bodyComp.Organs, reparent: false))
                 continue;
 
@@ -514,6 +517,8 @@ public sealed partial class AnatomySystem : EntitySystem
             var childEv = new PartSeveredEvent(body, child, childPart.Part);
             RaiseLocalEvent(body, ref childEv);
         }
+
+        RememberSeveredVisual(anatomy, organ, part);
 
         if (!_container.Remove(organ, bodyComp.Organs, reparent: false))
             return false;
@@ -757,6 +762,7 @@ public sealed partial class AnatomySystem : EntitySystem
         part.Integrity = proto.MaxIntegrity;
         part.MaxIntegrity = proto.MaxIntegrity;
         part.SeveredColor = null;
+        anatomy.SeveredVisuals.Remove(part.Part);
         RemComp<SeveredLimbAnimationComponent>(organ);
 
         RestoreMarkings(body, part);
@@ -804,6 +810,7 @@ public sealed partial class AnatomySystem : EntitySystem
             childPart.BleedRate = 0f;
             childPart.BleedSuppressed = false;
             childPart.SeveredColor = null;
+            anatomy.SeveredVisuals.Remove(childPart.Part);
             RemComp<SeveredLimbAnimationComponent>(child);
 
             RestoreMarkings(body, childPart);
@@ -815,6 +822,38 @@ public sealed partial class AnatomySystem : EntitySystem
             var childEv = new PartAttachedEvent(body, child, childPart.Part);
             RaiseLocalEvent(body, ref childEv);
         }
+    }
+
+    /// <summary>
+    ///     Stores the sprite data the part had while attached. The client uses it to erase the
+    ///     clothing that would otherwise float over the missing limb and to list the limb as
+    ///     missing without depending on the severed organ being inside its PVS.
+    /// </summary>
+    private void RememberSeveredVisual(MedicalAnatomyComponent anatomy, EntityUid organ, MedicalPartComponent part)
+    {
+        if (!TryComp<VisualOrganComponent>(organ, out var visual))
+        {
+            anatomy.SeveredVisuals.Remove(part.Part);
+            return;
+        }
+
+        var data = visual.Data;
+        anatomy.SeveredVisuals[part.Part] = new PrototypeLayerData
+        {
+            Shader = data.Shader,
+            TexturePath = data.TexturePath,
+            RsiPath = data.RsiPath,
+            State = data.State,
+            Scale = data.Scale,
+            Rotation = data.Rotation,
+            Offset = data.Offset,
+            Visible = data.Visible,
+            Color = data.Color,
+            MapKeys = data.MapKeys,
+            RenderingStrategy = data.RenderingStrategy,
+            Cycle = data.Cycle,
+            Loop = data.Loop,
+        };
     }
 
     private void ClearMarkings(EntityUid body, MedicalPartComponent part)

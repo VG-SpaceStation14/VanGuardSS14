@@ -20,3 +20,14 @@ ent-VGSurgicalSuture = surgical suture
     .desc = A sterile needle and thread for closing surgical incisions.
 ent-VGBoneSetter = bone setter
     .desc = A surgical tool for setting broken bones.
+
+## Anatomy diagnostics
+vg-anatomy-status-missing = missing
+vg-anatomy-status-ok = ok
+vg-anatomy-status-light = light damage
+vg-anatomy-status-moderate = moderate damage
+vg-anatomy-status-severe = severe damage
+vg-anatomy-status-critical = critical damage
+vg-anatomy-status-bleeding = bleeding
+vg-anatomy-status-fractured = fractured
+vg-health-examine-header = [bold]Body parts:[/bold]

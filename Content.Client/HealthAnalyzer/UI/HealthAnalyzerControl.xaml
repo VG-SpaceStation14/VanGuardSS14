@@ -40,6 +40,9 @@
             <medicine:SpriteDollView Name="LimbDoll" MinSize="64 64" SetSize="64 64" />
             <!-- VG-Tweak End -->
         </GridContainer>
+        <!-- VG-Tweak Start: anatomical limb list -->
+        <RichTextLabel Name="LimbList" Margin="0 0 0 5" />
+        <!-- VG-Tweak End -->
     </BoxContainer>
 
     <controls:Separator Name="AlertsDivider" Visible="False" StyleClasses="LowDivider"/>

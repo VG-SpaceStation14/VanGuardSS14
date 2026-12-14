@@ -143,6 +143,13 @@ public sealed partial class AnatomyPartPrototype : IPrototype
     [DataField]
     public Vector2 TargetSize = new(8f, 8f);
 
+    /// <summary>
+    ///     Order in diagnostic lists (examine health, health analyzer, health doll report). Lower
+    ///     first; equal values fall back to the prototype id.
+    /// </summary>
+    [DataField]
+    public int DisplayOrder;
+
     public float GetSeverAt()
     {
         return SeverAt > 0f ? SeverAt : MaxIntegrity;

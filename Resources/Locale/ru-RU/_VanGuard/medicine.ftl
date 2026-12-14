@@ -12,6 +12,17 @@ vg-anatomy-part-footright = правая стопа
 vg-anatomy-part-tail = хвост
 vg-anatomy-part-wing = крылья
 
+## Anatomy diagnostics
+vg-anatomy-status-missing = отсутствует
+vg-anatomy-status-ok = в порядке
+vg-anatomy-status-light = лёгкие повреждения
+vg-anatomy-status-moderate = средние повреждения
+vg-anatomy-status-severe = тяжёлые повреждения
+vg-anatomy-status-critical = критические повреждения
+vg-anatomy-status-bleeding = кровотечение
+vg-anatomy-status-fractured = перелом
+vg-health-examine-header = [bold]Состояние частей тела:[/bold]
+
 ## Surgery tools
 vg-surgery-tool-scalpel = скальпель
 vg-surgery-tool-hemostat = гемостат

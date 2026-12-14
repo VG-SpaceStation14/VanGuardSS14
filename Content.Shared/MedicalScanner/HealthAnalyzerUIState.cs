@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Content.Shared._VanGuard.Medicine.Anatomy;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared.MedicalScanner;
@@ -14,6 +16,10 @@ public sealed class HealthAnalyzerUiState : BoundUserInterfaceState
     public bool ScanMode;
     public bool Bleeding;
     public bool Unrevivable;
+
+    // VG-Tweak Start: server-built anatomical report
+    public List<AnatomyPartStatus>? Anatomy;
+    // VG-Tweak End
 
     public HealthAnalyzerUiState() {}
 

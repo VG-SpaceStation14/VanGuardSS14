@@ -5,6 +5,7 @@
 - type: vgAnatomyPart
   id: Torso
   category: Torso
+  displayOrder: 20
   hitWeight: 40
   maxIntegrity: 100
   severable: false
@@ -18,6 +19,7 @@
 - type: vgAnatomyPart
   id: Head
   category: Head
+  displayOrder: 10
   parent: Torso
   fallback: Torso
   hitWeight: 12
@@ -33,6 +35,7 @@
 - type: vgAnatomyPart
   id: ArmLeft
   category: ArmLeft
+  displayOrder: 30
   parent: Torso
   fallback: Torso
   hitWeight: 8
@@ -45,6 +48,7 @@
 - type: vgAnatomyPart
   id: ArmRight
   category: ArmRight
+  displayOrder: 40
   parent: Torso
   fallback: Torso
   hitWeight: 8
@@ -57,6 +61,7 @@
 - type: vgAnatomyPart
   id: HandLeft
   category: HandLeft
+  displayOrder: 50
   parent: ArmLeft
   fallback: ArmLeft
   hitWeight: 4
@@ -69,6 +74,7 @@
 - type: vgAnatomyPart
   id: HandRight
   category: HandRight
+  displayOrder: 60
   parent: ArmRight
   fallback: ArmRight
   hitWeight: 4
@@ -81,6 +87,7 @@
 - type: vgAnatomyPart
   id: LegLeft
   category: LegLeft
+  displayOrder: 70
   parent: Torso
   fallback: Torso
   hitWeight: 10
@@ -93,6 +100,7 @@
 - type: vgAnatomyPart
   id: LegRight
   category: LegRight
+  displayOrder: 80
   parent: Torso
   fallback: Torso
   hitWeight: 10
@@ -105,6 +113,7 @@
 - type: vgAnatomyPart
   id: FootLeft
   category: FootLeft
+  displayOrder: 90
   parent: LegLeft
   fallback: LegLeft
   hitWeight: 5
@@ -117,6 +126,7 @@
 - type: vgAnatomyPart
   id: FootRight
   category: FootRight
+  displayOrder: 100
   parent: LegRight
   fallback: LegRight
   hitWeight: 5
@@ -129,6 +139,7 @@
 - type: vgAnatomyPart
   id: Tail
   category: Tail
+  displayOrder: 110
   parent: Torso
   fallback: Torso
   hitWeight: 2
@@ -149,6 +160,7 @@
 - type: vgAnatomyPart
   id: Wing
   category: Wing
+  displayOrder: 120
   parent: Torso
   fallback: Torso
   hitWeight: 1

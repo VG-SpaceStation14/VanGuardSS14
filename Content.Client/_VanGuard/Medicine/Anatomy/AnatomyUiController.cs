@@ -84,24 +84,54 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
             || bodyComp.Organs == null)
             return;
 
-        var lines = new List<string> { Loc.GetString("vg-health-report-title") };
+        var entries = new List<(ProtoId<AnatomyPartPrototype> Part, bool Present, float Integrity, float MaxIntegrity, bool Bleeding, bool Fractured)>();
+        var seen = new HashSet<string>();
 
         foreach (var organ in bodyComp.Organs.ContainedEntities)
         {
-            if (!EntityManager.TryGetComponent<MedicalPartComponent>(organ, out var part)
-                || !_proto.TryIndex(part.Part, out AnatomyPartPrototype? proto))
+            if (!EntityManager.TryGetComponent<MedicalPartComponent>(organ, out var part) || part.Severed)
                 continue;
 
-            var name = Loc.GetString($"vg-anatomy-part-{proto.ID.ToLowerInvariant()}");
-            var integrity = part.MaxIntegrity <= 0f ? 0f : part.Integrity / part.MaxIntegrity;
-            var bleeding = part.BleedRate > 0f && !part.BleedSuppressed
-                ? Loc.GetString("vg-health-report-bleeding")
-                : string.Empty;
+            entries.Add((part.Part, true, part.Integrity, part.MaxIntegrity,
+                part.BleedRate > 0f && !part.BleedSuppressed, part.Fractured));
+            seen.Add(part.Part.Id);
+        }
 
-            lines.Add(Loc.GetString("vg-health-report-line",
-                ("part", name),
-                ("integrity", (int) (integrity * 100f)),
-                ("bleeding", bleeding)));
+        if (EntityManager.TryGetComponent<MedicalAnatomyComponent>(mob, out var anatomy))
+        {
+            foreach (var partId in anatomy.SeveredVisuals.Keys)
+            {
+                if (!seen.Add(partId.Id))
+                    continue;
+
+                var proto = _proto.Index(partId);
+                entries.Add((partId, false, 0f, proto.MaxIntegrity, false, false));
+            }
+        }
+
+        entries.Sort((a, b) =>
+        {
+            var order = _proto.Index<AnatomyPartPrototype>(a.Part).DisplayOrder
+                .CompareTo(_proto.Index<AnatomyPartPrototype>(b.Part).DisplayOrder);
+            return order != 0 ? order : string.CompareOrdinal(a.Part.Id, b.Part.Id);
+        });
+
+        var lines = new List<string> { Loc.GetString("vg-health-report-title") };
+
+        foreach (var entry in entries)
+        {
+            var name = Loc.GetString($"vg-anatomy-part-{entry.Part.Id.ToLowerInvariant()}");
+            var condition = AnatomyData.GetCondition(entry.Present, entry.Integrity, entry.MaxIntegrity);
+            var line = entry.Present
+                ? $"{name}: {(entry.MaxIntegrity <= 0f ? 0 : (int) MathF.Round(Math.Clamp(entry.Integrity / entry.MaxIntegrity, 0f, 1f) * 100f))}% {Loc.GetString(AnatomyData.GetConditionLoc(condition))}"
+                : $"{name}: {Loc.GetString(AnatomyData.GetConditionLoc(condition))}";
+
+            if (entry.Bleeding)
+                line += $", {Loc.GetString("vg-anatomy-status-bleeding")}";
+            if (entry.Fractured)
+                line += $", {Loc.GetString("vg-anatomy-status-fractured")}";
+
+            lines.Add(line);
         }
 
         // Local-only message: rendered by the chat UI on this client, never sent to the server.

@@ -4,6 +4,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._VanGuard.Medicine.Anatomy;
 using Content.Server._VanGuard.Medicine.Surgery;
+using Content.Server.Medical.HealthAnalyzer;
 using Content.Shared._VanGuard.Medicine.Surgery;
 using Content.Server._VanGuard.Medicine.Blood;
 using Content.Shared._VanGuard.Medicine.Anatomy;
@@ -15,8 +16,12 @@ using Content.Shared.FixedPoint;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Preferences;
+using Content.Shared.HealthExaminable;
+using Content.Shared.MedicalScanner;
 using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
+using Robust.Shared.Utility;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Medicine;
@@ -31,6 +36,8 @@ public sealed class AnatomyMedicineTest : GameTest
     [SidedDependency(Side.Server)] private DamageableSystem _damageable = null!;
     [SidedDependency(Side.Server)] private IPrototypeManager _proto = null!;
     [SidedDependency(Side.Server)] private SurgerySystem _surgery = null!;
+    [SidedDependency(Side.Server)] private AnatomyStatusSystem _anatomyStatus = null!;
+    [SidedDependency(Side.Server)] private ServerHealthAnalyzerSystem _healthAnalyzer = null!;
 
     private async Task<EntityUid> SpawnMob(string prototype)
     {
@@ -648,4 +655,71 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_surgery.GetNextStep(part, tend, mob, armProto), Is.EqualTo(2), "seal after all brute damage is healed");
         });
     }
+    [Test]
+    public async Task DiagnosticSnapshotTracksSeveredAndReattachedLimbs()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_anatomyStatus.TryGetStatuses(mob, out var initial), Is.True);
+            Assert.That(initial.Single(s => s.Part == "ArmLeft").Present, Is.True);
+            Assert.That(initial.Any(s => s.Part == "HandLeft"), Is.True);
+            Assert.That(initial.Any(s => s.Part == "Tail"), Is.False,
+                "a human must not be reported with a tail this species cannot have");
+
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            Assert.That(_anatomy.SeverPart(mob, arm, anatomy, SEntMan.GetComponent<MedicalPartComponent>(arm)), Is.True);
+
+            Assert.That(_anatomyStatus.TryGetStatuses(mob, out var severed), Is.True);
+            Assert.That(severed.Single(s => s.Part == "ArmLeft").Present, Is.False, "a severed arm must be reported as missing");
+            Assert.That(severed.Single(s => s.Part == "HandLeft").Present, Is.False, "the hand goes with the arm");
+            Assert.That(anatomy.SeveredVisuals.ContainsKey("ArmLeft"), Is.True);
+            Assert.That(anatomy.SeveredVisuals.ContainsKey("HandLeft"), Is.True);
+            Assert.That(anatomy.SeveredVisuals["ArmLeft"].RsiPath, Is.Not.Null.And.Not.Empty,
+                "the missing limb sprite data must be kept for visual masking");
+
+            var analyzerState = _healthAnalyzer.GetHealthAnalyzerUiState(mob, true);
+            Assert.That(analyzerState.Anatomy, Is.Not.Null);
+            Assert.That(analyzerState.Anatomy!.Single(s => s.Part == "ArmLeft").Present, Is.False,
+                "the analyzer and the anatomy system must agree about missing limbs");
+
+            Assert.That(_anatomy.AttachPart(mob, arm, anatomy, SEntMan.GetComponent<MedicalPartComponent>(arm)), Is.True);
+            Assert.That(anatomy.SeveredVisuals.ContainsKey("ArmLeft"), Is.False);
+            Assert.That(anatomy.SeveredVisuals.ContainsKey("HandLeft"), Is.False);
+
+            Assert.That(_anatomyStatus.TryGetStatuses(mob, out var reattached), Is.True);
+            Assert.That(reattached.Single(s => s.Part == "ArmLeft").Present, Is.True);
+            Assert.That(reattached.Single(s => s.Part == "HandLeft").Present, Is.True);
+
+            analyzerState = _healthAnalyzer.GetHealthAnalyzerUiState(mob, true);
+            Assert.That(analyzerState.Anatomy!.Single(s => s.Part == "ArmLeft").Present, Is.True,
+                "the analyzer must refresh after reattachment");
+        });
+    }
+
+    [Test]
+    public async Task ExamineHealthListsPartsAndMissingLimbs()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            Assert.That(_anatomy.SeverPart(mob, arm, anatomy, SEntMan.GetComponent<MedicalPartComponent>(arm)), Is.True);
+
+            var healthExaminable = SEntMan.GetComponent<HealthExaminableComponent>(mob);
+            var damageable = SEntMan.GetComponent<Content.Shared.Damage.Components.DamageableComponent>(mob);
+            var markup = SEntMan.System<HealthExaminableSystem>()
+                .CreateMarkup(mob, healthExaminable, damageable)
+                .ToMarkup();
+
+            Assert.That(markup, Does.Contain(Loc.GetString("vg-health-examine-header")));
+            Assert.That(markup, Does.Contain(Loc.GetString("vg-anatomy-part-armleft")));
+            Assert.That(markup, Does.Contain(Loc.GetString("vg-anatomy-status-missing")));
+        });
+    }
+
 }

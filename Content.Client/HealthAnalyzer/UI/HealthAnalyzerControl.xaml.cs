@@ -56,6 +56,9 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
     public void Populate(HealthAnalyzerUiState state)
     {
         PopulateDataFields(state.TargetEntity, state.ScanMode, state.BloodLevel, state.Unrevivable, state.Bleeding);
+        // VG-Tweak Start: use the server-built anatomical report
+        PopulateLimbs(state.Anatomy);
+        // VG-Tweak End
         if (!float.IsNaN(state.Temperature))
             PopulateTemperature(state.TargetEntity, state.Temperature);
     }
@@ -161,10 +164,6 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
             });
         }
 
-        // VG-Tweak Start: anatomical damage doll instead of a long limb text list
-        PopulateLimbs(target.Value);
-        // VG-Tweak End
-
         // Damage Groups
         var damageSortedGroups =
             _damageable.GetDamagePerGroup(target.Value)
@@ -178,48 +177,76 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
 
     // VG-Tweak Start: anatomical damage doll
     /// <summary>
-    ///     Adds the anatomical limb report to the scan result, like SS13/Goob health analyzers.
+    ///     Draws the damage doll and the part list from the server's anatomical report. This is the
+    ///     same model the examine health verb and the health doll report use, so missing and
+    ///     freshly healed limbs never disagree between interfaces.
     /// </summary>
-    private void PopulateLimbs(EntityUid target)
+    private void PopulateLimbs(List<AnatomyPartStatus>? anatomy)
     {
         LimbDoll.Layers.Clear();
+        LimbList.SetMessage(new FormattedMessage());
 
-        if (!_entityManager.TryGetComponent<MedicalAnatomyComponent>(target, out _)
-            || !_entityManager.TryGetComponent<BodyComponent>(target, out var body)
-            || body.Organs == null)
+        if (anatomy == null || anatomy.Count == 0)
             return;
 
         var layered = new List<(int Layer, Texture Texture)>();
         var bleeding = new List<(int Layer, Texture Texture)>();
+        var message = new FormattedMessage();
 
-        foreach (var organ in body.Organs.ContainedEntities)
+        foreach (var status in anatomy)
         {
-            if (!_entityManager.TryGetComponent<MedicalPartComponent>(organ, out var part)
-                || !_prototypes.TryIndex(part.Part, out AnatomyPartPrototype? proto))
-                continue;
-
-            var ratio = part.MaxIntegrity <= 0f ? 0f : part.Integrity / part.MaxIntegrity;
-            var level = AnatomyTextures.Level(ratio);
-
-            if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{proto.DollState}{level}") is { } texture)
-                layered.Add((proto.DollLayer, texture));
-
-            foreach (var extra in proto.ExtraDollStates)
+            if (status.Present && status.DollState is { } prefix)
             {
-                if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{extra}{level}") is { } extraTexture)
-                    layered.Add((proto.DollLayer, extraTexture));
+                var ratio = status.MaxIntegrity <= 0f ? 0f : status.Integrity / status.MaxIntegrity;
+                var level = AnatomyTextures.Level(ratio);
+                var states = new List<string> { prefix };
+                states.AddRange(status.ExtraDollStates);
+
+                foreach (var state in states)
+                {
+                    if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{state}{level}") is { } texture)
+                        layered.Add((status.DollLayer, texture));
+
+                    if (status.Bleeding
+                        && AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{state}_b") is { } bleed)
+                    {
+                        bleeding.Add((status.DollLayer, bleed));
+                    }
+                }
             }
 
-            if (part.BleedRate > 0f && !part.BleedSuppressed
-                && AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{proto.DollState}_b") is { } bleed)
+            var condition = AnatomyData.GetCondition(status.Present, status.Integrity, status.MaxIntegrity);
+            var name = Loc.GetString($"vg-anatomy-part-{status.Part.ToLowerInvariant()}");
+            var color = AnatomyData.GetConditionColor(condition);
+
+            message.PushColor(color);
+            message.AddText($"{name}: ");
+
+            if (status.Present)
             {
-                bleeding.Add((proto.DollLayer, bleed));
+                var percent = status.MaxIntegrity <= 0f
+                    ? 0
+                    : (int) MathF.Round(Math.Clamp(status.Integrity / status.MaxIntegrity, 0f, 1f) * 100f);
+                message.AddText($"{percent}% {Loc.GetString(AnatomyData.GetConditionLoc(condition))}");
             }
+            else
+            {
+                message.AddText(Loc.GetString(AnatomyData.GetConditionLoc(condition)));
+            }
+
+            if (status.Bleeding)
+                message.AddText($", {Loc.GetString("vg-anatomy-status-bleeding")}");
+            if (status.Fractured)
+                message.AddText($", {Loc.GetString("vg-anatomy-status-fractured")}");
+
+            message.Pop();
+            message.PushNewline();
         }
 
         layered.Sort((a, b) => a.Layer.CompareTo(b.Layer));
         bleeding.Sort((a, b) => a.Layer.CompareTo(b.Layer));
         LimbDoll.Layers = layered.Select(p => p.Texture).Concat(bleeding.Select(p => p.Texture)).ToList();
+        LimbList.SetMessage(message);
     }
     // VG-Tweak End
 

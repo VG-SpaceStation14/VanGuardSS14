@@ -1,4 +1,5 @@
 using Content.Shared.Damage;
+using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 
@@ -30,6 +31,14 @@ public sealed partial class MedicalAnatomyComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public string? AppliedSpecies;
+
+    /// <summary>
+    ///     Sprite data of the parts that are currently missing from the body. Kept on the body so
+    ///     the client can mask clothing over the empty limb even when the severed organ itself is
+    ///     outside the client's PVS, and so the diagnostics can list missing limbs.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public Dictionary<ProtoId<AnatomyPartPrototype>, PrototypeLayerData> SeveredVisuals = new();
 
     /// <summary>
     ///     Server-side cache of part prototype to organ entity. Rebuilt from the body organs.
