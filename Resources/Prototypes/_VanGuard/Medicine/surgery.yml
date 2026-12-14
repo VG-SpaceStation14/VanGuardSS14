@@ -249,35 +249,6 @@
   steps:
   - VGStepOpenCavity
 
-- type: vgSurgeryStep
-  id: VGStepSawLimbOpen
-  name: vg-surgery-step-saw
-  tool: VGSaw
-  duration: 6
-  requiredStates: SkinOpen
-  effects:
-  - VGEffectSeverPart
-  - VGEffectAmputationBleed
-  - VGEffectAmputationBloodloss
-
-- type: vgSurgeryProcedure
-  id: VGAmputateOpenLimb
-  name: vg-surgery-amputate-open
-  priority: 51
-  targetParts:
-  - ArmLeft
-  - ArmRight
-  - HandLeft
-  - HandRight
-  - LegLeft
-  - LegRight
-  - FootLeft
-  - FootRight
-  - Tail
-  - Wing
-  steps:
-  - VGStepSawLimbOpen
-
 - type: vgSurgeryProcedure
   id: VGAmputateLimb
   name: vg-surgery-amputate

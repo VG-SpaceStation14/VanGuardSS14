@@ -461,7 +461,7 @@ public sealed partial class SurgerySystem : EntitySystem
     {
         if (!IsAnesthetized(ent.Owner))
         {
-            _chat.TrySendInGameICMessage(ent.Owner, Loc.GetString("vg-surgery-scream"), InGameICChatType.Emote, false);
+            _chat.TryEmoteWithChat(ent.Owner, "Scream", ignoreActionBlocker: true);
             _popup.PopupEntity(Loc.GetString("vg-surgery-awake"), ent, user);
         }
 
@@ -471,7 +471,7 @@ public sealed partial class SurgerySystem : EntitySystem
             return;
 
         var toxin = FixedPoint2.New((hasGloves ? 0 : 1) + (hasMask ? 0 : 1));
-        var toxinType = new ProtoId<DamageTypePrototype>("Toxin");
+        var toxinType = new ProtoId<DamageTypePrototype>("Poison");
         var damage = new DamageSpecifier(_proto.Index(toxinType), toxin);
         _damageable.TryChangeDamage(ent.Owner, damage, ignoreResistances: true, origin: user);
         _popup.PopupEntity(Loc.GetString("vg-surgery-unsterile"), ent, user);
@@ -541,6 +541,17 @@ public sealed partial class SurgerySystem : EntitySystem
         return _interaction.InRangeUnobstructed(user, body, popup: true);
     }
 
+    public int GetNextStep(MedicalPartComponent part, SurgeryProcedurePrototype procedure)
+    {
+        for (var i = 0; i < procedure.Steps.Count; i++)
+        {
+            if (_proto.TryIndex(procedure.Steps[i], out var step) && StatesValid(part, step))
+                return i;
+        }
+
+        return -1;
+    }
+
     private List<SurgeryPartEntry> BuildState(EntityUid body, EntityUid user)
     {
         var parts = new List<SurgeryPartEntry>();
@@ -565,6 +576,7 @@ public sealed partial class SurgerySystem : EntitySystem
             }
 
             var procedures = new List<string>();
+            var nextSteps = new Dictionary<string, int>();
 
             foreach (var procedure in _proto.EnumeratePrototypes<SurgeryProcedurePrototype>().OrderBy(p => p.Priority))
             {
@@ -587,11 +599,18 @@ public sealed partial class SurgerySystem : EntitySystem
                         && (partComp == null || partComp.Damage.GetTotal() <= 0))
                         continue;
 
-                    if (procedure.Steps.Count > 0
-                        && _proto.TryIndex(procedure.Steps[0], out var firstStep)
-                        && partComp != null
-                        && !StatesValid(partComp, firstStep))
-                        continue;
+                    if (partComp != null)
+                    {
+                        var next = GetNextStep(partComp, procedure);
+                        if (next < 0)
+                            continue;
+
+                        nextSteps[procedure.ID] = next;
+                    }
+                    else
+                    {
+                        nextSteps[procedure.ID] = 0;
+                    }
 
                     if (procedure.OrganCategory is { } category)
                     {
@@ -621,7 +640,7 @@ public sealed partial class SurgerySystem : EntitySystem
 
             parts.Add(new SurgeryPartEntry(part.ID, present, !present, health, bleeding,
                 _anatomy.GetDollState(body, part.ID), part.DollLayer, part.ExtraDollStates, procedures,
-                partComp?.SurgeryState ?? SurgeryStateFlags.None, partComp?.Fractured ?? false));
+                partComp?.SurgeryState ?? SurgeryStateFlags.None, partComp?.Fractured ?? false, nextSteps));
         }
 
         return parts;

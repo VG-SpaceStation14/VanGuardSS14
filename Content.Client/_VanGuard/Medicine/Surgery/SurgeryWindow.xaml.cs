@@ -197,6 +197,10 @@ public sealed partial class SurgeryWindow : DefaultWindow
             || !_prototypes.TryIndex(_procedure, out SurgeryProcedurePrototype? procedure))
             return;
 
+        _ = part.NextSteps.TryGetValue(_procedure, out var nextStep);
+        if (!part.NextSteps.ContainsKey(_procedure))
+            nextStep = -1;
+
         for (var i = 0; i < procedure.Steps.Count; i++)
         {
             var stepId = procedure.Steps[i];
@@ -207,10 +211,14 @@ public sealed partial class SurgeryWindow : DefaultWindow
                            && _prototypes.TryIndex(toolId, out SurgeryToolKindPrototype? toolKind)
                 ? $" — {Loc.GetString(toolKind.Name)}"
                 : string.Empty;
+            var complete = nextStep < 0 || i < nextStep;
+            var next = i == nextStep;
             var button = new Button
             {
                 Text = $"{i + 1}. {Loc.GetString(step.Name)}{toolName}",
                 HorizontalExpand = true,
+                Disabled = !next,
+                Modulate = complete ? Color.Green : Color.White,
             };
 
             var index = i;

@@ -32,7 +32,6 @@ vg-surgery-close-incision = закрыть разрез
 vg-surgery-clamp-bleeders = зажать кровотечение
 vg-surgery-open-cavity = вскрыть полость
 vg-surgery-amputate = ампутация
-vg-surgery-amputate-open = отпилить конечность
 vg-surgery-reattach = пришить конечность
 
 ## Surgery messages

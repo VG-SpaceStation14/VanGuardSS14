@@ -28,10 +28,11 @@ public sealed class SurgeryPartEntry
     public readonly List<string> Procedures;
     public readonly SurgeryStateFlags State;
     public readonly bool Fractured;
+    public readonly Dictionary<string, int> NextSteps;
 
     public SurgeryPartEntry(string part, bool present, bool severed, float health, bool bleeding,
         string? dollState, int dollLayer, List<string> extraDollStates, List<string> procedures,
-        SurgeryStateFlags state, bool fractured)
+        SurgeryStateFlags state, bool fractured, Dictionary<string, int> nextSteps)
     {
         Part = part;
         Present = present;
@@ -44,6 +45,7 @@ public sealed class SurgeryPartEntry
         Procedures = procedures;
         State = state;
         Fractured = fractured;
+        NextSteps = nextSteps;
     }
 }
 

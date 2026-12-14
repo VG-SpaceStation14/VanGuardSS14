@@ -3,6 +3,8 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._VanGuard.Medicine.Anatomy;
+using Content.Server._VanGuard.Medicine.Surgery;
+using Content.Shared._VanGuard.Medicine.Surgery;
 using Content.Server._VanGuard.Medicine.Blood;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Medicine.Blood;
@@ -28,6 +30,7 @@ public sealed class AnatomyMedicineTest : GameTest
     [SidedDependency(Side.Server)] private BloodTypeSystem _blood = null!;
     [SidedDependency(Side.Server)] private DamageableSystem _damageable = null!;
     [SidedDependency(Side.Server)] private IPrototypeManager _proto = null!;
+    [SidedDependency(Side.Server)] private SurgerySystem _surgery = null!;
 
     private async Task<EntityUid> SpawnMob(string prototype)
     {
@@ -563,6 +566,32 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_anatomy.AttachPart(mob, prosthetic, anatomy, heldPart), Is.True);
             Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var attached), Is.True);
             Assert.That(attached, Is.EqualTo(prosthetic));
+        });
+    }
+
+    [Test]
+    public async Task SurgeryStepsAdvanceLikeGoob()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            var part = SEntMan.GetComponent<MedicalPartComponent>(arm);
+            var amputateId = new ProtoId<SurgeryProcedurePrototype>("VGAmputateLimb");
+            var openIncisionId = new ProtoId<SurgeryProcedurePrototype>("VGOpenIncision");
+            var amputate = _proto.Index(amputateId);
+            var openIncision = _proto.Index(openIncisionId);
+
+            Assert.That(_surgery.GetNextStep(part, amputate), Is.EqualTo(0));
+            Assert.That(_surgery.GetNextStep(part, openIncision), Is.EqualTo(0));
+
+            part.SurgeryState = SurgeryStateFlags.SkinOpen;
+            Assert.That(_surgery.GetNextStep(part, amputate), Is.EqualTo(1), "incision should unlock the saw step");
+            Assert.That(_surgery.GetNextStep(part, openIncision), Is.EqualTo(-1), "an open incision is already complete");
+
+            part.SurgeryState = SurgeryStateFlags.SkinOpen | SurgeryStateFlags.CavityOpen;
+            Assert.That(_surgery.GetNextStep(part, amputate), Is.EqualTo(1));
         });
     }
 }

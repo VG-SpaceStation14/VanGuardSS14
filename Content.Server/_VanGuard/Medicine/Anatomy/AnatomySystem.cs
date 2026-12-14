@@ -542,11 +542,12 @@ public sealed partial class AnatomySystem : EntitySystem
         var direction = part.Part.Id is "Tail" or "Wing"
             ? new Vector2(0f, 1f)
             : GetSeverDirection(body);
-        var landing = Transform(body).Coordinates.Offset(direction * 0.8f);
+        var landing = Transform(body).Coordinates.Offset(direction * 1.1f);
         _transform.SetCoordinates(organ, landing);
+        _transform.AttachToGridOrMap(organ);
 
         var animation = EnsureComp<SeveredLimbAnimationComponent>(organ);
-        animation.StartOffset = -direction * 0.8f;
+        animation.StartOffset = -direction * 1.1f;
         animation.StartedAt = _timing.CurTime;
         animation.Duration = 0.45f;
 
