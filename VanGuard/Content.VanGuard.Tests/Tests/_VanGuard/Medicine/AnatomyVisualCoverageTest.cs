@@ -1,9 +1,12 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
 using Content.Client._VanGuard.Medicine.Anatomy;
 using Content.IntegrationTests.Fixtures;
+using Content.Server.Clothing.Systems;
 using Content.Server._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared.Humanoid;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -36,6 +39,7 @@ public sealed class AnatomyVisualCoverageTest : GameTest
             var player = ServerSession!.AttachedEntity!.Value;
             var coords = SComp<TransformComponent>(player).Coordinates.Offset(new Vector2(1f, 0f));
             patient = SSpawnAtPosition("MobHuman", coords);
+            SEntMan.System<SharedTransformSystem>().SetWorldRotation(patient, Direction.South.ToAngle());
         });
 
         await RunTicksSync(5);
@@ -113,11 +117,40 @@ public sealed class AnatomyVisualCoverageTest : GameTest
             Assert.That(spriteSystem.HasPostShader((clientPatient, sprite), SeveredLimbCoverageSystem.PostShaderId), Is.True,
                 "the isolated render-target pass must be enabled");
 
+            var restoreKeys = new[]
+            {
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}Chest",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}Head",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RArm",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RLeg",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}LLeg",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}LFoot",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RFoot",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RHand",
+            };
+
+            var restoreIndices = new int[restoreKeys.Length];
+            for (var i = 0; i < restoreKeys.Length; i++)
+            {
+                Assert.That(spriteSystem.LayerMapTryGet((clientPatient, sprite), restoreKeys[i], out restoreIndices[i], false),
+                    Is.True, $"a body restore layer for {restoreKeys[i]} must exist");
+            }
+
+            Assert.That(spriteSystem.LayerMapTryGet((clientPatient, sprite),
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}LArm", out _, false), Is.False,
+                "the severed arm must not be restored");
+            Assert.That(spriteSystem.LayerMapTryGet((clientPatient, sprite),
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}LHand", out _, false), Is.False,
+                "the severed hand must not be restored");
+
             var count = sprite.LayerData.Count;
-            Assert.That(Math.Min(armLayer, handLayer), Is.EqualTo(count - 2),
-                "both eraser layers must be above every clothing and body layer");
-            Assert.That(count, Is.EqualTo(baseLayerCount + 2),
-                "coverage must add eraser layers without removing clothing or body layers");
+            var coverageCount = 2 + restoreKeys.Length;
+            Assert.That(Math.Min(armLayer, handLayer), Is.EqualTo(count - coverageCount),
+                "eraser layers must sit directly underneath the body restore layers, above all clothing");
+            Assert.That(restoreIndices, Is.EqualTo(Enumerable.Range(count - restoreKeys.Length, restoreKeys.Length)),
+                "body restore layers must occupy the top of the sprite in their body order");
+            Assert.That(count, Is.EqualTo(baseLayerCount + coverageCount),
+                "coverage must add eraser and restore layers without removing clothing or body layers");
             layersAfterSever = count;
 
             var clientArm = ToClientUid(arm);
@@ -163,6 +196,111 @@ public sealed class AnatomyVisualCoverageTest : GameTest
             var armSprite = CComp<SpriteComponent>(clientArm);
             Assert.That(CEntMan.System<SpriteSystem>().LayerMapTryGet((clientArm, armSprite), "VGSeveredBase", out _, false),
                 Is.True, "the severed limb appearance must be rebuilt after the second amputation");
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var outfitSystem = SEntMan.System<OutfitSystem>();
+            Assert.That(outfitSystem.SetOutfit(patient, "PrisonerGear"), Is.True,
+                "the patient must be able to wear clothing over the missing limb");
+        });
+        await RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientPatient = ToClientUid(patient);
+            var sprite = CComp<SpriteComponent>(clientPatient);
+            var spriteSystem = CEntMan.System<SpriteSystem>();
+
+            Assert.That(sprite.LayerData.Count, Is.GreaterThan(layersAfterSever),
+                "equipping clothing must add clothing layers rather than replace the body");
+
+            var coverageKeys = new[]
+            {
+                $"{SeveredLimbCoverageSystem.EraserLayerPrefix}ArmLeft",
+                $"{SeveredLimbCoverageSystem.EraserLayerPrefix}HandLeft",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}Chest",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}Head",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RArm",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RLeg",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}LLeg",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}LFoot",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RFoot",
+                $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RHand",
+            };
+
+            var minCoverage = int.MaxValue;
+            foreach (var key in coverageKeys)
+            {
+                Assert.That(spriteSystem.LayerMapTryGet((clientPatient, sprite), key, out var index, false), Is.True,
+                    $"coverage layer {key} must survive clothing updates");
+                minCoverage = Math.Min(minCoverage, index);
+            }
+
+            Assert.That(minCoverage, Is.EqualTo(sprite.LayerData.Count - coverageKeys.Length),
+                "coverage layers must stay above newly equipped clothing");
+            Assert.That(spriteSystem.HasPostShader((clientPatient, sprite), SeveredLimbCoverageSystem.PostShaderId), Is.True,
+                "clothing updates must not drop the isolated coverage render target");
+        });
+
+        var coverageKeys = new[]
+        {
+            $"{SeveredLimbCoverageSystem.EraserLayerPrefix}ArmLeft",
+            $"{SeveredLimbCoverageSystem.EraserLayerPrefix}HandLeft",
+            $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}Chest",
+            $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}Head",
+            $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RArm",
+            $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RLeg",
+            $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}LLeg",
+            $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}LFoot",
+            $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RFoot",
+            $"{SeveredLimbCoverageSystem.RestoreLayerPrefix}RHand",
+        };
+
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.System<SharedTransformSystem>().SetWorldRotation(patient, Direction.East.ToAngle());
+        });
+        await RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientPatient = ToClientUid(patient);
+            var sprite = CComp<SpriteComponent>(clientPatient);
+            var spriteSystem = CEntMan.System<SpriteSystem>();
+
+            foreach (var key in coverageKeys)
+            {
+                Assert.That(spriteSystem.LayerMapTryGet((clientPatient, sprite), key, out _, false), Is.False,
+                    $"side-facing views must not use coverage layer {key}");
+            }
+
+            Assert.That(spriteSystem.HasPostShader((clientPatient, sprite), SeveredLimbCoverageSystem.PostShaderId), Is.False,
+                "side-facing views must not use the isolated coverage render target");
+            Assert.That(spriteSystem.LayerMapTryGet((clientPatient, sprite), HumanoidVisualLayers.Chest, out _, false), Is.True,
+                "side-facing views must keep the body layers");
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.System<SharedTransformSystem>().SetWorldRotation(patient, Direction.South.ToAngle());
+        });
+        await RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientPatient = ToClientUid(patient);
+            var sprite = CComp<SpriteComponent>(clientPatient);
+            var spriteSystem = CEntMan.System<SpriteSystem>();
+
+            foreach (var key in coverageKeys)
+            {
+                Assert.That(spriteSystem.LayerMapTryGet((clientPatient, sprite), key, out _, false), Is.True,
+                    $"front-facing views must restore coverage layer {key}");
+            }
+
+            Assert.That(spriteSystem.HasPostShader((clientPatient, sprite), SeveredLimbCoverageSystem.PostShaderId), Is.True,
+                "front-facing views must restore the coverage render target");
         });
     }
 }
