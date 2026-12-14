@@ -179,7 +179,7 @@ public sealed partial class SurgerySystem : EntitySystem
             return;
         }
 
-        if (!TryGetTool(user, step.Tool, out var tool))
+        if (!TryGetTool(user, step.Tool, out var tool) || !AttachStepHeldLimbValid(user, step))
         {
             _popup.PopupEntity(Loc.GetString("vg-surgery-need-tool"), ent, user);
             return;
@@ -255,8 +255,7 @@ public sealed partial class SurgerySystem : EntitySystem
         if (procedure.AttachPart is { } attachId)
         {
             if (_anatomy.TryGetPart(body, attachId, out _)
-                || !_anatomy.IsPartSupported(body, attachId)
-                || !TryGetHeldOrganOfCategory(user, _proto.Index(attachId).Category, out _))
+                || !_anatomy.IsPartSupported(body, attachId))
                 return false;
         }
 
@@ -315,7 +314,7 @@ public sealed partial class SurgerySystem : EntitySystem
             return;
         }
 
-        if (!TryGetTool(user, step.Tool, out var tool) || args.Used != tool)
+        if (!TryGetTool(user, step.Tool, out var tool) || args.Used != tool || !AttachStepHeldLimbValid(user, step))
         {
             _popup.PopupEntity(Loc.GetString("vg-surgery-need-tool"), ent, user);
             return;
@@ -348,6 +347,21 @@ public sealed partial class SurgerySystem : EntitySystem
             return;
 
         UpdateUi(ent, user);
+    }
+
+    private bool AttachStepHeldLimbValid(EntityUid user, SurgeryStepPrototype step)
+    {
+        foreach (var effectId in step.Effects)
+        {
+            if (!_proto.TryIndex(effectId, out var effect)
+                || effect.Kind != SurgeryEffectKind.AttachLimb
+                || effect.AttachPart is not { } attachId)
+                continue;
+
+            return TryGetHeldOrganOfCategory(user, _proto.Index(attachId).Category, out _);
+        }
+
+        return true;
     }
 
     private bool TryStartStepDoAfter(
@@ -769,8 +783,7 @@ public sealed partial class SurgerySystem : EntitySystem
                     if (procedure.AttachPart is { } attachId)
                     {
                         if (_anatomy.TryGetPart(body, attachId, out _)
-                            || !_anatomy.IsPartSupported(body, attachId)
-                            || !TryGetHeldOrganOfCategory(user, _proto.Index(attachId).Category, out _))
+                            || !_anatomy.IsPartSupported(body, attachId))
                             continue;
                     }
 

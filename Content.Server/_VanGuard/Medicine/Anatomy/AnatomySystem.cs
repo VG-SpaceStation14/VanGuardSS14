@@ -709,9 +709,9 @@ public sealed partial class AnatomySystem : EntitySystem
 
         foreach (var slot in part.Id switch
         {
-            "ArmLeft" or "ArmRight" => new[] { "gloves", "outerClothing", "jumpsuit" },
+            "ArmLeft" or "ArmRight" => new[] { "gloves" },
             "HandLeft" or "HandRight" => new[] { "gloves" },
-            "LegLeft" or "LegRight" => new[] { "shoes", "jumpsuit", "outerClothing" },
+            "LegLeft" or "LegRight" => new[] { "shoes" },
             "FootLeft" or "FootRight" => new[] { "shoes" },
             _ => Array.Empty<string>(),
         })
