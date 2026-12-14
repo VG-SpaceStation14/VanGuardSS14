@@ -92,7 +92,7 @@ public class SpriteDollView : UIWidget
     public SpriteDollView()
     {
         MouseFilter = MouseFilterMode.Ignore;
-        MinSize = SetSize = new Vector2(64f, 64f);
+        MinSize = SetSize = new Vector2(96f, 96f);
     }
 
     protected override void Draw(DrawingHandleScreen handle)
@@ -155,8 +155,9 @@ public sealed class TargetingControl : SpriteDollView
     public TargetingControl()
     {
         MouseFilter = MouseFilterMode.Stop;
-        // Match the health doll and the rest of the HUD; the draw itself is UI-scale aware.
-        MinSize = SetSize = new Vector2(64f, 64f);
+        // Original VanGuard/SS13 selector size. Drawing and hit testing use UIScale so it
+        // remains inside the HUD at any user interface scale.
+        MinSize = SetSize = new Vector2(96f, 96f);
     }
 
     protected override void Draw(DrawingHandleScreen handle)

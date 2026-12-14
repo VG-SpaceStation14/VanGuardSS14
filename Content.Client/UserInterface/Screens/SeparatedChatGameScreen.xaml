@@ -28,7 +28,7 @@
             <alerts:AlertsUI Name="Alerts" Access="Protected" />
     <!-- VG-Tweak Start: anatomical targeting widget in the HUD -->
     <medicine:TargetingControl Name="Targeting" Access="Protected"
-        MinSize="64 64" SetSize="64 64" />
+        MinSize="96 96" SetSize="96 96" />
     <!-- VG-Tweak End -->
         </LayoutContainer>
         <PanelContainer Name="SeparatedChatPanel" MinWidth="300">
