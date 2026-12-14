@@ -48,6 +48,20 @@ public sealed partial class VGSurgeryToolComponent : Component
 
     [DataField]
     public SoundSpecifier? EndSound;
+
+    /// <summary>
+    ///     How many units of a stack item are consumed after a successful step. Zero means the tool
+    ///     is reusable. Used by the medical thread so a stack of suture is spent like a consumable.
+    /// </summary>
+    [DataField]
+    public int ConsumeStack;
+
+    /// <summary>
+    ///     Whether using this item on a patient opens the surgery window. Healing items that are
+    ///     also surgical tools disable this so ordinary treatment keeps working.
+    /// </summary>
+    [DataField]
+    public bool OpensSurgeryWindow = true;
 }
 
 /// <summary>

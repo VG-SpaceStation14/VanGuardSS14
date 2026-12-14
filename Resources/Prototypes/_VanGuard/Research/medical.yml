@@ -138,7 +138,6 @@
   tier: 2
   cost: 5000
   recipeUnlocks:
-  - VGSurgicalSutureRecipe
   - VGBoneSetterRecipe
   technologyPrerequisites:
   - BiochemicalStasis

@@ -32,6 +32,7 @@ public enum SurgeryFailure : byte
     NeedOrgan,
     WrongStep,
     NotNeeded,
+    ToolEmpty,
 }
 
 public static class SurgeryFailureHelper
@@ -49,6 +50,7 @@ public static class SurgeryFailureHelper
             SurgeryFailure.NeedOrgan => "vg-surgery-need-organ",
             SurgeryFailure.WrongStep => "vg-surgery-step-wrong-state",
             SurgeryFailure.NotNeeded => "vg-surgery-nothing-to-treat",
+            SurgeryFailure.ToolEmpty => "vg-surgery-tool-empty",
             _ => "vg-surgery-invalid",
         };
     }

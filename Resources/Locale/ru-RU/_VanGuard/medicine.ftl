@@ -58,7 +58,7 @@ vg-surgery-remove-kidneys = извлечь почки
 vg-surgery-insert-kidneys = установить почки
 vg-surgery-remove-brain = извлечь мозг
 vg-surgery-insert-brain = установить мозг
-vg-surgery-tool-suture = хирургическая нить
+vg-surgery-tool-suture = медицинская нить
 vg-surgery-tool-bone-setter = костоправ
 vg-surgery-step-suture = ушивание нитью
 vg-surgery-step-tend-brute = обработка тупых ран
@@ -98,6 +98,7 @@ vg-surgery-attached = { $part } пришита
 vg-surgery-wrong-part = Это не та часть
 vg-surgery-need-organ = Нужен подходящий орган в руке
 vg-surgery-too-far = Слишком далеко
+vg-surgery-tool-empty = В инструменте закончился материал
 vg-surgery-cannot-interact = Вы не можете взаимодействовать с пациентом
 vg-surgery-nothing-to-treat = Больше нечего обрабатывать
 vg-surgery-step-needs-limb = нужна часть: { $part }
@@ -173,8 +174,6 @@ ent-VGProstheticFootLeft = универсальный протез левой с
 ent-VGProstheticFootRight = универсальный протез правой стопы
     .desc = Искусственная правая стопа, заменяющая утраченную конечность.
 
-ent-VGSurgicalSuture = хирургическая нить
-    .desc = Стерильная игла с нитью для ушивания хирургических разрезов.
 ent-VGBoneSetter = костоправ
     .desc = Хирургический инструмент для вправления переломов.
 

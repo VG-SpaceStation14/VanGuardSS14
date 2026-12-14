@@ -15,7 +15,7 @@
         - id: Retractor
         - id: Scalpel
         # VG-Tweak Start: VanGuard extra surgical tools and sterility gear
-        - id: VGSurgicalSuture
+        - id: MedicatedSuture
         - id: VGBoneSetter
 
         - id: ClothingMaskSterile

@@ -16,8 +16,6 @@ ent-VGProstheticFootLeft = universal left foot prosthesis
 ent-VGProstheticFootRight = universal right foot prosthesis
     .desc = An artificial right foot that can replace a lost limb.
 
-ent-VGSurgicalSuture = surgical suture
-    .desc = A sterile needle and thread for closing surgical incisions.
 ent-VGBoneSetter = bone setter
     .desc = A surgical tool for setting broken bones.
 
@@ -39,7 +37,7 @@ vg-surgery-tool-retractor = retractor
 vg-surgery-tool-cautery = cautery
 vg-surgery-tool-saw = saw
 vg-surgery-tool-drill = drill
-vg-surgery-tool-suture = surgical thread
+vg-surgery-tool-suture = medicated suture
 vg-surgery-tool-bone-setter = bone setter
 vg-surgery-step-incision = incision
 vg-surgery-step-close = close incision
@@ -51,4 +49,5 @@ vg-surgery-step-needs-limb = needs part: { $part }
 vg-surgery-need-organ = Hold the matching organ in a hand
 vg-surgery-nothing-to-treat = Nothing left to treat
 vg-surgery-too-far = Too far away
+vg-surgery-tool-empty = The tool has run out of material
 vg-surgery-cannot-interact = You cannot interact with this patient

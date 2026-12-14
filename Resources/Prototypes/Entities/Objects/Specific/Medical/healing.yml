@@ -198,6 +198,13 @@
     count: 10
   - type: StackPrice
     price: 20
+  # VG-Tweak Start: the existing medical thread is the surgical suture tool
+  - type: VGSurgeryTool
+    kind: VGSuture
+    speed: 0.9
+    consumeStack: 1
+    opensSurgeryWindow: false
+  # VG-Tweak End
 
 - type: entity
   id: BrutepackAdvanced1

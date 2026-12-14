@@ -288,11 +288,6 @@
 # VG-Tweak Start: VanGuard extra surgical instruments
 - type: latheRecipe
   parent: BaseSurgicalRecipe
-  id: VGSurgicalSutureRecipe
-  result: VGSurgicalSuture
-
-- type: latheRecipe
-  parent: BaseSurgicalRecipe
   id: VGBoneSetterRecipe
   result: VGBoneSetter
 

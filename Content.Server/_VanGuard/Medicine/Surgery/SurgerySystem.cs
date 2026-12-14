@@ -119,7 +119,8 @@ public sealed partial class SurgerySystem : EntitySystem
 
     private void OnToolUsedOnPatient(Entity<VGSurgeryToolComponent> ent, ref AfterInteractEvent args)
     {
-        if (!args.CanReach || args.Target is not { } target || !HasComp<MedicalAnatomyComponent>(target))
+        if (args.Handled || !ent.Comp.OpensSurgeryWindow
+            || !args.CanReach || args.Target is not { } target || !HasComp<MedicalAnatomyComponent>(target))
             return;
 
         if (!_anatomy.EnsureAnatomy(target, out _) || !_interaction.InRangeUnobstructed(args.User, target, popup: true))
@@ -417,6 +418,8 @@ public sealed partial class SurgerySystem : EntitySystem
             && usedToolComp.EndSound is { } endSound)
             _audio.PlayPvs(endSound, ent);
 
+        ConsumeToolUse(args.Used);
+
         _popup.PopupEntity(Loc.GetString("vg-surgery-step-done", ("step", Loc.GetString(step.Name))), ent, user);
 
         if (step.Repeatable)
@@ -442,6 +445,10 @@ public sealed partial class SurgerySystem : EntitySystem
                 || toolComp.Kind != requiredTool)
                 return SurgeryFailure.NeedTool;
 
+            var usability = CheckToolUsable(heldUid, toolComp);
+            if (usability != SurgeryFailure.None)
+                return usability;
+
             tool = heldUid;
             return SurgeryFailure.None;
         }
@@ -453,10 +460,26 @@ public sealed partial class SurgerySystem : EntitySystem
         // a limb (where the limb itself is the item being used).
         if (!_hands.TryGetActiveItem(user, out var active)
             || active is not { } activeUid
-            || !TryComp<VGSurgeryToolComponent>(activeUid, out _))
+            || !TryComp<VGSurgeryToolComponent>(activeUid, out var activeTool))
             return SurgeryFailure.NeedTool;
 
+        var activeUsability = CheckToolUsable(activeUid, activeTool);
+        if (activeUsability != SurgeryFailure.None)
+            return activeUsability;
+
         tool = activeUid;
+        return SurgeryFailure.None;
+    }
+
+    private SurgeryFailure CheckToolUsable(EntityUid tool, VGSurgeryToolComponent toolComp)
+    {
+        if (toolComp.ConsumeStack <= 0)
+            return SurgeryFailure.None;
+
+        if (!TryComp<StackComponent>(tool, out var stack)
+            || _stack.GetCount((tool, stack)) < toolComp.ConsumeStack)
+            return SurgeryFailure.ToolEmpty;
+
         return SurgeryFailure.None;
     }
 
@@ -576,6 +599,17 @@ public sealed partial class SurgerySystem : EntitySystem
             _audio.PlayPvs(startSound, ent);
 
         return _doAfter.TryStartDoAfter(doAfter);
+    }
+
+    private void ConsumeToolUse(EntityUid? tool)
+    {
+        if (tool is not { } used
+            || !TryComp<VGSurgeryToolComponent>(used, out var toolComp)
+            || toolComp.ConsumeStack <= 0
+            || !TryComp<StackComponent>(used, out var stack))
+            return;
+
+        _stack.TryUse((used, stack), toolComp.ConsumeStack);
     }
 
     private void ApplyEffects(

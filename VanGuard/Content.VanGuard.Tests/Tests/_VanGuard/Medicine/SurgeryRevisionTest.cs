@@ -4,12 +4,18 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._VanGuard.Medicine.Anatomy;
 using Content.Server._VanGuard.Medicine.Surgery;
+using Content.Server.Stack;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Medicine.Surgery;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Prototypes;
+using Content.Shared.Damage.Systems;
 using Content.Shared.DoAfter;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction;
 using Content.Shared.Standing;
+using Content.Shared.Stacks;
 using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
@@ -29,6 +35,8 @@ public sealed class SurgeryRevisionTest : GameTest
     [SidedDependency(Side.Server)] private SharedHandsSystem _hands = null!;
     [SidedDependency(Side.Server)] private StandingStateSystem _standing = null!;
     [SidedDependency(Side.Server)] private SharedUserInterfaceSystem _ui = null!;
+    [SidedDependency(Side.Server)] private DamageableSystem _damageable = null!;
+    [SidedDependency(Side.Server)] private IPrototypeManager _proto = null!;
 
     private async Task<(EntityUid Patient, EntityUid Surgeon)> SpawnScenario()
     {
@@ -354,6 +362,86 @@ public sealed class SurgeryRevisionTest : GameTest
             Assert.That(IsDoAfterRunning(surgeon), Is.False,
                 "the procedure is listed on the parent part, not on the missing limb itself");
             Assert.That(_anatomy.TryGetPart(patient, "ArmLeft", out _), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task MedicatedSutureIsTheSutureToolAndConsumesOneUse()
+    {
+        var (patient, surgeon) = await SpawnScenario();
+        EntityUid suture = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_anatomy.TryGetPart(patient, "Torso", out var torso), Is.True);
+            var torsoPart = SEntMan.GetComponent<MedicalPartComponent>(torso);
+            torsoPart.SurgeryState = SurgeryStateFlags.SkinOpen;
+            SEntMan.Dirty(torso, torsoPart);
+
+            _ui.CloseUi((patient, null), SurgeryUiKey.Key);
+            Assert.That(_ui.TryOpenUi((patient, null), SurgeryUiKey.Key, surgeon), Is.True);
+        });
+
+        suture = await SpawnAtPosition("MedicatedSuture", TestMap!.GridCoords);
+        await Server.WaitAssertion(() =>
+        {
+            var tool = SEntMan.GetComponent<VGSurgeryToolComponent>(suture);
+            Assert.That(tool.Kind, Is.EqualTo(new ProtoId<SurgeryToolKindPrototype>("VGSuture")));
+            Assert.That(tool.ConsumeStack, Is.EqualTo(1));
+            Assert.That(tool.OpensSurgeryWindow, Is.False,
+                "ordinary medical-thread healing must not be stolen by the surgery window");
+
+            Assert.That(_hands.TryPickupAnyHand(surgeon, suture, checkActionBlocker: false), Is.True);
+            var stack = SEntMan.GetComponent<StackComponent>(suture);
+            Assert.That(SEntMan.System<StackSystem>().GetCount((suture, stack)), Is.EqualTo(10));
+
+            SendPerform(patient, surgeon, "Torso", "VGSutureIncision", 0);
+            Assert.That(IsDoAfterRunning(surgeon), Is.True,
+                "a held medical thread must satisfy the suture step tool requirement");
+        });
+
+        await Server.WaitRunTicks(130); // > 3 second suture step at 30 Hz
+
+        await Server.WaitAssertion(() =>
+        {
+            var stack = SEntMan.GetComponent<StackComponent>(suture);
+            Assert.That(SEntMan.System<StackSystem>().GetCount((suture, stack)), Is.EqualTo(9),
+                "one suture must be spent per completed surgical step");
+
+            Assert.That(_anatomy.TryGetPart(patient, "Torso", out var torso), Is.True);
+            var part = SEntMan.GetComponent<MedicalPartComponent>(torso);
+            Assert.That(part.SurgeryState.HasFlag(SurgeryStateFlags.SkinOpen), Is.False,
+                "the suture step must close the incision");
+        });
+    }
+
+    [Test]
+    public async Task MedicalSutureStillStartsNormalHealingInteraction()
+    {
+        var (patient, surgeon) = await SpawnScenario();
+
+        await Server.WaitAssertion(() =>
+        {
+            _ui.CloseUi((patient, null), SurgeryUiKey.Key);
+
+            var bluntId = new ProtoId<DamageTypePrototype>("Blunt");
+            var damage = new DamageSpecifier(_proto.Index(bluntId), 20);
+            Assert.That(_damageable.TryChangeDamage(patient, damage), Is.True);
+        });
+
+        var suture = await SpawnAtPosition("MedicatedSuture", TestMap!.GridCoords);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_hands.TryPickupAnyHand(surgeon, suture, checkActionBlocker: false), Is.True);
+
+            var ev = new AfterInteractEvent(surgeon, suture, patient,
+                SEntMan.GetComponent<TransformComponent>(patient).Coordinates, canReach: true);
+            SEntMan.EventBus.RaiseLocalEvent(suture, ev);
+
+            Assert.That(_ui.IsUiOpen(patient, SurgeryUiKey.Key, surgeon), Is.False,
+                "using medical thread on a patient must not open surgery");
+            Assert.That(IsDoAfterRunning(surgeon), Is.True,
+                "medical thread must still start its ordinary healing do-after");
         });
     }
 
