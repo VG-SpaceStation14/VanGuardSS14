@@ -623,4 +623,27 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_surgery.GetNextStep(torsoPart, attach), Is.EqualTo(0));
         });
     }
+
+    [Test]
+    public async Task TendProcedureUsesIncisionThenRepeatableRepairThenClose()
+    {
+        var mob = await SpawnMob("MobHuman");
+
+        await Server.WaitAssertion(() =>
+        {
+            var blunt = new ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt");
+            var damage = new DamageSpecifier(_proto.Index(blunt), FixedPoint2.New(20));
+            Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
+            Assert.That(_anatomy.TryGetPart(mob, "ArmLeft", out var arm), Is.True);
+            var part = SEntMan.GetComponent<MedicalPartComponent>(arm);
+            var armProto = _proto.Index<AnatomyPartPrototype>(part.Part);
+            var tend = _proto.Index<SurgeryProcedurePrototype>(new ProtoId<SurgeryProcedurePrototype>("VGTendBrute"));
+
+            Assert.That(_surgery.GetNextStep(part, tend, mob, armProto), Is.EqualTo(0), "incision first");
+            part.SurgeryState = SurgeryStateFlags.SkinOpen;
+            Assert.That(_surgery.GetNextStep(part, tend, mob, armProto), Is.EqualTo(1), "repair while brute damage remains");
+            part.Damage = new DamageSpecifier();
+            Assert.That(_surgery.GetNextStep(part, tend, mob, armProto), Is.EqualTo(2), "seal after all brute damage is healed");
+        });
+    }
 }

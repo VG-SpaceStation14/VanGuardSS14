@@ -1,7 +1,9 @@
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.Body;
+using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Audio;
 
 namespace Content.Shared._VanGuard.Medicine.Surgery;
 
@@ -40,6 +42,12 @@ public sealed partial class VGSurgeryToolComponent : Component
     /// </summary>
     [DataField]
     public float Speed = 1f;
+
+    [DataField]
+    public SoundSpecifier? StartSound;
+
+    [DataField]
+    public SoundSpecifier? EndSound;
 }
 
 /// <summary>
@@ -71,6 +79,12 @@ public sealed partial class SurgeryStepPrototype : IPrototype
     /// </summary>
     [DataField]
     public SurgeryStateFlags BlockedStates;
+
+    /// <summary>
+    ///     Repeat this step while its healing effects still have damage to remove.
+    /// </summary>
+    [DataField]
+    public bool Repeatable;
 
     /// <summary>
     ///     Effects applied when the step completes.
@@ -139,6 +153,10 @@ public sealed partial class SurgeryProcedurePrototype : IPrototype
     /// <summary>The procedure is only listed while any attached part has localized damage.</summary>
     [DataField]
     public bool RequiresAnyPartDamaged;
+
+    /// <summary>Damage group the procedure is meant to treat (Brute/Burn).</summary>
+    [DataField]
+    public ProtoId<DamageGroupPrototype>? RequiredDamageGroup;
 
     /// <summary>
     ///     For attach procedures: the limb that is missing and will be attached at this parent part.

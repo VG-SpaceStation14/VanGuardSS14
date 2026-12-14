@@ -4,8 +4,8 @@
 - type: entity
   id: VGProstheticArmLeft
   parent: OrganHumanArmLeft
-  name: ent-VGProstheticArmLeft
-  description: ent-VGProstheticArmLeftDesc
+  name: universal left arm prosthesis
+  description: An artificial left arm that can replace a lost limb.
   components:
   - type: Item
     size: Small
@@ -13,8 +13,8 @@
 - type: entity
   id: VGProstheticArmRight
   parent: OrganHumanArmRight
-  name: ent-VGProstheticArmRight
-  description: ent-VGProstheticArmRightDesc
+  name: universal right arm prosthesis
+  description: An artificial right arm that can replace a lost limb.
   components:
   - type: Item
     size: Small
@@ -22,8 +22,8 @@
 - type: entity
   id: VGProstheticHandLeft
   parent: OrganHumanHandLeft
-  name: ent-VGProstheticHandLeft
-  description: ent-VGProstheticHandLeftDesc
+  name: universal left hand prosthesis
+  description: An artificial left hand that can replace a lost limb.
   components:
   - type: Item
     size: Small
@@ -31,8 +31,8 @@
 - type: entity
   id: VGProstheticHandRight
   parent: OrganHumanHandRight
-  name: ent-VGProstheticHandRight
-  description: ent-VGProstheticHandRightDesc
+  name: universal right hand prosthesis
+  description: An artificial right hand that can replace a lost limb.
   components:
   - type: Item
     size: Small
@@ -40,8 +40,8 @@
 - type: entity
   id: VGProstheticLegLeft
   parent: OrganHumanLegLeft
-  name: ent-VGProstheticLegLeft
-  description: ent-VGProstheticLegLeftDesc
+  name: universal left leg prosthesis
+  description: An artificial left leg that can replace a lost limb.
   components:
   - type: Item
     size: Small
@@ -49,8 +49,8 @@
 - type: entity
   id: VGProstheticLegRight
   parent: OrganHumanLegRight
-  name: ent-VGProstheticLegRight
-  description: ent-VGProstheticLegRightDesc
+  name: universal right leg prosthesis
+  description: An artificial right leg that can replace a lost limb.
   components:
   - type: Item
     size: Small
@@ -58,8 +58,8 @@
 - type: entity
   id: VGProstheticFootLeft
   parent: OrganHumanFootLeft
-  name: ent-VGProstheticFootLeft
-  description: ent-VGProstheticFootLeftDesc
+  name: universal left foot prosthesis
+  description: An artificial left foot that can replace a lost limb.
   components:
   - type: Item
     size: Small
@@ -67,8 +67,8 @@
 - type: entity
   id: VGProstheticFootRight
   parent: OrganHumanFootRight
-  name: ent-VGProstheticFootRight
-  description: ent-VGProstheticFootRightDesc
+  name: universal right foot prosthesis
+  description: An artificial right foot that can replace a lost limb.
   components:
   - type: Item
     size: Small

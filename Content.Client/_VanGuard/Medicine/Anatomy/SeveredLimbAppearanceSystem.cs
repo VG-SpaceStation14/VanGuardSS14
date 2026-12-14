@@ -1,6 +1,7 @@
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.Body;
 using Content.Shared.Humanoid;
+using System.Linq;
 using Content.Shared.Humanoid.Markings;
 using Robust.Client.GameObjects;
 using Robust.Shared.Prototypes;
@@ -35,24 +36,32 @@ public sealed partial class SeveredLimbAppearanceSystem : EntitySystem
         if (_sprite.LayerMapTryGet((ent, sprite), "VGSeveredBase", out _, false))
             return;
 
-        if (ent.Comp.SeveredColor is { } severedColor)
-            _sprite.LayerSetColor((ent, sprite), 0, severedColor);
-        else if (TryComp<VisualOrganComponent>(ent, out var visual))
-            _sprite.LayerSetColor((ent, sprite), 0, visual.Profile.SkinColor);
-
-        if (ent.Comp.Part.Id is "Tail" or "Wing")
-        {
-            sprite.DirectionOverride = Robust.Shared.Maths.Direction.North;
-            sprite.EnableDirectionOverride = true;
-        }
-
-        var index = 1;
         Dictionary<Content.Shared.Humanoid.HumanoidVisualLayers, List<Content.Shared.Humanoid.Markings.Marking>>? stored = null;
         if (ent.Comp.SeveredMarkings.Count > 0)
             stored = ent.Comp.SeveredMarkings;
         else if (TryComp<VisualOrganMarkingsComponent>(ent, out var markings))
             stored = markings.Markings;
 
+        var hasMarkings = stored != null && stored.Values.Any(list => list.Count > 0);
+        var isTailOrWing = ent.Comp.Part.Id is "Tail" or "Wing";
+
+        if (ent.Comp.SeveredColor is { } severedColor)
+            _sprite.LayerSetColor((ent, sprite), 0, severedColor);
+        else if (TryComp<VisualOrganComponent>(ent, out var visual))
+            _sprite.LayerSetColor((ent, sprite), 0, visual.Profile.SkinColor);
+
+        // A tail/wing organ is a complete silhouette; drawing the body's Tail marking on top of
+        // it would show the appendage twice. Use the marking layer instead of the base organ.
+        if (isTailOrWing && hasMarkings)
+            _sprite.LayerSetVisible((ent, sprite), 0, false);
+
+        if (isTailOrWing)
+        {
+            sprite.DirectionOverride = Robust.Shared.Maths.Direction.North;
+            sprite.EnableDirectionOverride = true;
+        }
+
+        var index = 1;
         if (stored != null)
         {
             foreach (var list in stored.Values)

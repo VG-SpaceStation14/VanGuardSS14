@@ -599,6 +599,8 @@
   name: vg-surgery-step-tend-brute
   tool: VGTending
   duration: 3
+  requiredStates: SkinOpen
+  repeatable: true
   effects:
   - VGEffectTendBrute
   - VGEffectStopBleeding
@@ -608,6 +610,7 @@
   name: vg-surgery-step-tend-all-brute
   tool: VGTending
   duration: 4
+  repeatable: true
   effects:
   - VGEffectTendAllBrute
   - VGEffectStopBleedingAll
@@ -617,6 +620,7 @@
   name: vg-surgery-step-tend-all-burn
   tool: VGTending
   duration: 4
+  repeatable: true
   effects:
   - VGEffectTendAllBurn
   - VGEffectStopBleedingAll
@@ -626,6 +630,8 @@
   name: vg-surgery-step-tend-burn
   tool: VGTending
   duration: 3
+  requiredStates: SkinOpen
+  repeatable: true
   effects:
   - VGEffectTendBurn
   - VGEffectStopBleeding
@@ -635,8 +641,11 @@
   name: vg-surgery-tend-brute
   priority: 5
   requiresDamaged: true
+  requiredDamageGroup: Brute
   steps:
+  - VGStepIncision
   - VGStepTendBrute
+  - VGStepCloseIncision
 
 - type: vgSurgeryProcedure
   id: VGTendAllBrute
@@ -645,6 +654,7 @@
   targetParts:
   - Torso
   requiresAnyPartDamaged: true
+  requiredDamageGroup: Brute
   steps:
   - VGStepTendAllBrute
 
@@ -655,6 +665,7 @@
   targetParts:
   - Torso
   requiresAnyPartDamaged: true
+  requiredDamageGroup: Burn
   steps:
   - VGStepTendAllBurn
 
@@ -663,8 +674,11 @@
   name: vg-surgery-tend-burn
   priority: 6
   requiresDamaged: true
+  requiredDamageGroup: Burn
   steps:
+  - VGStepIncision
   - VGStepTendBurn
+  - VGStepCloseIncision
 
 - type: vgSurgeryStep
   id: VGStepSetFracture

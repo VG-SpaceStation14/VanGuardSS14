@@ -25,6 +25,7 @@ using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Timing;
 
 namespace Content.Server._VanGuard.Medicine.Surgery;
@@ -57,6 +58,7 @@ public sealed partial class SurgerySystem : EntitySystem
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private DamageableSystem _damageable = default!;
     [Dependency] private ChatSystem _chat = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
 
     public override void Initialize()
     {
@@ -170,7 +172,8 @@ public sealed partial class SurgerySystem : EntitySystem
         }
 
         if (organ is { } organUid && TryComp<MedicalPartComponent>(organUid, out var partComp)
-            && !StatesValid(partComp, step))
+            && (!StatesValid(partComp, step)
+                || (step.Repeatable && !StepStillNeeded(ent.Owner, part, step))))
         {
             _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
             return;
@@ -182,28 +185,8 @@ public sealed partial class SurgerySystem : EntitySystem
             return;
         }
 
-        var duration = TimeSpan.FromSeconds(step.Duration * Math.Max(0.1f, Comp<VGSurgeryToolComponent>(tool).Speed));
-        var doAfter = new DoAfterArgs(EntityManager, user, duration,
-            new SurgeryDoAfterEvent
-            {
-                Part = args.Part,
-                Procedure = args.Procedure,
-                StepIndex = args.StepIndex,
-            }, ent, target: ent, used: tool)
-        {
-            BreakOnMove = true,
-            BreakOnDamage = true,
-            NeedHand = true,
-            DistanceThreshold = 2f,
-            DuplicateCondition = DuplicateConditions.SameEvent,
-            CancelDuplicate = true,
-        };
-
-        if (!_doAfter.TryStartDoAfter(doAfter))
-        {
-            _popup.PopupEntity(Loc.GetString("vg-surgery-need-tool"), ent, user);
+        if (!TryStartStepDoAfter(ent, user, args.Part, args.Procedure, args.StepIndex, step, tool))
             return;
-        }
 
         _popup.PopupEntity(Loc.GetString("vg-surgery-start", ("step", Loc.GetString(step.Name))), ent, user);
     }
@@ -254,6 +237,20 @@ public sealed partial class SurgerySystem : EntitySystem
 
         if (procedure.RequiresAnyPartDamaged && !AnyPartDamaged(body))
             return false;
+
+        if (procedure.RequiredDamageGroup is { } requiredGroup)
+        {
+            if (procedure.RequiresAnyPartDamaged)
+            {
+                if (!AnyPartHasDamageGroup(body, requiredGroup))
+                    return false;
+            }
+            else if (!TryComp<MedicalPartComponent>(organ, out var groupPart)
+                     || !PartHasDamageGroup(groupPart, requiredGroup))
+            {
+                return false;
+            }
+        }
 
         if (procedure.AttachPart is { } attachId)
         {
@@ -325,7 +322,8 @@ public sealed partial class SurgerySystem : EntitySystem
         }
 
         if (organ is { } organUid && TryComp<MedicalPartComponent>(organUid, out var partComp)
-            && !StatesValid(partComp, step))
+            && (!StatesValid(partComp, step)
+                || (step.Repeatable && !StepStillNeeded(ent.Owner, part, step))))
         {
             _popup.PopupEntity(Loc.GetString("vg-surgery-invalid"), ent, user);
             return;
@@ -335,8 +333,53 @@ public sealed partial class SurgerySystem : EntitySystem
 
         ApplyEffects(ent, anatomy, part, step, organ, user, args.Used);
         ApplySurgeryConsequences(ent, part, user);
+
+        if (args.Used is { } usedTool
+            && TryComp<VGSurgeryToolComponent>(usedTool, out var usedToolComp)
+            && usedToolComp.EndSound is { } endSound)
+            _audio.PlayPvs(endSound, ent);
+
         _popup.PopupEntity(Loc.GetString("vg-surgery-step-done", ("step", Loc.GetString(step.Name))), ent, user);
+
+        if (step.Repeatable
+            && StepStillNeeded(ent.Owner, part, step)
+            && TryGetTool(user, step.Tool, out var repeatTool)
+            && TryStartStepDoAfter(ent, user, args.Part, args.Procedure, args.StepIndex, step, repeatTool))
+            return;
+
         UpdateUi(ent, user);
+    }
+
+    private bool TryStartStepDoAfter(
+        Entity<MedicalAnatomyComponent> ent,
+        EntityUid user,
+        string partId,
+        string procedureId,
+        int stepIndex,
+        SurgeryStepPrototype step,
+        EntityUid tool)
+    {
+        var duration = TimeSpan.FromSeconds(step.Duration * Math.Max(0.1f, Comp<VGSurgeryToolComponent>(tool).Speed));
+        var doAfter = new DoAfterArgs(EntityManager, user, duration,
+            new SurgeryDoAfterEvent
+            {
+                Part = partId,
+                Procedure = procedureId,
+                StepIndex = stepIndex,
+            }, ent, target: ent, used: tool)
+        {
+            BreakOnMove = true,
+            BreakOnDamage = true,
+            NeedHand = true,
+            DistanceThreshold = 2f,
+            DuplicateCondition = DuplicateConditions.SameEvent,
+            CancelDuplicate = true,
+        };
+
+        if (TryComp<VGSurgeryToolComponent>(tool, out var toolComp) && toolComp.StartSound is { } startSound)
+            _audio.PlayPvs(startSound, ent);
+
+        return _doAfter.TryStartDoAfter(doAfter);
     }
 
     private void ApplyEffects(
@@ -558,6 +601,75 @@ public sealed partial class SurgerySystem : EntitySystem
         return _interaction.InRangeUnobstructed(user, body, popup: true);
     }
 
+    private bool PartHasDamageGroup(MedicalPartComponent part, ProtoId<DamageGroupPrototype> groupId)
+    {
+        if (!_proto.TryIndex(groupId, out DamageGroupPrototype? group))
+            return false;
+
+        foreach (var type in group.DamageTypes)
+        {
+            if (part.Damage.DamageDict.GetValueOrDefault(type) > 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool AnyPartHasDamageGroup(EntityUid body, ProtoId<DamageGroupPrototype> groupId)
+    {
+        foreach (var (_, _, part) in _anatomy.EnumerateParts(body))
+        {
+            if (PartHasDamageGroup(part, groupId))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     True while a repeatable step still has a healing effect with work left to do.
+    /// </summary>
+    private bool StepStillNeeded(EntityUid body, AnatomyPartPrototype partProto, SurgeryStepPrototype step)
+    {
+        var hasTend = false;
+
+        foreach (var effectId in step.Effects)
+        {
+            if (!_proto.TryIndex(effectId, out var effect) || effect.Kind != SurgeryEffectKind.TendWounds)
+                continue;
+
+            hasTend = true;
+
+            if (effect.AllParts)
+            {
+                foreach (var (_, _, part) in _anatomy.EnumerateParts(body))
+                {
+                    if (HasTendableDamage(part.Damage, effect.Damage))
+                        return true;
+                }
+            }
+            else if (_anatomy.TryGetPart(body, partProto.ID, out var organ)
+                     && TryComp<MedicalPartComponent>(organ, out var part)
+                     && HasTendableDamage(part.Damage, effect.Damage))
+            {
+                return true;
+            }
+        }
+
+        return !hasTend;
+    }
+
+    private static bool HasTendableDamage(DamageSpecifier damage, DamageSpecifier heal)
+    {
+        foreach (var (type, value) in heal.DamageDict)
+        {
+            if (value < 0 && damage.DamageDict.GetValueOrDefault(type) > 0)
+                return true;
+        }
+
+        return false;
+    }
+
     private bool AnyPartDamaged(EntityUid body)
     {
         foreach (var (_, _, part) in _anatomy.EnumerateParts(body))
@@ -571,10 +683,20 @@ public sealed partial class SurgerySystem : EntitySystem
 
     public int GetNextStep(MedicalPartComponent part, SurgeryProcedurePrototype procedure)
     {
+        return GetNextStep(part, procedure, default, _proto.Index(part.Part));
+    }
+
+    public int GetNextStep(MedicalPartComponent part, SurgeryProcedurePrototype procedure, EntityUid body, AnatomyPartPrototype partProto)
+    {
         for (var i = 0; i < procedure.Steps.Count; i++)
         {
-            if (_proto.TryIndex(procedure.Steps[i], out var step) && StatesValid(part, step))
-                return i;
+            if (!_proto.TryIndex(procedure.Steps[i], out var step) || !StatesValid(part, step))
+                continue;
+
+            if (step.Repeatable && !StepStillNeeded(body, partProto, step))
+                continue;
+
+            return i;
         }
 
         return -1;
@@ -630,6 +752,19 @@ public sealed partial class SurgerySystem : EntitySystem
                     if (procedure.RequiresAnyPartDamaged && !AnyPartDamaged(body))
                         continue;
 
+                    if (procedure.RequiredDamageGroup is { } requiredGroup)
+                    {
+                        if (procedure.RequiresAnyPartDamaged)
+                        {
+                            if (!AnyPartHasDamageGroup(body, requiredGroup))
+                                continue;
+                        }
+                        else if (partComp == null || !PartHasDamageGroup(partComp, requiredGroup))
+                        {
+                            continue;
+                        }
+                    }
+
                     if (procedure.AttachPart is { } attachId)
                     {
                         if (_anatomy.TryGetPart(body, attachId, out _)
@@ -640,7 +775,7 @@ public sealed partial class SurgerySystem : EntitySystem
 
                     if (partComp != null)
                     {
-                        var next = GetNextStep(partComp, procedure);
+                        var next = GetNextStep(partComp, procedure, body, part);
                         if (next < 0)
                             continue;
 
