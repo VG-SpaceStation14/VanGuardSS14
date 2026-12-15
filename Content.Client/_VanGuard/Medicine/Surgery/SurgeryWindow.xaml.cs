@@ -51,6 +51,9 @@ public sealed partial class SurgeryWindow : DefaultWindow
             _procedure = null;
         }
 
+        // Stay on whichever screen the player is currently viewing. A state update caused by
+        // moving a tool to or from the bag, or by any other hand change, must not teleport the
+        // player back to the steps screen just because _procedure is still set from earlier.
         if (_part == null)
             ShowParts();
         else if (_procedure == null)
@@ -64,6 +67,10 @@ public sealed partial class SurgeryWindow : DefaultWindow
 
     private void ShowParts()
     {
+        // Returning to the parts list discards any selected procedure so a state update that
+        // races with the click does not drag the player back to the steps screen.
+        _procedure = null;
+        _part = null;
         Parts.Visible = true;
         Surgeries.Visible = false;
         Steps.Visible = false;
@@ -72,6 +79,9 @@ public sealed partial class SurgeryWindow : DefaultWindow
 
     private void ShowSurgeries()
     {
+        // Returning to the procedure list clears _procedure so the player is not snapped back
+        // to the steps screen when the server re-sends state after the click.
+        _procedure = null;
         Parts.Visible = false;
         Surgeries.Visible = true;
         Steps.Visible = false;
