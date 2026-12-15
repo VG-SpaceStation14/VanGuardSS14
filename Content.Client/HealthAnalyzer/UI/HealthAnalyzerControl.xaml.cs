@@ -177,21 +177,19 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
 
     // VG-Tweak Start: anatomical damage doll
     /// <summary>
-    ///     Draws the damage doll and the part list from the server's anatomical report. This is the
-    ///     same model the examine health verb and the health doll report use, so missing and
-    ///     freshly healed limbs never disagree between interfaces.
+    ///     Draws the damage doll from the server's anatomical report. This is the same model the
+    ///     examine health verb and the health doll report use, so missing and freshly healed limbs
+    ///     never disagree between interfaces.
     /// </summary>
     private void PopulateLimbs(List<AnatomyPartStatus>? anatomy)
     {
         LimbDoll.Layers.Clear();
-        LimbList.SetMessage(new FormattedMessage());
 
         if (anatomy == null || anatomy.Count == 0)
             return;
 
         var layered = new List<(int Layer, Texture Texture)>();
         var bleeding = new List<(int Layer, Texture Texture)>();
-        var message = new FormattedMessage();
 
         foreach (var status in anatomy)
         {
@@ -214,39 +212,11 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
                     }
                 }
             }
-
-            var condition = AnatomyData.GetCondition(status.Present, status.Integrity, status.MaxIntegrity);
-            var name = Loc.GetString($"vg-anatomy-part-{status.Part.ToLowerInvariant()}");
-            var color = AnatomyData.GetConditionColor(condition);
-
-            message.PushColor(color);
-            message.AddText($"{name}: ");
-
-            if (status.Present)
-            {
-                var percent = status.MaxIntegrity <= 0f
-                    ? 0
-                    : (int) MathF.Round(Math.Clamp(status.Integrity / status.MaxIntegrity, 0f, 1f) * 100f);
-                message.AddText($"{percent}% {Loc.GetString(AnatomyData.GetConditionLoc(condition))}");
-            }
-            else
-            {
-                message.AddText(Loc.GetString(AnatomyData.GetConditionLoc(condition)));
-            }
-
-            if (status.Bleeding)
-                message.AddText($", {Loc.GetString("vg-anatomy-status-bleeding")}");
-            if (status.Fractured)
-                message.AddText($", {Loc.GetString("vg-anatomy-status-fractured")}");
-
-            message.Pop();
-            message.PushNewline();
         }
 
         layered.Sort((a, b) => a.Layer.CompareTo(b.Layer));
         bleeding.Sort((a, b) => a.Layer.CompareTo(b.Layer));
         LimbDoll.Layers = layered.Select(p => p.Texture).Concat(bleeding.Select(p => p.Texture)).ToList();
-        LimbList.SetMessage(message);
     }
     // VG-Tweak End
 

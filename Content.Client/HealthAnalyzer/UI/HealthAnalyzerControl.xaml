@@ -15,6 +15,9 @@
         <BoxContainer Orientation="Horizontal" Margin="0 0 0 5">
             <SpriteView OverrideDirection="South" Scale="2 2" Name="SpriteView" Access="Public" SetSize="64 64" />
             <TextureRect Name="NoDataTex" Access="Public" SetSize="64 64" Visible="false" Stretch="KeepAspectCentered" TexturePath="/Textures/Interface/Misc/health_analyzer_out_of_range.png"/>
+            <!-- VG-Tweak Start: anatomical damage doll, placed to the right of the main character sprite -->
+            <medicine:SpriteDollView Name="LimbDoll" Margin="5 0 0 0" MinSize="96 96" SetSize="96 96" VerticalAlignment="Top" />
+            <!-- VG-Tweak End -->
             <BoxContainer Margin="5 0 0 0" Orientation="Vertical" VerticalAlignment="Top">
                 <RichTextLabel Name="NameLabel" SetWidth="150" />
                 <Label Name="SpeciesLabel" VerticalAlignment="Top" StyleClasses="LabelSubText" />
@@ -36,13 +39,7 @@
             <Label Name="BloodLabel" />
             <Label Text="{Loc 'health-analyzer-window-entity-damage-total-text'}" />
             <Label Name="DamageLabel" />
-            <!-- VG-Tweak Start: anatomical damage doll -->
-            <medicine:SpriteDollView Name="LimbDoll" MinSize="64 64" SetSize="64 64" />
-            <!-- VG-Tweak End -->
         </GridContainer>
-        <!-- VG-Tweak Start: anatomical limb list -->
-        <RichTextLabel Name="LimbList" Margin="0 0 0 5" />
-        <!-- VG-Tweak End -->
     </BoxContainer>
 
     <controls:Separator Name="AlertsDivider" Visible="False" StyleClasses="LowDivider"/>
