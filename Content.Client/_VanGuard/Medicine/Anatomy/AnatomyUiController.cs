@@ -27,7 +27,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IEntityNetworkManager _net = default!;
-    
+
     private HealthDollGui? _doll;
     private TargetingControl? _targeting;
     private float _accumulator;
