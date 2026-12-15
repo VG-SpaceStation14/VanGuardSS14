@@ -28,6 +28,9 @@ namespace Content.IntegrationTests.Tests._VanGuard.Medicine;
 
 [TestFixture]
 [TestOf(typeof(AnatomySystem))]
+// The anatomy tests spawn bodies, cut limbs and heal parts, which mutates shared prototype and
+// entity state. Running them in parallel with the other fixtures made them flaky under CI load.
+[NonParallelizable]
 public sealed class AnatomyMedicineTest : GameTest
 {
     [SidedDependency(Side.Server)] private AnatomySystem _anatomy = null!;
@@ -44,6 +47,16 @@ public sealed class AnatomyMedicineTest : GameTest
         EntityUid uid = default;
         await Server.WaitPost(() => uid = SSpawn(prototype));
         await Server.WaitRunTicks(1);
+
+        // The anatomy model is built lazily. Wait for it so the tests never race the first build.
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<MedicalAnatomyComponent>(uid), Is.True,
+                "the mob must have an anatomy component");
+            Assert.That(_anatomy.EnsureAnatomy(uid), Is.True,
+                "the anatomy model must be built before the test touches it");
+        });
+
         return uid;
     }
 
