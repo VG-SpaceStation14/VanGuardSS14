@@ -20,6 +20,7 @@ using Content.Shared.Chemistry.Components;
 using Content.Shared.Body.Systems;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory;
+using Content.Shared.Inventory.Events;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Bed.Sleep;
 using Content.Shared.Chat;
@@ -85,6 +86,12 @@ public sealed partial class SurgerySystem : EntitySystem
         SubscribeLocalEvent<HandsComponent, DidUnequipHandEvent>(OnHandsChanged);
         SubscribeLocalEvent<ItemComponent, HandSelectedEvent>(OnItemSelected);
         SubscribeLocalEvent<ItemComponent, HandDeselectedEvent>(OnItemDeselected);
+
+        // An active surgery do-after must be cancelled if the patient puts on or strips clothing
+        // while the surgeon is mid-operation. The validate-time check covers the start and end of
+        // the do-after; this hook closes the gap in between.
+        SubscribeLocalEvent<InventoryComponent, DidEquipEvent>(OnInventoryChanged);
+        SubscribeLocalEvent<InventoryComponent, DidUnequipEvent>(OnInventoryChanged);
     }
 
     private void OnHandsChanged(Entity<HandsComponent> ent, ref DidEquipHandEvent args)
@@ -105,6 +112,71 @@ public sealed partial class SurgerySystem : EntitySystem
     private void OnItemDeselected(Entity<ItemComponent> ent, ref HandDeselectedEvent args)
     {
         RefreshUisForUser(args.User);
+    }
+
+    /// <summary>
+    ///     Cancel any surgery do-after that targets the equipping equip target. The do-after is
+    ///     cancelled only when the slot being filled actually blocks the step, mirroring the same
+    ///     slot check that <see cref="ValidateStep"/> uses. Stripping an item only opens the
+    ///     operative site; it never makes a step harder to perform, so <see cref="DidUnequipEvent"/>
+    ///     is a no-op here.
+    /// </summary>
+    private void OnInventoryChanged(Entity<InventoryComponent> ent, ref DidEquipEvent args)
+    {
+        AbortBlockingSurgeryDoAfters(ent.Owner, args.SlotFlags);
+    }
+
+    /// <summary>
+    ///     Stripping never cancels an active surgery do-after; the operative site becomes more
+    ///     accessible. The handler exists so the subscription fires uniformly with equips and
+    ///     any future logic only has to be added once.
+    /// </summary>
+    private void OnInventoryChanged(Entity<InventoryComponent> ent, ref DidUnequipEvent args)
+    {
+    }
+
+    /// <summary>
+    ///     Iterate the do-afters owned by everyone and cancel any whose
+    ///     <see cref="SurgeryDoAfterEvent"/> step and part declare a slot overlap with the changed
+    ///     flags. Iterating every surgeon is fine because the do-after count is small and the
+    ///     check is per-do-after, not per-entity.
+    /// </summary>
+    private void AbortBlockingSurgeryDoAfters(EntityUid body, SlotFlags flags)
+    {
+        if (flags == SlotFlags.NONE)
+            return;
+
+        var query = EntityQueryEnumerator<DoAfterComponent>();
+        while (query.MoveNext(out var surgeon, out var comp))
+        {
+            foreach (var doAfter in comp.DoAfters.Values)
+            {
+                if (doAfter.Cancelled || doAfter.Completed)
+                    continue;
+
+                if (doAfter.Args.Event is not SurgeryDoAfterEvent surgeryEvent)
+                    continue;
+
+                if (doAfter.Args.Target != body)
+                    continue;
+
+                if (!_proto.TryIndex<AnatomyPartPrototype>(surgeryEvent.Part, out var part)
+                    || !_proto.TryIndex<SurgeryProcedurePrototype>(surgeryEvent.Procedure, out var procedure)
+                    || surgeryEvent.StepIndex < 0
+                    || surgeryEvent.StepIndex >= procedure.Steps.Count
+                    || !_proto.TryIndex(procedure.Steps[surgeryEvent.StepIndex], out var step))
+                    continue;
+
+                var required = step.RequiredUncoveredSlots | part.RequiredUncoveredSlots;
+                if (required == SlotFlags.NONE)
+                    continue;
+
+                if ((flags & required) == 0)
+                    continue;
+
+                _doAfter.Cancel(doAfter.Id);
+            }
+        }
     }
 
     private void RefreshUisForUser(EntityUid user)
@@ -254,6 +326,12 @@ public sealed partial class SurgerySystem : EntitySystem
         if (!StatesValid(partComp, step))
             return SurgeryFailure.WrongStep;
 
+        // The combined step and body-part slot flags declare which inventory slots must be empty.
+        // Anything worn in those slots (a hardsuit, jumpsuit, gloves, mask, helmet, shoes) blocks
+        // the step, just like the old VG and SS13 surgery checks.
+        if (!OperativeAreaUncovered(body, part, step))
+            return SurgeryFailure.NeedUncover;
+
         if (step.Repeatable && !StepStillNeeded(body, part, step))
             return SurgeryFailure.NotNeeded;
 
@@ -382,6 +460,31 @@ public sealed partial class SurgerySystem : EntitySystem
         if (step.BlockedStates != SurgeryStateFlags.None
             && (part.SurgeryState & step.BlockedStates) != 0)
             return false;
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Returns true when every inventory slot flagged by the step and the body part is empty.
+    ///     The check mirrors the clothing coverage rules from old VG and SS13: an item that maps
+    ///     to any of the required slot flags blocks surgery on that part. A step with no flags
+    ///     declared is always reachable.
+    /// </summary>
+    private bool OperativeAreaUncovered(EntityUid body, AnatomyPartPrototype part, SurgeryStepPrototype step)
+    {
+        var required = step.RequiredUncoveredSlots | part.RequiredUncoveredSlots;
+        if (required == SlotFlags.NONE)
+            return true;
+
+        if (!TryComp<InventoryComponent>(body, out _))
+            return true;
+
+        var enumerator = _inventory.GetSlotEnumerator(body, required);
+        while (enumerator.MoveNext(out var container))
+        {
+            if (container.ContainedEntity is not null)
+                return false;
+        }
 
         return true;
     }
