@@ -12,6 +12,7 @@ using Content.Shared.Popups;
 using Content.Shared.Traits.Assorted;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
+using Robust.Shared.Network;
 using Robust.Shared.Timing;
 
 namespace Content.Shared.Medical.HealthAnalyzer;
@@ -19,6 +20,7 @@ namespace Content.Shared.Medical.HealthAnalyzer;
 public abstract partial class HealthAnalyzerSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private INetManager _netManager = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private BloodstreamSystem _bloodstream = default!;
     [Dependency] private SharedDoAfterSystem _doAfter = default!;
@@ -34,6 +36,17 @@ public abstract partial class HealthAnalyzerSystem : EntitySystem
 
     public override void Update(float frameTime)
     {
+        // VG-Tweak Start: only the server may drive the analyzer UI.
+        // This system lives in Content.Shared, so the loop also ran on the client. The client
+        // called GetHealthAnalyzerUiState() from the shared base implementation, which never fills
+        // in the anatomical report - only the server override does - and then pushed that
+        // anatomy-less state into the bound user interface with SetUiState(). That overwrote the
+        // server's valid state roughly every other tick, which made the damage doll disappear and
+        // reappear once per second.
+        if (!_netManager.IsServer)
+            return;
+        // VG-Tweak End
+
         var analyzerQuery = EntityQueryEnumerator<HealthAnalyzerComponent, TransformComponent>();
         while (analyzerQuery.MoveNext(out var analyzer, out var component, out var transform))
         {
@@ -120,6 +133,20 @@ public abstract partial class HealthAnalyzerSystem : EntitySystem
         BeginAnalyzingEntity(analyzer, args.Target.Value);
         OpenUserInterface(args.User, analyzer);
         args.Handled = true;
+    }
+
+    /// <summary>
+    ///     Link the analyzer to a target and start pushing UI updates for it. This is the entry
+    ///     point used by the scan interaction and by tests that need a live analyzer.
+    /// </summary>
+    /// <param name="analyzer">The health analyzer that should receive the updates.</param>
+    /// <param name="target">The entity to start analyzing.</param>
+    public void ScanTarget(EntityUid analyzer, EntityUid target)
+    {
+        if (!TryComp<HealthAnalyzerComponent>(analyzer, out var comp))
+            return;
+
+        BeginAnalyzingEntity((analyzer, comp), target);
     }
 
     private void StopAnalyzingEntity(Entity<HealthAnalyzerComponent> analyzer)
