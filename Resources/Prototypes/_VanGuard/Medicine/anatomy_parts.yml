@@ -1,6 +1,12 @@
 # Anatomical parts. Positions of the sprite doll are baked into the RSI states; targetOffset/
 # targetSize are hit boxes in the 32x32 sprite canvas. Species-specific doll states are used for
 # parts whose artwork differs between species (tails).
+#
+# requiredUncoveredSlots declares which inventory slot flags must be empty for a surgical step to
+# target this part. The slot flags mirror the standard human inventory template
+# (Resources/Prototypes/InventoryTemplates/human_inventory_template.yml) so operating through a
+# hardsuit, jumpsuit, gloves, mask, helmet or shoes is rejected with a clear "need to uncover"
+# failure.
 
 - type: vgAnatomyPart
   id: Torso
@@ -15,6 +21,9 @@
   dollLayer: 5
   targetOffset: 11, 10
   targetSize: 9, 10
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+    - INNERCLOTHING
 
 - type: vgAnatomyPart
   id: Head
@@ -31,6 +40,9 @@
   dollLayer: 7
   targetOffset: 11, 3
   targetSize: 9, 7
+  requiredUncoveredSlots:
+    - HEAD
+    - MASK
 
 - type: vgAnatomyPart
   id: ArmLeft
@@ -44,6 +56,10 @@
   dollLayer: 3
   targetOffset: 20, 11
   targetSize: 4, 7
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+    - INNERCLOTHING
+    - GLOVES
 
 - type: vgAnatomyPart
   id: ArmRight
@@ -57,6 +73,10 @@
   dollLayer: 3
   targetOffset: 7, 11
   targetSize: 4, 8
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+    - INNERCLOTHING
+    - GLOVES
 
 - type: vgAnatomyPart
   id: HandLeft
@@ -70,6 +90,8 @@
   dollLayer: 4
   targetOffset: 19, 18
   targetSize: 5, 4
+  requiredUncoveredSlots:
+    - GLOVES
 
 - type: vgAnatomyPart
   id: HandRight
@@ -83,6 +105,8 @@
   dollLayer: 4
   targetOffset: 7, 18
   targetSize: 5, 4
+  requiredUncoveredSlots:
+    - GLOVES
 
 - type: vgAnatomyPart
   id: LegLeft
@@ -96,6 +120,9 @@
   dollLayer: 2
   targetOffset: 16, 21
   targetSize: 4, 8
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+    - INNERCLOTHING
 
 - type: vgAnatomyPart
   id: LegRight
@@ -109,6 +136,9 @@
   dollLayer: 2
   targetOffset: 11, 21
   targetSize: 4, 8
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+    - INNERCLOTHING
 
 - type: vgAnatomyPart
   id: FootLeft
@@ -122,6 +152,8 @@
   dollLayer: 4
   targetOffset: 16, 29
   targetSize: 6, 3
+  requiredUncoveredSlots:
+    - FEET
 
 - type: vgAnatomyPart
   id: FootRight
@@ -135,6 +167,8 @@
   dollLayer: 4
   targetOffset: 9, 29
   targetSize: 6, 3
+  requiredUncoveredSlots:
+    - FEET
 
 - type: vgAnatomyPart
   id: Tail
@@ -156,6 +190,8 @@
     Tajaran: tajtail
     Reptilian: sogtail
     Vox: voxtail
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
 
 - type: vgAnatomyPart
   id: Wing
@@ -171,4 +207,5 @@
   dollLayer: 0
   targetOffset: 2, 5
   targetSize: 27, 18
-
+  requiredUncoveredSlots:
+    - OUTERCLOTHING

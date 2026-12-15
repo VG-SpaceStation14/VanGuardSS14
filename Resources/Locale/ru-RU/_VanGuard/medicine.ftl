@@ -100,6 +100,7 @@ vg-surgery-need-organ = Нужен подходящий орган в руке
 vg-surgery-too-far = Слишком далеко
 vg-surgery-tool-empty = В инструменте закончился материал
 vg-surgery-cannot-interact = Вы не можете взаимодействовать с пациентом
+vg-surgery-need-uncover = Освободите операционную область от одежды
 vg-surgery-nothing-to-treat = Больше нечего обрабатывать
 vg-surgery-step-needs-limb = нужна часть: { $part }
 

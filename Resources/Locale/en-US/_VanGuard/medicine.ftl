@@ -52,3 +52,4 @@ vg-surgery-nothing-to-treat = Nothing left to treat
 vg-surgery-too-far = Too far away
 vg-surgery-tool-empty = The tool has run out of material
 vg-surgery-cannot-interact = You cannot interact with this patient
+vg-surgery-need-uncover = Remove clothing covering the operative site

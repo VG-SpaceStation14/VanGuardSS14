@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Shared.Body;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Prototypes;
+using Content.Shared.Inventory;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._VanGuard.Medicine.Anatomy;
@@ -149,6 +150,15 @@ public sealed partial class AnatomyPartPrototype : IPrototype
     /// </summary>
     [DataField]
     public int DisplayOrder;
+
+    /// <summary>
+    ///     Inventory slot flags that must be empty for a surgical step targeting this part. The
+    ///     step's own flags are unioned with these at validation time, so a step targeting the
+    ///     torso cannot run while outerClothing, INNERCLOTHING (jumpsuit) or any other covering
+    ///     slot declared here holds an item.
+    /// </summary>
+    [DataField]
+    public SlotFlags RequiredUncoveredSlots = SlotFlags.NONE;
 
     public float GetSeverAt()
     {

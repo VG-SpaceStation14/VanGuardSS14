@@ -1,5 +1,6 @@
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.DoAfter;
+using Content.Shared.Inventory;
 using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
@@ -33,6 +34,11 @@ public enum SurgeryFailure : byte
     WrongStep,
     NotNeeded,
     ToolEmpty,
+    /// <summary>
+    ///     The body part cannot be reached because it is covered by clothing in the relevant
+    ///     inventory slots. The player must strip the matching equipment before the step can run.
+    /// </summary>
+    NeedUncover,
 }
 
 public static class SurgeryFailureHelper
@@ -51,6 +57,7 @@ public static class SurgeryFailureHelper
             SurgeryFailure.WrongStep => "vg-surgery-step-wrong-state",
             SurgeryFailure.NotNeeded => "vg-surgery-nothing-to-treat",
             SurgeryFailure.ToolEmpty => "vg-surgery-tool-empty",
+            SurgeryFailure.NeedUncover => "vg-surgery-need-uncover",
             _ => "vg-surgery-invalid",
         };
     }

@@ -2,6 +2,7 @@ using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared.Body;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage;
+using Content.Shared.Inventory;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Audio;
 
@@ -105,6 +106,13 @@ public sealed partial class SurgeryStepPrototype : IPrototype
     /// </summary>
     [DataField]
     public List<ProtoId<SurgeryEffectPrototype>> Effects = new();
+
+    /// <summary>
+    ///     Inventory slot flags that must not hold any clothing for this step to run. Empty by
+    ///     default; the combined step and body part flags determine which slots must be empty.
+    /// </summary>
+    [DataField]
+    public SlotFlags RequiredUncoveredSlots = SlotFlags.NONE;
 }
 
 /// <summary>
