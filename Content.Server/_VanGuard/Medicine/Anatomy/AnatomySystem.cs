@@ -200,7 +200,12 @@ public sealed partial class AnatomySystem : EntitySystem
             if (anatomy.Profile is not null)
             {
                 if (!SpeciesChanged(body, anatomy))
+                {
+                    // The organ container may not have been ready when the model was first built, so
+                    // missing augments are retried here. GrowAugments skips organs that already exist.
+                    TryGrowMissingAugments(body, anatomy);
                     return true;
+                }
             }
         }
         else
@@ -229,6 +234,34 @@ public sealed partial class AnatomySystem : EntitySystem
         }
 
         return anatomy.Profile is not null;
+    }
+
+    /// <summary>
+    ///     Adds the augments of the body's anatomy profile that are still missing. A body can be
+    ///     built before its organ container accepts inserts, so the augments are retried until they
+    ///     are all in place.
+    /// </summary>
+    private void TryGrowMissingAugments(EntityUid body, MedicalAnatomyComponent anatomy)
+    {
+        if (anatomy.Initializing)
+            return;
+
+        if (anatomy.Profile is not { } profileId)
+            return;
+
+        if (!TryComp<BodyComponent>(body, out var bodyComp) || bodyComp.Organs == null)
+            return;
+
+        var profile = _proto.Index(profileId);
+        anatomy.Initializing = true;
+        try
+        {
+            GrowAugments(body, bodyComp, profile);
+        }
+        finally
+        {
+            anatomy.Initializing = false;
+        }
     }
 
     private void Build(EntityUid body, MedicalAnatomyComponent anatomy)
@@ -380,9 +413,12 @@ public sealed partial class AnatomySystem : EntitySystem
                 continue;
 
             var organ = Spawn(augment.Organ, coords);
+
+            // The organ container is not always ready when the anatomy is first built, for example
+            // while the body is still being set up. Retry on the next build instead of dropping the
+            // augment and leaving the body incomplete.
             if (!_container.Insert(organ, bodyComp.Organs!, containerXform: xform))
             {
-                Log.Error($"Failed to insert anatomical augment {augment.Organ} into {ToPrettyString(body)}.");
                 Del(organ);
                 continue;
             }
