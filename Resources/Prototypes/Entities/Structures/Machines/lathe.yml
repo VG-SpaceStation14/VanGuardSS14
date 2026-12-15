@@ -520,6 +520,8 @@
     - SurgeryStatic
     dynamicPacks:
     - Chemistry
+    - VGSurgicalTools # VG-Tweak: VanGuard surgical instruments, unlocked by the VGSurgicalTools tech.
+    - VGProsthetics # VG-Tweak: VanGuard prosthetics, unlocked by the VGProsthetics tech.
   - type: Machine
     board: MedicalTechFabCircuitboard
   - type: StealTarget
