@@ -183,11 +183,18 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
     /// </summary>
     private void PopulateLimbs(List<AnatomyPartStatus>? anatomy)
     {
-        LimbDoll.Layers.Clear();
-
+        // Build the new layer list first; only mutate <see cref="SpriteDollView.Layers"/> when
+        // the contents actually change. Replacing the list reference would briefly leave the
+        // widget drawing nothing between the Clear() and the assignment, which caused the doll
+        // to flicker once per server tick.
         if (anatomy == null || anatomy.Count == 0)
+        {
+            if (LimbDoll.Layers.Count != 0)
+                LimbDoll.Layers = new List<Texture>();
             return;
+        }
 
+        var next = new List<Texture>();
         var layered = new List<(int Layer, Texture Texture)>();
         var bleeding = new List<(int Layer, Texture Texture)>();
 
@@ -216,7 +223,27 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
 
         layered.Sort((a, b) => a.Layer.CompareTo(b.Layer));
         bleeding.Sort((a, b) => a.Layer.CompareTo(b.Layer));
-        LimbDoll.Layers = layered.Select(p => p.Texture).Concat(bleeding.Select(p => p.Texture)).ToList();
+        next.AddRange(layered.Select(p => p.Texture));
+        next.AddRange(bleeding.Select(p => p.Texture));
+
+        if (LayersEqual(LimbDoll.Layers, next))
+            return;
+
+        LimbDoll.Layers = next;
+    }
+
+    private static bool LayersEqual(List<Texture> a, List<Texture> b)
+    {
+        if (a.Count != b.Count)
+            return false;
+
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (a[i] != b[i])
+                return false;
+        }
+
+        return true;
     }
     // VG-Tweak End
 
