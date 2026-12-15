@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Server._VanGuard.Wetness;
+using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Wetness;
+using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Systems;
 using Content.IntegrationTests.Fixtures;
@@ -66,11 +68,7 @@ public sealed class WetnessDropletsTest : GameTest
         var mob = await SpawnMob();
         Assert.That(await CountClientDroplets(), Is.Zero);
 
-        await Server.WaitPost(() =>
-        {
-            var bloodstream = SEntMan.GetComponent<BloodstreamComponent>(mob);
-            SEntMan.System<BloodstreamSystem>().TryModifyBleedAmount((mob, bloodstream), 5f);
-        });
+        await MakePartBleed(mob, "Torso");
 
         await RunTicksSync(10);
 
@@ -87,11 +85,7 @@ public sealed class WetnessDropletsTest : GameTest
     {
         var mob = await SpawnMob("MobVox");
 
-        await Server.WaitPost(() =>
-        {
-            var bloodstream = SEntMan.GetComponent<BloodstreamComponent>(mob);
-            SEntMan.System<BloodstreamSystem>().TryModifyBleedAmount((mob, bloodstream), 5f);
-        });
+        await MakePartBleed(mob, "Torso");
 
         await RunTicksSync(10);
 
@@ -131,6 +125,37 @@ public sealed class WetnessDropletsTest : GameTest
             }
 
             Assert.That(inside, Is.GreaterThan(0), "the test needs at least one droplet to be meaningful");
+        });
+    }
+
+    /// <summary>
+    ///     Makes a body part bleed. Anatomy mobs drip from the wounded part, so the part has to
+    ///     carry the bleeding instead of the bloodstream as a whole.
+    /// </summary>
+    private async Task MakePartBleed(EntityUid mob, string partId)
+    {
+        await Server.WaitPost(() =>
+        {
+            var anatomy = SEntMan.GetComponent<MedicalAnatomyComponent>(mob);
+            var body = SEntMan.GetComponent<BodyComponent>(mob);
+            Assert.That(body.Organs, Is.Not.Null);
+
+            var found = false;
+            foreach (var organ in body.Organs!.ContainedEntities)
+            {
+                if (!SEntMan.TryGetComponent<MedicalPartComponent>(organ, out var part))
+                    continue;
+
+                if (part.Part.Id != partId)
+                    continue;
+
+                part.BleedRate = 5f;
+                SEntMan.Dirty(organ, part);
+                found = true;
+            }
+
+            Assert.That(found, Is.True, $"the mob must have a {partId} part");
+            Assert.That(anatomy, Is.Not.Null);
         });
     }
 
