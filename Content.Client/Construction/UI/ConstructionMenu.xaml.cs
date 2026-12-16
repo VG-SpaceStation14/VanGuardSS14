@@ -1,4 +1,7 @@
 using System.Linq;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using System.Numerics;
 using Content.Client.Stylesheets.Palette;
 using Content.Client.UserInterface.Controls;
@@ -298,7 +301,9 @@ namespace Content.Client.Construction.UI
                 return;
 
             button.Children.Single().Modulate = selected ? Color.Green : Color.White;
-            buttonPanel.PanelOverride = new StyleBoxFlat(selected ? Palettes.Navy.Element : Color.Transparent);
+            // VG-Tweak Start
+            buttonPanel.PanelOverride = new StyleBoxFlat(selected ? VgPalette.AccentSurface : Color.Transparent);
+            // VG-Tweak End
         }
     }
 }

@@ -1,4 +1,7 @@
 using System.Linq;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Content.Client.Stylesheets.Palette;
 using Content.Shared.Crayon;
 using Content.Shared.Decals;
@@ -106,7 +109,9 @@ namespace Content.Client.Crayon.UI
                     {
                         var panelContainer = new PanelContainer()
                         {
-                            PanelOverride = new StyleBoxFlat(Palettes.Navy.Element),
+                            // VG-Tweak Start
+                            PanelOverride = new StyleBoxFlat(VgPalette.AccentSurface),
+                            // VG-Tweak End
                             Children =
                             {
                                 button,

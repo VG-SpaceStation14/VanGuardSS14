@@ -1,4 +1,7 @@
 using System.Linq;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Content.Client.Stylesheets.Palette;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.Changeling.Components;
@@ -15,9 +18,13 @@ public sealed partial class ChangelingTransformBoundUserInterface(EntityUid owne
     [Dependency] private SharedChangelingIdentitySystem _identity = default!;
     private SimpleRadialMenu? _menu;
     private static readonly Color SelectedOptionBackground = Palettes.Green.Element.WithAlpha(128);
-    private static readonly Color DisabledOptionBackground = Palettes.Slate.Element.WithAlpha(128);
+    // VG-Tweak Start
+    private static readonly Color DisabledOptionBackground = VgPalette.SurfaceDisabled.WithAlpha(128);
+    // VG-Tweak End
     private static readonly Color SelectedOptionHoverBackground = Palettes.Green.HoveredElement.WithAlpha(128);
-    private static readonly Color DisabledOptionHoverBackground = Palettes.Slate.HoveredElement.WithAlpha(128);
+    // VG-Tweak Start
+    private static readonly Color DisabledOptionHoverBackground = VgPalette.SurfaceHover.WithAlpha(128);
+    // VG-Tweak End
 
     protected override void Open()
     {

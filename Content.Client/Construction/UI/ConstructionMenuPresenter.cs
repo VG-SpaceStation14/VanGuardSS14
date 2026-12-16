@@ -1,4 +1,7 @@
 using System.Linq;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using System.Numerics;
 using Content.Client.Lobby;
 using Content.Client.Stylesheets.Palette;
@@ -361,7 +364,9 @@ namespace Content.Client.Construction.UI
 
                 var itemButtonPanelContainer = new PanelContainer
                 {
-                    PanelOverride = new StyleBoxFlat(Palettes.Navy.Element),
+                    // VG-Tweak Start
+                    PanelOverride = new StyleBoxFlat(VgPalette.AccentSurface),
+                    // VG-Tweak End
                     Children = { itemButton },
                 };
 
