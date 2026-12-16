@@ -26,6 +26,9 @@
     - category: Temperature
     - category: Hunger
     - category: Thirst
+    # VG-Tweak Start
+    - category: VGMood
+    # VG-Tweak End
     - alertType: Magboots
     - alertType: Rooted
     - alertType: Pacified

@@ -257,3 +257,37 @@
     - type: QuirkDamageTypeResistance
       modifiers:
         Radiation: 1.3
+
+# Mood temperament quirks
+
+- type: trait
+  id: QuirkOptimist
+  name: quirk-optimist-name
+  description: quirk-optimist-desc
+  category: CharacterQuirks
+  cost: 2
+  conflicts:
+  - QuirkPessimist
+  specials:
+  - !type:AddComponentSpecial
+    removeExisting: false
+    components:
+    - type: MoodModifier
+      positiveMultiplier: 1.5
+      negativeMultiplier: 0.85
+
+- type: trait
+  id: QuirkPessimist
+  name: quirk-pessimist-name
+  description: quirk-pessimist-desc
+  category: CharacterQuirks
+  cost: -1
+  conflicts:
+  - QuirkOptimist
+  specials:
+  - !type:AddComponentSpecial
+    removeExisting: false
+    components:
+    - type: MoodModifier
+      positiveMultiplier: 0.8
+      negativeMultiplier: 1.15

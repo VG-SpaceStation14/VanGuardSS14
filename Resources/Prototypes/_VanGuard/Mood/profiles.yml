@@ -1,0 +1,41 @@
+- type: vgMoodProfile
+  id: VGMoodProfileDefault
+  baseline: 50
+  minimum: 0
+  maximum: 100
+  bands:
+    - threshold: 0
+      name: vg-mood-band-despair-name
+      description: vg-mood-band-despair-desc
+      alert: VGMoodDespair
+      color: "#D9534F"
+      walkSpeedModifier: 0.96
+      sprintSpeedModifier: 0.96
+    - threshold: 20
+      name: vg-mood-band-low-name
+      description: vg-mood-band-low-desc
+      alert: VGMoodLow
+      color: "#E0A458"
+      walkSpeedModifier: 0.98
+      sprintSpeedModifier: 0.98
+    - threshold: 40
+      name: vg-mood-band-neutral-name
+      description: vg-mood-band-neutral-desc
+      alert: VGMoodNeutral
+      color: "#CFD8DC"
+      walkSpeedModifier: 1.0
+      sprintSpeedModifier: 1.0
+    - threshold: 60
+      name: vg-mood-band-good-name
+      description: vg-mood-band-good-desc
+      alert: VGMoodGood
+      color: "#8BC34A"
+      walkSpeedModifier: 1.01
+      sprintSpeedModifier: 1.01
+    - threshold: 65
+      name: vg-mood-band-high-name
+      description: vg-mood-band-high-desc
+      alert: VGMoodHigh
+      color: "#4CAF50"
+      walkSpeedModifier: 1.03
+      sprintSpeedModifier: 1.03

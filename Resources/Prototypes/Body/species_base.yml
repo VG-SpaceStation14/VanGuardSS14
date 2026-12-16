@@ -182,6 +182,10 @@
         prototype: NormalSatiationHunger
       Thirst:
         prototype: NormalSatiationThirst
+  # VG-Tweak Start
+  - type: Mood
+    profile: VGMoodProfileDefault
+  # VG-Tweak End
   - type: Barotrauma
     damage:
       types:

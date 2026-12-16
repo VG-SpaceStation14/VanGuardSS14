@@ -1,0 +1,26 @@
+- type: vgMoodCategory
+  id: VGMoodHunger
+
+- type: vgMoodCategory
+  id: VGMoodThirst
+
+- type: vgMoodCategory
+  id: VGMoodHealth
+
+- type: vgMoodCategory
+  id: VGMoodSocialHug
+
+- type: vgMoodCategory
+  id: VGMoodSocialPet
+
+- type: vgMoodCategory
+  id: VGMoodRestraint
+
+- type: vgMoodCategory
+  id: VGMoodFire
+
+- type: vgMoodCategory
+  id: VGMoodSuffocation
+
+- type: vgMoodCategory
+  id: VGMoodSlip
