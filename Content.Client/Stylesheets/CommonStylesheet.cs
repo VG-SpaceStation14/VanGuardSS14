@@ -1,5 +1,8 @@
 using Content.Client.Stylesheets.Palette;
 using Content.Client.Stylesheets.SheetletConfigs;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Robust.Shared.Utility;
 
 namespace Content.Client.Stylesheets;
@@ -24,8 +27,10 @@ public abstract class CommonStylesheet : PalettedStylesheet, IButtonConfig, IWin
 
     ResPath IPanelConfig.GeometricPanelBorderPath => new("geometric_panel_border.svg.96dpi.png");
     ResPath IPanelConfig.BlackPanelDarkThinBorderPath => new("black_panel_dark_thin_border.png");
-    Color IPanelConfig.DeepPanelBackgroundColor => Color.FromHex("#1B1B1E");
-    Color IPanelConfig.DeepPanelBorderColor => Color.FromHex("#25252A");
+    // VG-Tweak Start
+    Color IPanelConfig.DeepPanelBackgroundColor => VgPalette.SurfaceDeep;
+    Color IPanelConfig.DeepPanelBorderColor => VgPalette.BorderSubtle;
+    // VG-Tweak End
 
     ResPath ITooltipConfig.TooltipBoxPath => new("tooltip.png");
     ResPath ITooltipConfig.WhisperBoxPath => new("whisper.png");
@@ -72,7 +77,9 @@ public abstract class CommonStylesheet : PalettedStylesheet, IButtonConfig, IWin
     ResPath IButtonConfig.MonotoneOpenRightButtonPath => new("Monotone/monotone_button_open_right.svg.96dpi.png");
     ResPath IButtonConfig.MonotoneOpenBothButtonPath => new("Monotone/monotone_button_open_both.svg.96dpi.png");
 
-    ColorPalette IButtonConfig.ButtonPalette => PrimaryPalette with { PressedElement = PositivePalette.PressedElement };
+    // VG-Tweak Start
+    ColorPalette IButtonConfig.ButtonPalette => PrimaryPalette with { PressedElement = PositivePalette.HoveredElement };
+    // VG-Tweak End
     ColorPalette IButtonConfig.PositiveButtonPalette => PositivePalette;
     ColorPalette IButtonConfig.NegativeButtonPalette => NegativePalette;
 

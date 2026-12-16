@@ -4,6 +4,9 @@ using Content.Client.Stylesheets.Palette;
 using Content.Client.Stylesheets.SheetletConfigs;
 using Content.Client.Stylesheets.Stylesheets;
 using Content.Client.UserInterface.Controls;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -22,32 +25,28 @@ public sealed class WindowSheetlet<T> : Sheetlet<T>
         IWindowConfig windowCfg = sheet;
         IIconConfig iconCfg = sheet;
 
-        var headerStylebox = new StyleBoxTexture
-        {
-            Texture = sheet.GetTextureOr(windowCfg.WindowHeaderTexturePath, NanotrasenStylesheet.TextureRoot),
-            PatchMarginBottom = 3,
-            ExpandMarginBottom = 3,
-            ContentMarginBottomOverride = 0,
-        };
-        // TODO: This would probably be better palette-based but we can leave it for now.
-        var headerAlertStylebox = new StyleBoxTexture
-        {
-            Texture = sheet.GetTextureOr(windowCfg.WindowHeaderAlertTexturePath, NanotrasenStylesheet.TextureRoot),
-            PatchMarginBottom = 3,
-            ExpandMarginBottom = 3,
-            ContentMarginBottomOverride = 0,
-        };
-        var backgroundBox = new StyleBoxTexture()
-        {
-            Texture = sheet.GetTextureOr(windowCfg.WindowBackgroundPath, NanotrasenStylesheet.TextureRoot),
-        };
-        backgroundBox.SetPatchMargin(StyleBox.Margin.Horizontal | StyleBox.Margin.Bottom, 2);
-        backgroundBox.SetExpandMargin(StyleBox.Margin.Horizontal | StyleBox.Margin.Bottom, 2);
-        var borderedBackgroundBox = new StyleBoxTexture
-        {
-            Texture = sheet.GetTextureOr(windowCfg.WindowBackgroundBorderedPath, NanotrasenStylesheet.TextureRoot),
-        };
-        borderedBackgroundBox.SetPatchMargin(StyleBox.Margin.All, 2);
+        // VG-Tweak Start
+        // Window chrome uses the shared angular surface instead of the legacy
+        // blue-grey Nano slices, while keeping the clipped Vanguard silhouette.
+        var headerStylebox = VgStyleBoxes.CreatePanel(
+            VgPalette.Surface,
+            VgPalette.Border,
+            cutSize: 6f,
+            borderThickness: 1f);
+
+        var headerAlertStylebox = VgStyleBoxes.CreatePanel(
+            sheet.NegativePalette.Background,
+            sheet.NegativePalette.Base,
+            cutSize: 6f,
+            borderThickness: 1f);
+
+        var windowFrameBox = VgStyleBoxes.WindowFrame();
+        var borderedBackgroundBox = VgStyleBoxes.CreatePanel(
+            VgPalette.Surface,
+            VgPalette.Border,
+            cutSize: 6f,
+            borderThickness: 1f);
+        // VG-Tweak End
         var closeButtonTex = sheet.GetTextureOr(iconCfg.CrossIconPath, NanotrasenStylesheet.TextureRoot);
 
         var leftPanel = StyleBoxHelpers.OpenLeftStyleBox(sheet);
@@ -66,9 +65,11 @@ public sealed class WindowSheetlet<T> : Sheetlet<T>
                 .FontColor(Color.White)
                 .Font(sheet.BaseFont.GetFont(14, FontKind.Bold)),
             // TODO: maybe also change everything here to `NanoWindow` or something
+            // VG-Tweak Start
             E()
                 .Class(DefaultWindow.StyleClassWindowPanel)
-                .Panel(backgroundBox),
+                .Panel(windowFrameBox),
+            // VG-Tweak End
             E()
                 .Class(DefaultWindow.StyleClassWindowHeader)
                 .Panel(headerStylebox),
@@ -84,22 +85,24 @@ public sealed class WindowSheetlet<T> : Sheetlet<T>
                 .Class(DefaultWindow.StyleClassWindowCloseButton)
                 .Prop(TextureButton.StylePropertyTexture, closeButtonTex)
                 .Margin(3),
+            // VG-Tweak Start
             E<TextureButton>()
                 .Class(DefaultWindow.StyleClassWindowCloseButton)
                 .PseudoNormal()
-                .Modulate(Palettes.Neutral.Element),
+                .Modulate(sheet.SecondaryPalette.TextDark),
             E<TextureButton>()
                 .Class(DefaultWindow.StyleClassWindowCloseButton)
                 .PseudoHovered()
-                .Modulate(Palettes.Red.HoveredElement),
+                .Modulate(sheet.NegativePalette.HoveredElement),
             E<TextureButton>()
                 .Class(DefaultWindow.StyleClassWindowCloseButton)
                 .PseudoPressed()
-                .Modulate(Palettes.Red.PressedElement),
+                .Modulate(sheet.NegativePalette.PressedElement),
             E<TextureButton>()
                 .Class(DefaultWindow.StyleClassWindowCloseButton)
                 .PseudoDisabled()
-                .Modulate(Palettes.Red.DisabledElement),
+                .Modulate(sheet.NegativePalette.DisabledElement),
+            // VG-Tweak End
 
             // Title
             E<Label>()
@@ -108,25 +111,29 @@ public sealed class WindowSheetlet<T> : Sheetlet<T>
                 .FontColor(sheet.HighlightPalette.Text),
 
             // Help Button
+            // VG-Tweak Start
             E<TextureButton>()
                 .Class(FancyWindow.StyleClassWindowHelpButton)
                 .Prop(TextureButton.StylePropertyTexture,
                     sheet.GetTextureOr(iconCfg.HelpIconPath, NanotrasenStylesheet.TextureRoot))
-                .Prop(Control.StylePropertyModulateSelf, sheet.PrimaryPalette.Element),
+                .Prop(Control.StylePropertyModulateSelf, sheet.HighlightPalette.Element),
             E<TextureButton>()
                 .Class(FancyWindow.StyleClassWindowHelpButton)
                 .Pseudo(ContainerButton.StylePseudoClassHover)
-                .Prop(Control.StylePropertyModulateSelf, sheet.PrimaryPalette.HoveredElement),
+                .Prop(Control.StylePropertyModulateSelf, sheet.HighlightPalette.HoveredElement),
             E<TextureButton>()
                 .Class(FancyWindow.StyleClassWindowHelpButton)
                 .Pseudo(ContainerButton.StylePseudoClassPressed)
-                .Prop(Control.StylePropertyModulateSelf, sheet.PrimaryPalette.PressedElement),
+                .Prop(Control.StylePropertyModulateSelf, sheet.HighlightPalette.PressedElement),
+            // VG-Tweak End
 
             // Footer
+            // VG-Tweak Start
             E<Label>()
                 .Class("WindowFooterText") // TODO: hardcoding font
                 .Prop(Label.StylePropertyFont, sheet.BaseFont.GetFont(8))
-                .Prop(Label.StylePropertyFontColor, Color.FromHex("#757575")),
+                .Prop(Label.StylePropertyFontColor, sheet.SecondaryPalette.TextDark),
+            // VG-Tweak End
         ];
     }
 }
