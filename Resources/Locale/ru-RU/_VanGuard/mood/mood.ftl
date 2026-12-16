@@ -1,11 +1,10 @@
 # Система настроения VanGuard.
 
 vg-mood-no-factors = Сейчас настроение ничем заметно не изменено.
-vg-mood-chat-header = Настроение: {band}. {description}
-vg-mood-chat-effect = {name} ({value}): {description}
-vg-mood-chat-effect-timed = {name} ({value}, ещё {remaining}): {description}
-vg-mood-effect-remaining = Ещё {time}
-vg-mood-examine-self = Вы чувствуете себя: {band}.
+vg-mood-chat-header = Настроение: { $band }. { $description }
+vg-mood-chat-effect = { $name } ({ $value }): { $description }
+vg-mood-chat-effect-timed = { $name } ({ $value }, ещё { $remaining }): { $description }
+vg-mood-examine-self = Вы чувствуете себя: { $band }.
 
 vg-mood-band-despair-name = Упадок
 vg-mood-band-despair-desc = Мир кажется мрачным, а силы почти на исходе.

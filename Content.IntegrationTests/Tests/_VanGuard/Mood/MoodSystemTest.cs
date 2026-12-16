@@ -16,6 +16,7 @@ using Content.Shared.Nutrition.Components;
 using Content.Shared.Nutrition.EntitySystems;
 using Content.Shared.Nutrition.Prototypes;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
 using NUnit.Framework;
 
@@ -42,6 +43,7 @@ public sealed class MoodSystemTest : GameTest
     [SidedDependency(Side.Server)] private readonly AlertsSystem _alerts = default!;
     [SidedDependency(Side.Server)] private readonly SatiationSystem _satiation = default!;
     [SidedDependency(Side.Server)] private readonly DamageableSystem _damageable = default!;
+    [SidedDependency(Side.Server)] private readonly ILocalizationManager _localization = default!;
 
     private static readonly ProtoId<DamageTypePrototype> BluntDamage = "Blunt";
     private static readonly SatiationValue Starving = "Starving";
@@ -84,6 +86,37 @@ public sealed class MoodSystemTest : GameTest
             Assert.That(mood.CurrentValue, Is.EqualTo(50f));
             Assert.That(mood.CurrentBand, Is.EqualTo(2));
             Assert.That(_alerts.IsShowingAlert(dummy, "VGMoodNeutral"), Is.True);
+        }
+    }
+
+    [Test, RunOnSide(Side.Server)]
+    public void MoodChatStringsFormatPlaceholders()
+    {
+        var header = _localization.GetString(
+            "vg-mood-chat-header",
+            ("band", "BAND"),
+            ("description", "DESCRIPTION"));
+        var effect = _localization.GetString(
+            "vg-mood-chat-effect",
+            ("name", "NAME"),
+            ("value", "+5"),
+            ("description", "DESCRIPTION"));
+        var timed = _localization.GetString(
+            "vg-mood-chat-effect-timed",
+            ("name", "NAME"),
+            ("value", "+5"),
+            ("remaining", "01:00"),
+            ("description", "DESCRIPTION"));
+        var examine = _localization.GetString(
+            "vg-mood-examine-self",
+            ("band", "BAND"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(header, Does.Contain("BAND").And.Contain("DESCRIPTION").And.Not.Contain("{"));
+            Assert.That(effect, Does.Contain("NAME").And.Contain("+5").And.Contain("DESCRIPTION").And.Not.Contain("{"));
+            Assert.That(timed, Does.Contain("NAME").And.Contain("+5").And.Contain("01:00").And.Contain("DESCRIPTION").And.Not.Contain("{"));
+            Assert.That(examine, Does.Contain("BAND").And.Not.Contain("{"));
         }
     }
 

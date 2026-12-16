@@ -1,11 +1,10 @@
 # VanGuard mood system.
 
 vg-mood-no-factors = Nothing is currently affecting your mood.
-vg-mood-chat-header = Mood: {band}. {description}
-vg-mood-chat-effect = {name} ({value}): {description}
-vg-mood-chat-effect-timed = {name} ({value}, {remaining} left): {description}
-vg-mood-effect-remaining = {time} left
-vg-mood-examine-self = You feel: {band}.
+vg-mood-chat-header = Mood: { $band }. { $description }
+vg-mood-chat-effect = { $name } ({ $value }): { $description }
+vg-mood-chat-effect-timed = { $name } ({ $value }, { $remaining } left): { $description }
+vg-mood-examine-self = You feel: { $band }.
 
 vg-mood-band-despair-name = Despair
 vg-mood-band-despair-desc = The world feels bleak and your energy is nearly gone.
