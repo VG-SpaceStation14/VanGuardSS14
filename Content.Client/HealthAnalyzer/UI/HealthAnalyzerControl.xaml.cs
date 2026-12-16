@@ -1,5 +1,8 @@
 using System.Linq;
 using System.Numerics;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Content.Shared.Atmos;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
@@ -83,7 +86,9 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
                 return;
             // If the target is still null even though it was used, that means the target has been deleted.
             ScanModeLabel.Text = Loc.GetString("health-analyzer-window-scan-mode-inactive");
-            ScanModeLabel.FontColorOverride = Color.Red;
+            // VG-Tweak Start
+            ScanModeLabel.FontColorOverride = VgPalette.DangerText;
+            // VG-Tweak End
             SpriteView.Visible = false;
             NoDataTex.Visible = true;
             return;
@@ -95,7 +100,9 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
             ? Loc.GetString("health-analyzer-window-scan-mode-active")
             : Loc.GetString("health-analyzer-window-scan-mode-inactive");
 
-        ScanModeLabel.FontColorOverride = scanMode ? Color.Green : Color.Red;
+        // VG-Tweak Start
+        ScanModeLabel.FontColorOverride = scanMode ? VgPalette.SuccessText : VgPalette.DangerText;
+        // VG-Tweak End
 
         // Patient Information
         SpriteView.SetEntity(target.Value);

@@ -1,5 +1,8 @@
 using System.Numerics;
 using Content.Client.UserInterface.Controls;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.EntitySystems;
@@ -159,7 +162,9 @@ namespace Content.Client.Atmos.UI
                 VerticalExpand = true,
                 HorizontalExpand = true,
                 Margin = new Thickness(4),
-                PanelOverride = new StyleBoxFlat{BorderColor = Color.FromHex("#4f4f4f"), BorderThickness = new Thickness(1)}
+                // VG-Tweak Start
+                StyleClasses = { VgStyleClass.PanelInset },
+                // VG-Tweak End
             };
             var dataContainer = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical, VerticalExpand = true, Margin = new Thickness(4)};
 
@@ -245,7 +250,9 @@ namespace Content.Client.Atmos.UI
                 dataContainer.AddChild(new Label
                 {
                     Text = Loc.GetString("gas-analyzer-window-no-gas-text"),
-                    FontColorOverride = Color.Gray
+                    // VG-Tweak Start
+                    StyleClasses = { "LabelSubText" },
+                    // VG-Tweak End
                 });
                 // return, everything below is for the fancy gas display stuff
                 return;

@@ -1,4 +1,7 @@
 using Content.Client.Stylesheets;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Content.Shared.Power;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface.Controls;
@@ -115,10 +118,21 @@ public sealed partial class PowerMonitoringWindow
             button.BatteryPercentage.Text = entry.BatteryLevel.Value.ToString("P0");
             button.BatteryPercentage.Visible = true;
 
-            // Set progress bar color based on percentage
-            var color = Color.FromHsv(new Vector4(entry.BatteryLevel.Value * 0.33f, 1, 1, 1));
+            // VG-Tweak Start
+            // Set progress bar color based on percentage using the shared semantic palette.
+            var color = entry.BatteryLevel.Value switch
+            {
+                >= 0.6f => VgPalette.SuccessText,
+                >= 0.3f => VgPalette.WarningText,
+                _ => VgPalette.DangerText,
+            };
 
-            button.BatteryLevel.ForegroundStyleBoxOverride = new StyleBoxFlat { BackgroundColor = color };
+            button.BatteryLevel.ForegroundStyleBoxOverride = VgStyleBoxes.CreatePanel(
+                color,
+                color,
+                cutSize: 2f,
+                borderThickness: 0f);
+            // VG-Tweak End
         }
         else
         {
@@ -299,12 +313,9 @@ public sealed partial class PowerMonitoringWindow
 
         if ((flags & PowerMonitoringFlags.RoguePowerConsumer) != 0)
         {
-            SystemWarningPanel.PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = Color.Red,
-                BorderColor = Color.DarkRed,
-                BorderThickness = new Thickness(2),
-            };
+            // VG-Tweak Start
+            SystemWarningPanel.SetOnlyStyleClass(StyleClass.Negative);
+            // VG-Tweak End
 
             msg.AddMarkupOrThrow(Loc.GetString("power-monitoring-window-rogue-power-consumer"));
             SystemWarningPanel.Visible = true;
@@ -312,12 +323,9 @@ public sealed partial class PowerMonitoringWindow
 
         else if ((flags & PowerMonitoringFlags.PowerNetAbnormalities) != 0)
         {
-            SystemWarningPanel.PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = Color.Orange,
-                BorderColor = Color.DarkOrange,
-                BorderThickness = new Thickness(2),
-            };
+            // VG-Tweak Start
+            SystemWarningPanel.SetOnlyStyleClass(StyleClass.Highlight);
+            // VG-Tweak End
 
             msg.AddMarkupOrThrow(Loc.GetString("power-monitoring-window-power-net-abnormalities"));
             SystemWarningPanel.Visible = true;
@@ -487,18 +495,27 @@ public sealed class PowerMonitoringButton : Button
             Margin = new Thickness(15, 0, 0, 0),
             MaxValue = 1,
             Visible = false,
-            BackgroundStyleBoxOverride = new StyleBoxFlat { BackgroundColor = Color.Black },
+            // VG-Tweak Start
+            BackgroundStyleBoxOverride = VgStyleBoxes.CreatePanel(
+                VgPalette.Background,
+                VgPalette.BorderSubtle,
+                cutSize: 2f,
+                borderThickness: 1f),
+            // VG-Tweak End
         };
 
         MainContainer.AddChild(BatteryLevel);
 
         BackgroundPanel = new PanelContainer
         {
-            // Draw a half-transparent box over the battery level to make the text more readable.
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = new Color(0, 0, 0, 0.9f)
-            },
+            // VG-Tweak Start
+            // Draw a semi-transparent box over the battery level to make the text more readable.
+            PanelOverride = VgStyleBoxes.CreatePanel(
+                VgPalette.Background.WithAlpha(0.9f),
+                VgPalette.Background,
+                cutSize: 2f,
+                borderThickness: 0f),
+            // VG-Tweak End
             HorizontalAlignment = HAlignment.Center,
             VerticalAlignment = VAlignment.Center,
             HorizontalExpand = true,
