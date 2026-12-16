@@ -1,0 +1,6 @@
+- files:
+  - "Doll/doll.rsi/meta.json"
+  - "Targeting/zone_sel.rsi/meta.json"
+  license: "CC-BY-SA-3.0"
+  copyright: "Paradise Station contributors (ss220 fork) and /tg/station contributors. Converted from Paradise icons/mob/screen_gen.dmi and icons/mob/zone_sel.dmi; wing states and hover/selected variants recolored by VanGuardSS14."
+  source: "https://github.com/ss220-space/Paradise/tree/44b1d93f9efb767b0f11210834cc559532c86c1b/icons/mob"

@@ -17,3 +17,28 @@
   params:
     stain_seed: 0.0
     displacementSize: 127
+
+- type: shader
+  id: VGBodyPartIdentity
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/body_part_identity.swsl"
+
+- type: shader
+  id: VGBodyPartEraser
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/body_part_eraser.swsl"
+  # Writes the missing-limb silhouette into the isolated sprite render target's
+  # stencil buffer so the remaining body can be redrawn underneath the erased clothing.
+  stencil:
+    ref: 2
+    op: Replace
+    func: Always
+
+# Draws only inside the missing-limb silhouette written by VGBodyPartEraser.
+- type: shader
+  id: VGBodyPartRestore
+  kind: canvas
+  stencil:
+    ref: 2
+    op: Keep
+    func: Equal

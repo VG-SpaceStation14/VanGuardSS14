@@ -284,3 +284,65 @@
   materials:
     Steel: 500
     Plastic: 300
+
+# VG-Tweak Start: VanGuard extra surgical instruments
+- type: latheRecipe
+  parent: BaseSurgicalRecipe
+  id: VGBoneSetterRecipe
+  result: VGBoneSetter
+
+- type: latheRecipe
+  abstract: true
+  parent: BaseToolRecipe
+  id: BaseVGProstheticRecipe
+  categories:
+  - Medical
+  - Robotics
+  completetime: 5
+  materials:
+    Steel: 1000
+    Glass: 500
+    Plastic: 500
+    Silver: 300
+
+- type: latheRecipe
+  parent: BaseVGProstheticRecipe
+  id: VGProstheticArmLeftRecipe
+  result: VGProstheticArmLeft
+
+- type: latheRecipe
+  parent: BaseVGProstheticRecipe
+  id: VGProstheticArmRightRecipe
+  result: VGProstheticArmRight
+
+- type: latheRecipe
+  parent: BaseVGProstheticRecipe
+  id: VGProstheticHandLeftRecipe
+  result: VGProstheticHandLeft
+
+- type: latheRecipe
+  parent: BaseVGProstheticRecipe
+  id: VGProstheticHandRightRecipe
+  result: VGProstheticHandRight
+
+- type: latheRecipe
+  parent: BaseVGProstheticRecipe
+  id: VGProstheticLegLeftRecipe
+  result: VGProstheticLegLeft
+
+- type: latheRecipe
+  parent: BaseVGProstheticRecipe
+  id: VGProstheticLegRightRecipe
+  result: VGProstheticLegRight
+
+- type: latheRecipe
+  parent: BaseVGProstheticRecipe
+  id: VGProstheticFootLeftRecipe
+  result: VGProstheticFootLeft
+
+- type: latheRecipe
+  parent: BaseVGProstheticRecipe
+  id: VGProstheticFootRightRecipe
+  result: VGProstheticFootRight
+
+# VG-Tweak End

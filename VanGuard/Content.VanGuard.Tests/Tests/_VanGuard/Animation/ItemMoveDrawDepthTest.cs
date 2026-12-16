@@ -33,6 +33,9 @@ namespace Content.IntegrationTests.Tests._VanGuard.Animation;
 /// copy above mobs, while pickups/stores use a copy that can overlap the holder.
 /// </summary>
 [TestFixture]
+// The draw depth tests wait for a client side copy of an item to appear and to be deleted again.
+// Running them in parallel with the other fixtures made them flaky under CI load.
+[NonParallelizable]
 public sealed class ItemMoveDrawDepthTest : GameTest
 {
     [TestPrototypes]

@@ -1,7 +1,13 @@
 <widgets:AlertsUI xmlns="https://spacestation14.io"
                   xmlns:widgets="clr-namespace:Content.Client.UserInterface.Systems.Alerts.Widgets"
+                  xmlns:medicine="clr-namespace:Content.Client._VanGuard.Medicine.Anatomy"
                   MinSize="64 64">
-    <PanelContainer HorizontalAlignment="Right" VerticalAlignment="Top">
-        <BoxContainer Name="AlertContainer" Access="Public" Orientation="Vertical" />
-    </PanelContainer>
+    <!-- VG-Tweak Start: anatomical health doll below the alert icons -->
+    <GridContainer Columns="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+        <PanelContainer HorizontalAlignment="Right" VerticalAlignment="Top">
+            <BoxContainer Name="AlertContainer" Access="Public" Orientation="Vertical" />
+        </PanelContainer>
+        <medicine:HealthDollGui Name="HealthDoll" Access="Protected" />
+    </GridContainer>
+    <!-- VG-Tweak End -->
 </widgets:AlertsUI>

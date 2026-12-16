@@ -1,0 +1,211 @@
+# Anatomical parts. Positions of the sprite doll are baked into the RSI states; targetOffset/
+# targetSize are hit boxes in the 32x32 sprite canvas. Species-specific doll states are used for
+# parts whose artwork differs between species (tails).
+#
+# requiredUncoveredSlots declares which inventory slot flags must be empty for a surgical step to
+# target this part. The slot flags mirror the standard human inventory template
+# (Resources/Prototypes/InventoryTemplates/human_inventory_template.yml) so operating through a
+# hardsuit, jumpsuit, gloves, mask, helmet or shoes is rejected with a clear "need to uncover"
+# failure.
+
+- type: vgAnatomyPart
+  id: Torso
+  category: Torso
+  displayOrder: 20
+  hitWeight: 40
+  maxIntegrity: 100
+  severable: false
+  vital: true
+  dollState: chest
+  extraDollStates: [ groin ]
+  dollLayer: 5
+  targetOffset: 11, 10
+  targetSize: 9, 10
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+    - INNERCLOTHING
+
+- type: vgAnatomyPart
+  id: Head
+  category: Head
+  displayOrder: 10
+  parent: Torso
+  fallback: Torso
+  hitWeight: 12
+  maxIntegrity: 75
+  severable: false
+  vital: true
+  damageMultiplier: 1.25
+  dollState: head
+  dollLayer: 7
+  targetOffset: 11, 3
+  targetSize: 9, 7
+  requiredUncoveredSlots:
+    - HEAD
+    - MASK
+
+- type: vgAnatomyPart
+  id: ArmLeft
+  category: ArmLeft
+  displayOrder: 30
+  parent: Torso
+  fallback: Torso
+  hitWeight: 8
+  maxIntegrity: 50
+  dollState: l_arm
+  dollLayer: 3
+  targetOffset: 20, 11
+  targetSize: 4, 7
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+    - INNERCLOTHING
+    - GLOVES
+
+- type: vgAnatomyPart
+  id: ArmRight
+  category: ArmRight
+  displayOrder: 40
+  parent: Torso
+  fallback: Torso
+  hitWeight: 8
+  maxIntegrity: 50
+  dollState: r_arm
+  dollLayer: 3
+  targetOffset: 7, 11
+  targetSize: 4, 8
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+    - INNERCLOTHING
+    - GLOVES
+
+- type: vgAnatomyPart
+  id: HandLeft
+  category: HandLeft
+  displayOrder: 50
+  parent: ArmLeft
+  fallback: ArmLeft
+  hitWeight: 4
+  maxIntegrity: 30
+  dollState: l_hand
+  dollLayer: 4
+  targetOffset: 19, 18
+  targetSize: 5, 4
+  requiredUncoveredSlots:
+    - GLOVES
+
+- type: vgAnatomyPart
+  id: HandRight
+  category: HandRight
+  displayOrder: 60
+  parent: ArmRight
+  fallback: ArmRight
+  hitWeight: 4
+  maxIntegrity: 30
+  dollState: r_hand
+  dollLayer: 4
+  targetOffset: 7, 18
+  targetSize: 5, 4
+  requiredUncoveredSlots:
+    - GLOVES
+
+- type: vgAnatomyPart
+  id: LegLeft
+  category: LegLeft
+  displayOrder: 70
+  parent: Torso
+  fallback: Torso
+  hitWeight: 10
+  maxIntegrity: 50
+  dollState: l_leg
+  dollLayer: 2
+  targetOffset: 16, 21
+  targetSize: 4, 8
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+    - INNERCLOTHING
+
+- type: vgAnatomyPart
+  id: LegRight
+  category: LegRight
+  displayOrder: 80
+  parent: Torso
+  fallback: Torso
+  hitWeight: 10
+  maxIntegrity: 50
+  dollState: r_leg
+  dollLayer: 2
+  targetOffset: 11, 21
+  targetSize: 4, 8
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+    - INNERCLOTHING
+
+- type: vgAnatomyPart
+  id: FootLeft
+  category: FootLeft
+  displayOrder: 90
+  parent: LegLeft
+  fallback: LegLeft
+  hitWeight: 5
+  maxIntegrity: 30
+  dollState: l_foot
+  dollLayer: 4
+  targetOffset: 16, 29
+  targetSize: 6, 3
+  requiredUncoveredSlots:
+    - FEET
+
+- type: vgAnatomyPart
+  id: FootRight
+  category: FootRight
+  displayOrder: 100
+  parent: LegRight
+  fallback: LegRight
+  hitWeight: 5
+  maxIntegrity: 30
+  dollState: r_foot
+  dollLayer: 4
+  targetOffset: 9, 29
+  targetSize: 6, 3
+  requiredUncoveredSlots:
+    - FEET
+
+- type: vgAnatomyPart
+  id: Tail
+  category: Tail
+  displayOrder: 110
+  parent: Torso
+  fallback: Torso
+  hitWeight: 2
+  maxIntegrity: 25
+  severable: true
+  markingLayer: Tail
+  dollState: vulptail
+  targetState: tail
+  dollLayer: 1
+  targetOffset: 20, 22
+  targetSize: 7, 8
+  speciesDollStates:
+    Vulpkanin: vulptail
+    Tajaran: tajtail
+    Reptilian: sogtail
+    Vox: voxtail
+  requiredUncoveredSlots:
+    - OUTERCLOTHING
+
+- type: vgAnatomyPart
+  id: Wing
+  category: Wing
+  displayOrder: 120
+  parent: Torso
+  fallback: Torso
+  hitWeight: 1
+  maxIntegrity: 25
+  severable: true
+  markingLayer: Tail
+  dollState: wing
+  dollLayer: 0
+  targetOffset: 2, 5
+  targetSize: 27, 18
+  requiredUncoveredSlots:
+    - OUTERCLOTHING

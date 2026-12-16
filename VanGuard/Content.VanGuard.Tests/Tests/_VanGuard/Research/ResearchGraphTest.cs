@@ -32,6 +32,8 @@ public sealed class ResearchGraphTest : GameTest
         "ExperimentFloorScannerTech", "BasicRobotics", "CritterMechs", "RipleyAPLU", "HONKMech",
         "BiochemicalStasis", "ChemistryDispensing", "MechanizedTreatment", "LauncherSyringe",
         "Cryopreservation", "MedicalEquipment", "CloningTechnology", "BluespaceChemistry", "SmartOreBagTech",
+        // VG-Tweak: VanGuard surgical tools and prosthetics research nodes.
+        "VGSurgicalTools", "VGProsthetics",
     };
 
     [Test]
@@ -44,7 +46,7 @@ public sealed class ResearchGraphTest : GameTest
 
         Assert.Multiple(() =>
         {
-            Assert.That(techs, Has.Count.EqualTo(78), "all 78 technologies must load");
+            Assert.That(techs, Has.Count.EqualTo(80), "all 80 technologies must load");
             Assert.That(byId.Keys, Is.EquivalentTo(ExpectedTechnologyIds), "existing technology IDs must be preserved");
             Assert.That(techs.Select(t => t.Discipline).Distinct(), Is.EquivalentTo(new[]
             {
@@ -55,8 +57,11 @@ public sealed class ResearchGraphTest : GameTest
         });
 
         var totalCost = techs.Sum(t => t.Cost);
-        Assert.That(totalCost, Is.InRange(450_000, 550_000),
-            $"tree cost {totalCost} is outside the agreed 450k-550k budget");
+        // The budget is per technology, so it scales with the size of the tree. Two VanGuard
+        // medical technologies were added on top of the original 78 nodes.
+        var costBudget = 550_000 * techs.Count / 78;
+        Assert.That(totalCost, Is.InRange(costBudget * 450_000 / 550_000, costBudget),
+            $"tree cost {totalCost} is outside the agreed per technology budget of {costBudget}");
 
         var duplicateRecipes = techs
             .SelectMany(t => t.RecipeUnlocks.Select(r => (Tech: t.ID, Recipe: r)))

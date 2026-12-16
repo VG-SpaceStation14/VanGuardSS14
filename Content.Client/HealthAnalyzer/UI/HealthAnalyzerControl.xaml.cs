@@ -4,6 +4,11 @@ using Content.Shared.Atmos;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+// VG-Tweak Start: anatomical damage doll
+using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared.Body;
+using Content.Client._VanGuard.Medicine.Anatomy;
+// VG-Tweak End
 using Content.Shared.FixedPoint;
 using Content.Shared.Humanoid;
 using Content.Shared.IdentityManagement;
@@ -51,6 +56,9 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
     public void Populate(HealthAnalyzerUiState state)
     {
         PopulateDataFields(state.TargetEntity, state.ScanMode, state.BloodLevel, state.Unrevivable, state.Bleeding);
+        // VG-Tweak Start: use the server-built anatomical report
+        PopulateLimbs(state.Anatomy);
+        // VG-Tweak End
         if (!float.IsNaN(state.Temperature))
             PopulateTemperature(state.TargetEntity, state.Temperature);
     }
@@ -166,6 +174,51 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
 
         DrawDiagnosticGroups(damageSortedGroups, damagePerType);
     }
+
+    // VG-Tweak Start: anatomical damage doll
+    /// <summary>
+    ///     Draws the damage doll from the server's anatomical report. This is the same model the
+    ///     examine health verb and the health doll report use, so missing and freshly healed limbs
+    ///     never disagree between interfaces.
+    /// </summary>
+    private void PopulateLimbs(List<AnatomyPartStatus>? anatomy)
+    {
+        LimbDoll.Layers.Clear();
+
+        if (anatomy == null || anatomy.Count == 0)
+            return;
+
+        var layered = new List<(int Layer, Texture Texture)>();
+        var bleeding = new List<(int Layer, Texture Texture)>();
+
+        foreach (var status in anatomy)
+        {
+            if (status.Present && status.DollState is { } prefix)
+            {
+                var ratio = status.MaxIntegrity <= 0f ? 0f : status.Integrity / status.MaxIntegrity;
+                var level = AnatomyTextures.Level(ratio);
+                var states = new List<string> { prefix };
+                states.AddRange(status.ExtraDollStates);
+
+                foreach (var state in states)
+                {
+                    if (AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{state}{level}") is { } texture)
+                        layered.Add((status.DollLayer, texture));
+
+                    if (status.Bleeding
+                        && AnatomyTextures.Get(AnatomyTextures.DollRsi, $"{state}_b") is { } bleed)
+                    {
+                        bleeding.Add((status.DollLayer, bleed));
+                    }
+                }
+            }
+        }
+
+        layered.Sort((a, b) => a.Layer.CompareTo(b.Layer));
+        bleeding.Sort((a, b) => a.Layer.CompareTo(b.Layer));
+        LimbDoll.Layers = layered.Select(p => p.Texture).Concat(bleeding.Select(p => p.Texture)).ToList();
+    }
+    // VG-Tweak End
 
     /// <summary>
     /// Populate the temperature label.

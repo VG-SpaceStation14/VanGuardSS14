@@ -1,0 +1,14 @@
+// Invisible layer that clears pixels of the isolated body sprite in the shape of a
+// missing limb. blend_mode none replaces the destination instead of blending over it.
+// Transparent parts of the limb sprite are discarded so the eraser only cuts the limb's
+// own silhouette and does not clear the rest of the body/clothing in the same layer quad.
+light_mode unshaded;
+blend_mode none;
+
+void fragment() {
+    highp vec4 mask = zTexture(UV);
+    if (mask.a <= 0.0)
+        discard;
+
+    COLOR = vec4(0.0, 0.0, 0.0, 0.0);
+}

@@ -115,3 +115,22 @@
   - MedicalScannerMachineCircuitboard
   - CloningPodMachineCircuitboard
   - CloningConsoleComputerCircuitboard
+
+# VG-Tweak: VanGuard surgical instruments and prosthetics. Research locked, so they belong into a
+# dynamic pack that the medical techfab can print once the matching technologies are unlocked.
+- type: latheRecipePack
+  id: VGSurgicalTools
+  recipes:
+  - VGBoneSetterRecipe
+
+- type: latheRecipePack
+  id: VGProsthetics
+  recipes:
+  - VGProstheticArmLeftRecipe
+  - VGProstheticArmRightRecipe
+  - VGProstheticHandLeftRecipe
+  - VGProstheticHandRightRecipe
+  - VGProstheticLegLeftRecipe
+  - VGProstheticLegRightRecipe
+  - VGProstheticFootLeftRecipe
+  - VGProstheticFootRightRecipe

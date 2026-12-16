@@ -1,0 +1,158 @@
+# Blood packs. Each pack is a single-use container with a fixed volume of one blood type.
+
+- type: entity
+  id: VGBloodPackBase
+  parent: BaseItem
+  abstract: true
+  name: blood pack
+  components:
+  - type: Sprite
+    sprite: Objects/Specific/Medical/medical.rsi
+    state: bloodpack
+  - type: Item
+    size: Small
+  - type: BloodPack
+    bloodType: VGBloodOPositive
+    volume: 100
+    remaining: 100
+    transferAmount: 50
+  - type: Tag
+    tags:
+    - Bloodpack
+  - type: StaticPrice
+    price: 60
+
+- type: entity
+  id: VGBloodPackAPositive
+  parent: VGBloodPackBase
+  name: blood pack (a-positive)
+  suffix: a-positive
+  components:
+  - type: BloodPack
+    bloodType: VGBloodAPositive
+
+- type: entity
+  id: VGBloodPackANegative
+  parent: VGBloodPackBase
+  name: blood pack (a-negative)
+  suffix: a-negative
+  components:
+  - type: BloodPack
+    bloodType: VGBloodANegative
+
+- type: entity
+  id: VGBloodPackBPositive
+  parent: VGBloodPackBase
+  name: blood pack (b-positive)
+  suffix: b-positive
+  components:
+  - type: BloodPack
+    bloodType: VGBloodBPositive
+
+- type: entity
+  id: VGBloodPackBNegative
+  parent: VGBloodPackBase
+  name: blood pack (b-negative)
+  suffix: b-negative
+  components:
+  - type: BloodPack
+    bloodType: VGBloodBNegative
+
+- type: entity
+  id: VGBloodPackABPositive
+  parent: VGBloodPackBase
+  name: blood pack (ab-positive)
+  suffix: ab-positive
+  components:
+  - type: BloodPack
+    bloodType: VGBloodABPositive
+
+- type: entity
+  id: VGBloodPackABNegative
+  parent: VGBloodPackBase
+  name: blood pack (ab-negative)
+  suffix: ab-negative
+  components:
+  - type: BloodPack
+    bloodType: VGBloodABNegative
+
+- type: entity
+  id: VGBloodPackOPositive
+  parent: VGBloodPackBase
+  name: blood pack (o-positive)
+  suffix: o-positive
+  components:
+  - type: BloodPack
+    bloodType: VGBloodOPositive
+
+- type: entity
+  id: VGBloodPackONegative
+  parent: VGBloodPackBase
+  name: blood pack (o-negative)
+  suffix: o-negative
+  components:
+  - type: BloodPack
+    bloodType: VGBloodONegative
+
+- type: entity
+  id: VGBloodPackCopper
+  parent: VGBloodPackBase
+  name: blood pack (copper)
+  suffix: copper
+  components:
+  - type: BloodPack
+    bloodType: VGBloodCopper
+
+- type: entity
+  id: VGBloodPackInsect
+  parent: VGBloodPackBase
+  name: blood pack (insect)
+  suffix: insect
+  components:
+  - type: BloodPack
+    bloodType: VGBloodInsect
+
+- type: entity
+  id: VGBloodPackAmmonia
+  parent: VGBloodPackBase
+  name: blood pack (ammonia)
+  suffix: ammonia
+  components:
+  - type: BloodPack
+    bloodType: VGBloodAmmonia
+
+- type: entity
+  id: VGBloodPackSulfur
+  parent: VGBloodPackBase
+  name: blood pack (sulfur)
+  suffix: sulfur
+  components:
+  - type: BloodPack
+    bloodType: VGBloodSulfur
+
+- type: entity
+  id: VGBloodPackSap
+  parent: VGBloodPackBase
+  name: blood pack (sap)
+  suffix: sap
+  components:
+  - type: BloodPack
+    bloodType: VGBloodSap
+
+- type: entity
+  id: VGBloodPackSlime
+  parent: VGBloodPackBase
+  name: blood pack (slime)
+  suffix: slime
+  components:
+  - type: BloodPack
+    bloodType: VGBloodSlime
+
+- type: entity
+  id: VGBloodPackSugar
+  parent: VGBloodPackBase
+  name: blood pack (sugar)
+  suffix: sugar
+  components:
+  - type: BloodPack
+    bloodType: VGBloodSugar

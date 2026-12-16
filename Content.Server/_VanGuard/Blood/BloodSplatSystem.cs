@@ -4,6 +4,7 @@ using Content.Shared._VanGuard.Blood;
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage;
 using Content.Shared.Forensics;
@@ -451,5 +452,89 @@ public sealed partial class BloodSplatSystem : EntitySystem
         return damage.DamageDict.TryGetValue("Blunt", out var blunt) && blunt.Value > 0
                || damage.DamageDict.TryGetValue("Slash", out var slash) && slash.Value > 0
                || damage.DamageDict.TryGetValue("Piercing", out var pierce) && pierce.Value > 0;
+    }
+
+    /// <summary>
+    ///     Throws blood from a wounded entity: a floor splash, a splash in the given direction and,
+    ///     for heavy trauma, splashes to the sides. Optionally stains the hands and equipment of the
+    ///     person who caused the wound.
+    /// </summary>
+    public bool TrySplatter(EntityUid victim, float intensity = 1f, EntityUid? source = null, Vector2? direction = null)
+    {
+        if (intensity <= 0f || !TryComp<BloodstreamComponent>(victim, out var blood))
+            return false;
+
+        if (!_solutions.ResolveSolution(victim, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
+            || solution.Contents.Count == 0)
+            return false;
+
+        var color = solution.GetColor(ProtoMan);
+        var dna = SharedContaminationSystem.GetSolutionDna(solution);
+        var reagent = solution.Contents
+            .OrderByDescending(entry => entry.Quantity)
+            .First()
+            .Reagent
+            .Prototype;
+
+        var xform = Transform(victim);
+        var dir = direction ?? new Vector2(0f, -1f);
+        if (dir.LengthSquared() <= 0.001f)
+            dir = new Vector2(0f, -1f);
+        dir = dir.Normalized();
+
+        _audio.PlayPvs(_splatSound, xform.Coordinates);
+        ScheduleFloorSplat(xform.Coordinates, DirectionToSprite(dir), color, dna, reagent);
+        SpawnSplashInDirection(xform.Coordinates, dir, color, dna, reagent);
+
+        if (intensity >= 2f)
+        {
+            SpawnSplashInDirection(xform.Coordinates, new Vector2(-dir.Y, dir.X), color, dna, reagent);
+            SpawnSplashInDirection(xform.Coordinates, new Vector2(dir.Y, -dir.X), color, dna, reagent);
+        }
+
+        if (source is { } user)
+        {
+            _contamination.TryAddHandContamination(user, Math.Clamp(0.2f * intensity, 0.1f, 1f), color, reagent, dna);
+            _contamination.TryStainEquipment(user, Math.Clamp(0.15f * intensity, 0.05f, 1f), color, reagent, dna);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Spills a small puddle of the victim's blood on the floor under them.
+    /// </summary>
+    public bool SpillBloodAt(EntityUid victim, float amount)
+    {
+        if (amount <= 0f || !TryComp<BloodstreamComponent>(victim, out var blood))
+            return false;
+
+        if (!_solutions.ResolveSolution(victim, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
+            || solution.Contents.Count == 0)
+            return false;
+
+        var reagent = solution.Contents.OrderByDescending(entry => entry.Quantity).First().Reagent.Prototype;
+        var spill = new Solution();
+        spill.AddReagent(reagent, amount);
+        return _puddles.TrySpillAt(Transform(victim).Coordinates, spill, out _);
+    }
+
+    /// <summary>
+    ///     Stains an item (a surgical tool) with the victim's blood, including DNA and reagent.
+    /// </summary>
+    public bool TryContaminateItem(EntityUid victim, EntityUid item, float amount = 0.3f)
+    {
+        if (amount <= 0f || !TryComp<BloodstreamComponent>(victim, out var blood))
+            return false;
+
+        if (!_solutions.ResolveSolution(victim, blood.BloodSolutionName, ref blood.BloodSolution, out var solution)
+            || solution.Contents.Count == 0)
+            return false;
+
+        var color = solution.GetColor(ProtoMan);
+        var dna = SharedContaminationSystem.GetSolutionDna(solution);
+        var reagent = solution.Contents.OrderByDescending(entry => entry.Quantity).First().Reagent.Prototype;
+        var contamination = EnsureComp<ContaminationComponent>(item);
+        return _contamination.TryAddContamination((item, contamination), amount, color, reagent, dna);
     }
 }

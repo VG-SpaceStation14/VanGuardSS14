@@ -14,6 +14,13 @@
         - id: Cautery
         - id: Retractor
         - id: Scalpel
+        # VG-Tweak Start: VanGuard extra surgical tools and sterility gear
+        - id: MedicatedSuture
+        - id: VGBoneSetter
+
+        - id: ClothingMaskSterile
+        - id: ClothingHandsGlovesNitrile
+        # VG-Tweak End
 
 - type: entity
   parent: ClothingBackpackDuffelSyndicateMedicalBundle

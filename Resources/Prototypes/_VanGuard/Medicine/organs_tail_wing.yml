@@ -1,0 +1,66 @@
+# Anatomical augment organs. They are intentionally invisible in the body: the tail and wings
+# are rendered by the existing torso markings. The organ only carries localized health and can be
+# dropped as an item when severed.
+
+- type: entity
+  id: OrganVGTailBase
+  parent: [ OrganBase, OrganBaseChildExternal ]
+  abstract: true
+  name: tail
+  components:
+  - type: Organ
+    category: Tail
+  - type: Sprite
+    sprite: Mobs/Customization/Vulpkanin/tail_markings.rsi
+    state: vulp
+  - type: Item
+    size: Small
+
+- type: entity
+  id: OrganVGTailVulpkanin
+  parent: OrganVGTailBase
+  name: vulpkanin tail
+  components:
+  - type: Sprite
+    sprite: Mobs/Customization/Vulpkanin/tail_markings.rsi
+    state: vulp
+
+- type: entity
+  id: OrganVGTailTajaran
+  parent: OrganVGTailBase
+  name: tajaran tail
+  components:
+  - type: Sprite
+    sprite: Mobs/Customization/Vulpkanin/tail_markings.rsi
+    state: long
+
+- type: entity
+  id: OrganVGTailReptilian
+  parent: OrganVGTailBase
+  name: reptilian tail
+  components:
+  - type: Sprite
+    sprite: Mobs/Customization/reptilian_parts.rsi
+    state: tail_smooth_front
+
+- type: entity
+  id: OrganVGTailVox
+  parent: OrganVGTailBase
+  name: vox tail
+  components:
+  - type: Sprite
+    sprite: Mobs/Customization/vox_parts.rsi
+    state: tail
+
+- type: entity
+  id: OrganVGWingMoth
+  parent: [ OrganBase, OrganBaseChildExternal ]
+  name: moth wings
+  components:
+  - type: Organ
+    category: Wing
+  - type: Sprite
+    sprite: Mobs/Customization/Moth/moth_wings.rsi
+    state: default
+  - type: Item
+    size: Small

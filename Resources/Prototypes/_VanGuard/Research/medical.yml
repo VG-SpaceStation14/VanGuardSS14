@@ -126,3 +126,40 @@
   technologyPrerequisites:
   - ChemistryDispensing
   - Cryopreservation
+
+- type: technology
+  id: VGSurgicalTools
+  position: 3, 0
+  name: research-technology-vg-surgical-tools
+  icon:
+    sprite: Objects/Specific/Medical/Surgery/scalpel.rsi
+    state: scalpel
+  discipline: Medical
+  tier: 2
+  cost: 5000
+  recipeUnlocks:
+  - VGBoneSetterRecipe
+  technologyPrerequisites:
+  - BiochemicalStasis
+
+- type: technology
+  id: VGProsthetics
+  position: 3, 1
+  name: research-technology-vg-prosthetics
+  icon:
+    sprite: Mobs/Species/Human/parts.rsi
+    state: l_arm
+  discipline: Medical
+  tier: 2
+  cost: 8000
+  recipeUnlocks:
+  - VGProstheticArmLeftRecipe
+  - VGProstheticArmRightRecipe
+  - VGProstheticHandLeftRecipe
+  - VGProstheticHandRightRecipe
+  - VGProstheticLegLeftRecipe
+  - VGProstheticLegRightRecipe
+  - VGProstheticFootLeftRecipe
+  - VGProstheticFootRightRecipe
+  technologyPrerequisites:
+  - VGSurgicalTools
