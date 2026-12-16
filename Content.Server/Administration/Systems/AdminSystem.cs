@@ -8,6 +8,9 @@ using Content.Server.Players.PlayTimeTracking;
 using Content.Server.Popups;
 using Content.Shared.Administration;
 using Content.Shared.Administration.Events;
+// VG-Tweak Start: resolve IDs through generic holders.
+using Content.Shared.Access.Systems;
+// VG-Tweak End
 using Content.Shared.CCVar;
 using Content.Shared.Corvax.CCCVars;
 using Content.Shared.Forensics.Components;
@@ -55,6 +58,9 @@ public sealed partial class AdminSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private StationRecordsSystem _stationRecords = default!;
     [Dependency] private TransformSystem _transform = default!;
+    // VG-Tweak Start: resolve IDs through generic holders.
+    [Dependency] private SharedIdCardSystem _idCard = default!;
+    // VG-Tweak End
     [Dependency] private ISharedSponsorsManager _sponsorsManager = default!; // VG-Tweak: Sponsor Tier
 
     private readonly Dictionary<NetUserId, PlayerInfo> _playerList = new();
@@ -425,10 +431,12 @@ public sealed partial class AdminSystem : EntitySystem
 
             foreach (var item in _inventory.GetHandOrInventoryEntities(entity))
             {
-                if (TryComp(item, out PdaComponent? pda) &&
-                    TryComp(pda.ContainedId, out StationRecordKeyStorageComponent? keyStorage) &&
+                // VG-Tweak Start: resolve IDs through generic holders.
+                if (_idCard.TryGetIdCard(item, out var idCard) &&
+                    TryComp(idCard.Owner, out StationRecordKeyStorageComponent? keyStorage) &&
                     keyStorage.Key is { } key &&
                     _stationRecords.TryGetRecord(key, out GeneralStationRecord? record))
+                // VG-Tweak End
                 {
                     if (TryComp(entity, out DnaComponent? dna) &&
                         dna.DNA != record.DNA)

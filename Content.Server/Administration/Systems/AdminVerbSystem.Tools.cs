@@ -55,6 +55,9 @@ public sealed partial class AdminVerbSystem
     [Dependency] private ServerStationJobsSystem _stationJobsSystem = default!;
     [Dependency] private JointSystem _jointSystem = default!;
     [Dependency] private SharedBatterySystem _batterySystem = default!;
+    // VG-Tweak Start: resolve IDs through generic holders.
+    [Dependency] private SharedIdCardSystem _idCard = default!;
+    // VG-Tweak End
     [Dependency] private MetaDataSystem _metaSystem = default!;
     [Dependency] private GunSystem _gun = default!;
 
@@ -814,11 +817,12 @@ public sealed partial class AdminVerbSystem
             {
                 return slotEntity.Value;
             }
-            else if (TryComp<PdaComponent>(slotEntity, out var pda)
-                && HasComp<IdCardComponent>(pda.ContainedId))
+            // VG-Tweak Start: resolve IDs through generic holders.
+            else if (_idCard.TryGetIdCard(slotEntity.Value, out var card))
             {
-                return pda.ContainedId;
+                return card.Owner;
             }
+            // VG-Tweak End
         }
         else if (TryComp<HandsComponent>(target, out var hands))
         {
@@ -828,6 +832,11 @@ public sealed partial class AdminVerbSystem
                 {
                     return held;
                 }
+
+                // VG-Tweak Start: resolve IDs through generic holders.
+                if (_idCard.TryGetIdCard(held, out var heldCard))
+                    return heldCard.Owner;
+                // VG-Tweak End
             }
         }
 
