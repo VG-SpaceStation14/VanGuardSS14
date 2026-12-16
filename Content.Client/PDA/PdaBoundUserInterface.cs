@@ -1,4 +1,7 @@
 using Content.Client.CartridgeLoader;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Content.Shared.CartridgeLoader;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.PDA;
@@ -210,7 +213,9 @@ namespace Content.Client.PDA
                 ?? borderColor.AccentHColor
                 ?? borderColor.BorderColor;
 
-            var color = Color.FromHex(source, Color.FromHex("#25252a"));
+            // VG-Tweak Start
+            var color = Color.FromHex(source, VgPalette.Surface);
+            // VG-Tweak End
             return new Color(
                 color.R * 0.24f,
                 color.G * 0.24f,
