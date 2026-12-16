@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Content.Client._VanGuard.Styling;
 using Content.Shared.Research.Prototypes;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -60,10 +61,10 @@ public sealed class ResearchTechnologyNode : ContainerButton
     /// <summary>Whether holding this node researches its whole branch (yellow fill).</summary>
     public bool ChainResearchable => _chainResearchable;
 
-    private static readonly Color SingleFillColor = new(47, 174, 86, 150);
+    private static readonly Color SingleFillColor = VgPalette.SuccessText.WithAlpha(150f / 255f);
 
-    /// <summary>Yellow fill used for chain research (node hold and branch button).</summary>
-    public static readonly Color ChainFillColor = new(255, 213, 79, 150);
+    /// <summary>Warning fill used for chain research (node hold and branch button).</summary>
+    public static readonly Color ChainFillColor = VgPalette.WarningText.WithAlpha(150f / 255f);
 
     private readonly Color _stateColor;
     private readonly float _zoom;
@@ -133,7 +134,7 @@ public sealed class ResearchTechnologyNode : ContainerButton
         // the fill also covers the icon area while researching.
         var iconBg = new PanelContainer
         {
-            PanelOverride = new StyleBoxFlat { BackgroundColor = new Color(16, 16, 20, 255) },
+            StyleClasses = { VgStyleClass.PanelInset },
         };
         LayoutContainer.SetPosition(iconBg, new Vector2(0, 0));
         iconBg.SetSize = new Vector2(contentWidth, iconHeight);
@@ -377,15 +378,13 @@ public sealed class ResearchTechnologyNode : ContainerButton
 
     private void ApplyState(bool selected)
     {
-        StyleBoxOverride = new StyleBoxFlat
-        {
-            BackgroundColor = new Color(24, 24, 28, 255),
-            BorderColor = selected ? Color.FromHex("#FFD54F") : _stateColor,
-            BorderThickness = new Thickness((selected ? 3 : 2) * _zoom),
-            ContentMarginLeftOverride = 4 * _zoom,
-            ContentMarginTopOverride = 6 * _zoom,
-            ContentMarginRightOverride = 4 * _zoom,
-            ContentMarginBottomOverride = 6 * _zoom,
-        };
+        var box = VgStyleBoxes.CreatePanel(
+            VgPalette.Surface,
+            selected ? VgPalette.Accent : _stateColor,
+            cutSize: 6f * _zoom,
+            borderThickness: (selected ? 2f : 1f) * _zoom);
+        box.SetContentMarginOverride(StyleBox.Margin.Horizontal, 4 * _zoom);
+        box.SetContentMarginOverride(StyleBox.Margin.Vertical, 6 * _zoom);
+        StyleBoxOverride = box;
     }
 }

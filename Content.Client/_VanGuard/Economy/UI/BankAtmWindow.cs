@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client.UserInterface.Controls;
+using Content.Client._VanGuard.Styling;
 using Content.Shared._VanGuard.Economy;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
@@ -41,47 +42,40 @@ public sealed class BankAtmWindow : FancyWindow
         };
         ContentsContainer.AddChild(root);
 
-        var header = new PanelContainer
-        {
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = Color.FromHex("#101820"),
-                BorderColor = Color.FromHex("#4ad9ff"),
-                BorderThickness = new Thickness(0, 0, 0, 2),
-                ContentMarginLeftOverride = 10,
-                ContentMarginTopOverride = 8,
-                ContentMarginBottomOverride = 8,
-            },
-        };
+        var header = new PanelContainer();
+        header.AddStyleClass(VgStyleClass.Panel);
         var headerBox = new BoxContainer
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = 2,
+            Margin = new Thickness(10, 8, 10, 8),
         };
         headerBox.AddChild(new Label
         {
             Text = Loc.GetString("bank-atm-header"),
             StyleClasses = { "LabelHeading" },
-            FontColorOverride = Color.FromHex("#F2F4F8"),
         });
         headerBox.AddChild(new Label
         {
             Text = Loc.GetString("bank-atm-subtitle"),
             StyleClasses = { "LabelSubText" },
-            FontColorOverride = Color.FromHex("#9AA4B2"),
         });
         header.AddChild(headerBox);
         root.AddChild(header);
+        var headerLine = new PanelContainer();
+        headerLine.AddStyleClass(VgStyleClass.AccentLine);
+        headerLine.MinHeight = 2;
+        root.AddChild(headerLine);
 
         _statusLabel = new Label
         {
             Text = Loc.GetString("bank-ui-status-loading"),
             StyleClasses = { "LabelSubText" },
-            FontColorOverride = Color.FromHex("#9AA4B2"),
         };
         _cardLabel = new Label { ClipText = true };
         _pinInput = new LineEdit { HorizontalExpand = true, IsValid = text => text.Length <= 4 };
         _authorizeButton = new Button { Text = Loc.GetString("bank-atm-authorize") };
+        _authorizeButton.AddStyleClass(VgStyleClass.PrimaryButton);
         _ejectButton = new Button { Text = Loc.GetString("bank-atm-eject") };
         _endButton = new Button { Text = Loc.GetString("bank-atm-end-session") };
 
@@ -120,7 +114,6 @@ public sealed class BankAtmWindow : FancyWindow
         {
             Text = Loc.GetString("bank-tab-account-description"),
             StyleClasses = { "LabelSubText" },
-            FontColorOverride = Color.FromHex("#9AA4B2"),
         });
         accounts.AddChild(_cardDisplay);
 

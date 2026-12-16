@@ -1,4 +1,7 @@
 using Content.Client.Stylesheets;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Content.Client.Stylesheets.Palette;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
@@ -63,7 +66,9 @@ public sealed partial class AtmosAlarmEntryContainer : BoxContainer
         NoDataLabel.FontOverride = headerFont;
 
         SilenceCheckBox.Label.FontOverride = smallFont;
-        SilenceCheckBox.Label.FontColorOverride = Color.DarkGray;
+        // VG-Tweak Start
+        SilenceCheckBox.Label.FontColorOverride = VgPalette.TextMuted;
+        // VG-Tweak End
     }
 
     public void UpdateEntry(AtmosAlertsComputerEntry entry, bool isFocus, AtmosAlertsFocusDeviceData? focusData = null)
@@ -136,7 +141,9 @@ public sealed partial class AtmosAlarmEntryContainer : BoxContainer
                     {
                         Text = Loc.GetString("atmos-alerts-window-other-gases-value-nil"),
                         FontOverride = normalFont,
-                        FontColorOverride = Palettes.Neutral.Base,
+                        // VG-Tweak Start
+                        FontColorOverride = VgPalette.TextMuted,
+                        // VG-Tweak End
                         HorizontalAlignment = HAlignment.Center,
                         VerticalAlignment = VAlignment.Center,
                         HorizontalExpand = true,
@@ -199,6 +206,8 @@ public sealed partial class AtmosAlarmEntryContainer : BoxContainer
                 return Palettes.Status.Critical;
         }
 
-        return Palettes.Neutral.Base;
+        // VG-Tweak Start
+        return VgPalette.TextMuted;
+        // VG-Tweak End
     }
 }

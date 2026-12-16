@@ -1,4 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using JetBrains.Annotations;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
@@ -41,7 +44,9 @@ public sealed class ColorBox : PanelContainer, IDocumentTag
         if (args.TryGetValue("OutlineColor", out var outlineColor))
             styleBox.BorderColor = Color.FromHex(outlineColor);
         else
-            styleBox.BorderColor = Palettes.Navy.Text; // Corvax-Guidebook
+            // VG-Tweak Start
+            styleBox.BorderColor = VgPalette.BorderStrong; // Corvax-Guidebook
+            // VG-Tweak End
 
         PanelOverride = styleBox;
 

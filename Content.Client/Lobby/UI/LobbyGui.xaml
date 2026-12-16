@@ -89,7 +89,7 @@
                                     <cc:UICommandButton Command="observe" Name="ObserveButton" Access="Public" Text="Наблюдать" HorizontalExpand="True" MinHeight="32" WindowType="{x:Type lobbyUi:ObserveWarningWindow}" />
                                     <controls:Separator Thickness="1" Margin="2 4" Modulate="#FFFFFF30" />
                                     <!-- VG-Tweak: Sponsor Button -->
-                                    <Button Name="SponsorInfoButton" Access="Public" StyleClasses="Caution" HorizontalExpand="True" MinHeight="32" />
+                                    <Button Name="SponsorInfoButton" Access="Public" StyleClasses="Highlight" HorizontalExpand="True" MinHeight="32" />
                                     <!-- VG-Tweak end -->
                                     <Button Name="CharacterSetup" Access="Public" Text="Персонаж" HorizontalExpand="True" MinHeight="32" />
                                     <!-- VG-Tweak: Admin buttons -->
@@ -106,7 +106,9 @@
                                     <Button Name="DiscordButton" Access="Public" Text="Привязка Discord" HorizontalExpand="True" MinHeight="32" />
                                     <!-- VG-Tweak end -->
                                     <Button Name="OptionsButton" Access="Public" Text="Настройки" HorizontalExpand="True" MinHeight="32" />
-                                    <Button Name="LeaveButton" Access="Public" Text="Выйти" HorizontalExpand="True" MinHeight="32" StyleClasses="Caution" />
+                                    <!-- VG-Tweak Start: semantic danger style -->
+                                    <Button Name="LeaveButton" Access="Public" Text="Выйти" HorizontalExpand="True" MinHeight="32" StyleClasses="Negative" />
+                                    <!-- VG-Tweak End -->
                                 </BoxContainer>
                             </BoxContainer>
                         </PanelContainer>

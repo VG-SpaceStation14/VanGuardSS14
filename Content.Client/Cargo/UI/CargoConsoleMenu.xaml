@@ -109,13 +109,10 @@
                               Margin="4"/>
                       </controls:StripeBack>
 
+                      <!-- VG-Tweak Start: shared angular panel -->
                       <PanelContainer VerticalExpand="True"
-                          Margin="0 -4 0 0">
-
-                          <!-- Background -->
-                          <PanelContainer.PanelOverride>
-                              <gfx:StyleBoxFlat BackgroundColor="#040404" />
-                          </PanelContainer.PanelOverride>
+                          Margin="0 -4 0 0"
+                          StyleClasses="vg-panel-inset">
 
                           <BoxContainer Orientation="Vertical">
                               <ScrollContainer VerticalExpand="True">
@@ -131,6 +128,7 @@
                               </ScrollContainer>
                           </BoxContainer>
                       </PanelContainer>
+                      <!-- VG-Tweak End -->
                   </BoxContainer>
 
                   <!-- Orders Part -->
@@ -144,13 +142,10 @@
                               Margin="4"/>
                       </controls:StripeBack>
 
+                      <!-- VG-Tweak Start: shared angular panel -->
                       <PanelContainer VerticalExpand="True"
-                          Margin="0 -4 0 0">
-
-                          <!-- Background -->
-                          <PanelContainer.PanelOverride>
-                              <gfx:StyleBoxFlat BackgroundColor="#040404" />
-                          </PanelContainer.PanelOverride>
+                          Margin="0 -4 0 0"
+                          StyleClasses="vg-panel-inset">
 
                           <BoxContainer Orientation="Vertical"
                               Margin="6">
@@ -165,6 +160,7 @@
                               </ScrollContainer>
                           </BoxContainer>
                       </PanelContainer>
+                      <!-- VG-Tweak End -->
                   </BoxContainer>
               </BoxContainer>
           </BoxContainer>

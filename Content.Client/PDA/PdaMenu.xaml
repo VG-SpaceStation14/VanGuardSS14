@@ -10,20 +10,24 @@
         <pda:PdaNavigationButton Name="ProgramListButton" Access="Public" MinWidth="100" LabelText="{Loc 'comp-pda-io-program-list-button'}"/>
         <pda:PdaNavigationButton Name="SettingsButton" MinWidth="100" LabelText="{Loc 'comp-pda-io-settings-button'}"/>
 
+        <!-- VG-Tweak Start: use shared navigation palette -->
         <pda:PdaNavigationButton Name="ProgramTitle" Access="Public" BorderThickness="0 0 0 2" CurrentTabBorderThickness="2 0 0 2"
-                                 ActiveBgColor="#202023" Visible="False"/>
+                                 Visible="False"/>
+        <!-- VG-Tweak End -->
 
         <pda:PdaNavigationButton HorizontalExpand="True"/>
 
         <pda:PdaNavigationButton Name="ProgramCloseButton" Access="Public" IconScale="0.5 0.5" BorderThickness="0 0 2 2"
                                  Visible="False" IsActive="False" SetWidth="32"/>
 
-        <pda:PdaNavigationButton Name="FlashLightToggleButton" Access="Public" ToggleMode="True" ActiveFgColor="#EAEFBB" SetWidth="32"/>
+        <!-- VG-Tweak Start: use shared navigation palette -->
+        <pda:PdaNavigationButton Name="FlashLightToggleButton" Access="Public" ToggleMode="True" SetWidth="32"/>
+        <!-- VG-Tweak End -->
         <pda:PdaNavigationButton Name="EjectPenButton" Access="Public" SetWidth="32"/>
         <pda:PdaNavigationButton Name="EjectIdButton" Access="Public" SetWidth="32"/>
         <pda:PdaNavigationButton Name="EjectPaiButton" Access="Public" SetWidth="32"/>
         <!-- VG-Tweak Start -->
-        <pda:PdaNavigationButton Name="PowerOffButton" Access="Public" ToggleMode="True" ActiveFgColor="#EAEFBB" SetWidth="32"/>
+        <pda:PdaNavigationButton Name="PowerOffButton" Access="Public" ToggleMode="True" SetWidth="32"/>
         <!-- VG-Tweak End -->
     </BoxContainer>
     <BoxContainer Name="ViewContainer" HorizontalExpand="True" VerticalExpand="True" Access="Public">

@@ -3,7 +3,9 @@
                       xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
                       MouseFilter="Stop"
                       MinWidth="200" MinHeight="150">
-    <PanelContainer StyleClasses="BackgroundPanel" />
+    <!-- VG-Tweak Start: shared angular window surface -->
+    <PanelContainer StyleClasses="vg-window-frame" />
+    <!-- VG-Tweak End -->
 
     <BoxContainer Orientation="Vertical">
         <Control>

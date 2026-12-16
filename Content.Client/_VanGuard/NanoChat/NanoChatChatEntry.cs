@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client.Stylesheets;
+using Content.Client._VanGuard.Styling;
 using Content.Shared._VanGuard.NanoChat;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface.Controls;
@@ -13,7 +14,7 @@ namespace Content.Client._VanGuard.NanoChat;
 /// </summary>
 public sealed partial class NanoChatChatEntry : Button
 {
-    public static readonly Color SelectedColor = Color.FromHex("#173247");
+    public static readonly Color SelectedColor = VgPalette.AccentSurface;
 
     private readonly PanelContainer _unreadIndicator;
     private readonly Label _nameLabel;
@@ -37,13 +38,9 @@ public sealed partial class NanoChatChatEntry : Button
             MaxSize = new Vector2(8, 8),
             VerticalAlignment = VAlignment.Center,
             Margin = new Thickness(4, 0, 6, 0),
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = Color.FromHex("#4ad9ff"),
-                BorderColor = Color.FromHex("#2a7fa0"),
-            },
             Visible = false,
         };
+        _unreadIndicator.AddStyleClass(VgStyleClass.AccentLine);
         box.AddChild(_unreadIndicator);
 
         var textBox = new BoxContainer
@@ -66,20 +63,21 @@ public sealed partial class NanoChatChatEntry : Button
             Text = recipient.JobTitle ?? string.Empty,
             HorizontalExpand = true,
             ClipText = true,
-            FontColorOverride = Color.Gray,
             Visible = !string.IsNullOrEmpty(recipient.JobTitle),
         };
+        _jobLabel.AddStyleClass("LabelSubText");
         textBox.AddChild(_jobLabel);
 
         box.AddChild(textBox);
 
-        box.AddChild(new Label
+        var numberLabel = new Label
         {
             Text = $"#{number:D4}",
-            FontColorOverride = Color.FromHex("#7a8a99"),
             VerticalAlignment = VAlignment.Center,
             Margin = new Thickness(4, 0, 4, 0),
-        });
+        };
+        numberLabel.AddStyleClass("LabelSubText");
+        box.AddChild(numberLabel);
 
         AddChild(box);
     }

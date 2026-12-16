@@ -31,15 +31,13 @@
         MinSize="96 96" SetSize="96 96" />
     <!-- VG-Tweak End -->
         </LayoutContainer>
-        <PanelContainer Name="SeparatedChatPanel" MinWidth="300">
-            <PanelContainer.PanelOverride>
-                <graphics:StyleBoxFlat BackgroundColor="#2B2C3B" />
-            </PanelContainer.PanelOverride>
-
+        <!-- VG-Tweak Start: use the shared chat panel surface -->
+        <PanelContainer Name="SeparatedChatPanel" MinWidth="300" StyleClasses="ChatContainer">
             <BoxContainer Orientation="Vertical" HorizontalExpand="True" SeparationOverride="10" Margin="10">
                 <menuBar:GameTopMenuBar Name="TopBar" HorizontalExpand="True" Access="Public" />
                 <chat:ChatBox StyleClasses="ChatOutput" VerticalExpand="True" HorizontalExpand="True" Name="Chat" Access="Protected" MinSize="0 0"/>
             </BoxContainer>
         </PanelContainer>
+        <!-- VG-Tweak End -->
     </SplitContainer>
 </screens:SeparatedChatGameScreen>

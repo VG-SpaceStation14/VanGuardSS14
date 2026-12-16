@@ -16,11 +16,7 @@ public sealed class FancyVendingMachineBuyButton : Button
 
     public FancyVendingMachineBuyButton()
     {
-        StyleBoxOverride = new StyleBoxFlat
-        {
-            BackgroundColor = Color.Transparent,
-            BorderColor = Color.Transparent,
-        };
+        StyleBoxOverride = new StyleBoxEmpty();
     }
 
     protected override void DrawModeChanged()

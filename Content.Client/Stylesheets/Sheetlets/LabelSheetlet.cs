@@ -18,29 +18,37 @@ public sealed class LabelSheetlet : Sheetlet<PalettedStylesheet>
 
         return
         [
+            // VG-Tweak Start
+            // Vanguard hierarchy: headings are neutral, accents are reserved for
+            // highlighted values and interactive surfaces.
             E<Label>()
                 .Class(StyleClass.LabelHeading)
                 .Font(sheet.BaseFont.GetFont(16, FontKind.Bold))
-                .FontColor(sheet.HighlightPalette.Text),
+                .FontColor(sheet.PrimaryPalette.Text),
+            E<Label>()
+                .Class("LabelBig")
+                .Font(sheet.BaseFont.GetFont(18, FontKind.Bold))
+                .FontColor(sheet.PrimaryPalette.Text),
             E<Label>()
                 .Class(StyleClass.LabelHeadingBigger)
                 .Font(sheet.BaseFont.GetFont(20, FontKind.Bold))
-                .FontColor(sheet.HighlightPalette.Text),
+                .FontColor(sheet.PrimaryPalette.Text),
             E<Label>()
                 .Class(StyleClass.LabelSubHeading)
                 .Font(sheet.BaseFont.GetFont(14, FontKind.Italic))
-                .FontColor(sheet.HighlightPalette.TextDark),
+                .FontColor(sheet.SecondaryPalette.TextDark),
             E<Label>()
                 .Class(StyleClass.LabelSubText)
                 .Font(sheet.BaseFont.GetFont(10))
-                .FontColor(Color.DarkGray),
+                .FontColor(sheet.SecondaryPalette.TextDark),
             E<Label>()
                 .Class(StyleClass.LabelKeyText)
                 .Font(sheet.BaseFont.GetFont(12, FontKind.Bold))
                 .FontColor(sheet.HighlightPalette.Text),
             E<Label>()
                 .Class(StyleClass.LabelWeak)
-                .FontColor(Color.DarkGray), // TODO: you know the drill by now
+                .FontColor(sheet.SecondaryPalette.TextDark),
+            // VG-Tweak End
 
             E<Label>()
                 .Class(StyleClass.Positive)

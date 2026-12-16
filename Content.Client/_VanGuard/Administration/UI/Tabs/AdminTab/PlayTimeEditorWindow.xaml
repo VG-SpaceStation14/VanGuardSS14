@@ -47,7 +47,7 @@
             <cc:PlayerListControl Name="ClearPlayerList" VerticalExpand="True" Margin="0 6 0 6" />
 
             <BoxContainer Orientation="Horizontal" SeparationOverride="10" Margin="0 4 0 4">
-                <Button Name="ClearEverythingButton" Text="{Loc admin-time-panel-reset-all}" StyleClasses="Caution" HorizontalExpand="True" />
+                <Button Name="ClearEverythingButton" Text="{Loc admin-time-panel-reset-all}" StyleClasses="Negative" HorizontalExpand="True" />
                 <Button Name="ClearRolesButton" Text="{Loc admin-time-panel-reset-roles}" HorizontalExpand="True" />
             </BoxContainer>
 

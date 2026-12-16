@@ -1,3 +1,4 @@
+using Content.Client._VanGuard.Styling;
 using Content.Shared._VanGuard.Economy;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
@@ -19,22 +20,14 @@ public sealed class BankCardDisplay : PanelContainer
 
     public BankCardDisplay()
     {
-        PanelOverride = new StyleBoxFlat
-        {
-            BackgroundColor = Color.FromHex("#142431"),
-            BorderColor = Color.FromHex("#4ad9ff"),
-            BorderThickness = new Thickness(0, 0, 0, 0),
-            ContentMarginLeftOverride = 18,
-            ContentMarginRightOverride = 18,
-            ContentMarginTopOverride = 16,
-            ContentMarginBottomOverride = 16,
-        };
+        AddStyleClass(VgStyleClass.PanelAccent);
         MinHeight = 150;
 
         var root = new BoxContainer
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = 5,
+            Margin = new Thickness(18, 16, 18, 16),
         };
         AddChild(root);
 
@@ -42,7 +35,6 @@ public sealed class BankCardDisplay : PanelContainer
         {
             Text = Loc.GetString("bank-name"),
             StyleClasses = { "LabelHeading" },
-            FontColorOverride = Color.FromHex("#D7B56D"),
         };
         root.AddChild(_bankName);
 
@@ -50,14 +42,13 @@ public sealed class BankCardDisplay : PanelContainer
         {
             StyleClasses = { "LabelSubText" },
             ClipText = true,
-            FontColorOverride = Color.FromHex("#F2F4F8"),
         };
         root.AddChild(_owner);
 
         _number = new Label
         {
             ClipText = true,
-            FontColorOverride = Color.FromHex("#9AA4B2"),
+            StyleClasses = { "LabelSubText" },
         };
         root.AddChild(_number);
 
@@ -66,8 +57,7 @@ public sealed class BankCardDisplay : PanelContainer
 
         _balance = new Label
         {
-            StyleClasses = { "LabelHeading" },
-            FontColorOverride = Color.FromHex("#67E8A5"),
+            StyleClasses = { "LabelHeading", "Positive" },
         };
         root.AddChild(_balance);
     }

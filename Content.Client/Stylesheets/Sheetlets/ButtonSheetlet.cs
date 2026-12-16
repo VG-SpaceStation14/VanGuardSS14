@@ -68,9 +68,11 @@ public sealed class ButtonSheetlet<T> : Sheetlet<T> where T : PalettedStylesheet
                 .Class(Button.StyleClassButton)
                 .AlignMode(Label.AlignMode.Center),
 
+            // VG-Tweak Start
             // Have disabled button's text be faded
-            CButton().PseudoDisabled().ParentOf(E<Label>()).FontColor(Color.FromHex("#E5E5E581")),
-            CButton().PseudoDisabled().ParentOf(E()).ParentOf(E<Label>()).FontColor(Color.FromHex("#E5E5E581")),
+            CButton().PseudoDisabled().ParentOf(E<Label>()).FontColor(sheet.PrimaryPalette.Text.WithAlpha(0.5f)),
+            CButton().PseudoDisabled().ParentOf(E()).ParentOf(E<Label>()).FontColor(sheet.PrimaryPalette.Text.WithAlpha(0.5f)),
+            // VG-Tweak End
         };
         // Texture button modulation
         MakeButtonRules<TextureButton>(rules, Palettes.AlphaModulate, null);

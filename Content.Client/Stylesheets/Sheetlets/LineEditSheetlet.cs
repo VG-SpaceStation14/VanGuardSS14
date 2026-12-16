@@ -1,5 +1,8 @@
 using Content.Client.Stylesheets.SheetletConfigs;
 using Content.Client.Stylesheets.Stylesheets;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -12,26 +15,30 @@ public sealed class LineEditSheetlet<T> : Sheetlet<T> where T : PalettedStyleshe
 {
     public override StyleRule[] GetRules(T sheet, object config)
     {
-        ILineEditConfig lineEditCfg = sheet;
-
-        var lineEditStylebox = sheet.GetTextureOr(lineEditCfg.LineEditPath, NanotrasenStylesheet.TextureRoot)
-            .IntoPatch(StyleBox.Margin.All, 3);
-        lineEditStylebox.SetContentMarginOverride(StyleBox.Margin.Horizontal, 5);
+        // VG-Tweak Start
+        // Inputs follow the same clipped-corner language as the rest of the UI.
+        var lineEditStylebox = VgStyleBoxes.CreatePanel(
+            VgPalette.SurfaceInset,
+            VgPalette.Border,
+            cutSize: 3f,
+            borderThickness: 1f);
+        lineEditStylebox.SetContentMarginOverride(StyleBox.Margin.Horizontal, 4);
+        lineEditStylebox.SetContentMarginOverride(StyleBox.Margin.Vertical, 1);
 
         return
         [
             E<LineEdit>()
                 .Prop(LineEdit.StylePropertyStyleBox, lineEditStylebox),
-            // TODO: Hardcoded colors bad, kill.
             E<LineEdit>()
                 .Class(LineEdit.StyleClassLineEditNotEditable)
-                .Prop("font-color", new Color(192, 192, 192)),
+                .Prop("font-color", VgPalette.TextMuted),
             E<LineEdit>()
                 .Pseudo(LineEdit.StylePseudoClassPlaceholder)
-                .Prop("font-color", Color.Gray),
+                .Prop("font-color", VgPalette.TextMuted),
             E<TextEdit>()
                 .Pseudo(TextEdit.StylePseudoClassPlaceholder)
-                .Prop("font-color", Color.Gray),
+                .Prop("font-color", VgPalette.TextMuted),
         ];
+        // VG-Tweak End
     }
 }

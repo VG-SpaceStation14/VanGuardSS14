@@ -1,4 +1,7 @@
 using Content.Client.Message;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Content.Client.Pinpointer.UI;
 using Content.Client.Stylesheets.Palette;
 using Content.Client.UserInterface.Controls;
@@ -49,7 +52,9 @@ public sealed partial class AtmosAlertsComputerWindow : FancyWindow
     private Color _monitorBlipColor = Color.Cyan;
     private Color _untrackedEntColor = Color.DimGray;
     private Color _regionBaseColor = new Color(154, 154, 154);
-    private Color _inactiveColor = Palettes.Neutral.Base;
+    // VG-Tweak Start
+    private Color _inactiveColor = VgPalette.TextMuted;
+    // VG-Tweak End
     private Color _statusTextColor = Palettes.Status.Good;
     private Color _goodColor = Color.LimeGreen;
     private Color _warningColor = new Color(255, 182, 72);

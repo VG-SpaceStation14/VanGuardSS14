@@ -28,12 +28,13 @@
                                    Margin="0 0 10 0">
                         <!-- Table rows are filled by code -->
                     </BoxContainer>
+                    <!-- VG-Tweak Start: semantic danger style -->
                     <Label  Name="NoServerLabel"
                             Text="{Loc crew-monitoring-ui-no-server-label}"
-                            StyleClasses="LabelHeading"
-                            FontColorOverride="Red"
+                            StyleClasses="LabelHeading Negative"
                             HorizontalAlignment="Center"
                             Visible="false"/>
+                    <!-- VG-Tweak End -->
                 </ScrollContainer>
             </BoxContainer>
         </BoxContainer>

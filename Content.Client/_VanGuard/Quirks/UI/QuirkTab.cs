@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Content.Client._VanGuard.Styling;
 using Content.Shared.Preferences;
 using Content.Shared.Traits;
 using Robust.Client.Graphics;
@@ -142,8 +143,6 @@ public sealed class QuirkTab : BoxContainer
         TraitCategoryPrototype? category,
         IReadOnlyList<TraitPrototype> traits)
     {
-        var accent = category?.AccentColor ?? Color.FromHex("#9AA5B1");
-
         var view = new CategoryView
         {
             Id = categoryId,
@@ -154,23 +153,15 @@ public sealed class QuirkTab : BoxContainer
         {
             HorizontalExpand = true,
             Margin = new Thickness(0, 0, 0, 8),
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = Color.FromHex("#14181D"),
-                BorderColor = Color.FromHex("#2A343D"),
-                BorderThickness = new Thickness(1),
-                ContentMarginLeftOverride = 6,
-                ContentMarginRightOverride = 6,
-                ContentMarginTopOverride = 4,
-                ContentMarginBottomOverride = 4,
-            }
         };
+        view.Panel.AddStyleClass(VgStyleClass.Panel);
 
         var content = new BoxContainer
         {
             Orientation = LayoutOrientation.Vertical,
             SeparationOverride = 4,
             HorizontalExpand = true,
+            Margin = new Thickness(6, 4, 6, 4),
         };
         view.Panel.AddChild(content);
 
@@ -208,18 +199,10 @@ public sealed class QuirkTab : BoxContainer
         var headerPanel = new PanelContainer
         {
             HorizontalExpand = true,
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = Color.FromHex("#101418"),
-                BorderColor = accent.WithAlpha(0.45f),
-                BorderThickness = new Thickness(0, 0, 0, 2),
-                ContentMarginLeftOverride = 4,
-                ContentMarginRightOverride = 4,
-                ContentMarginTopOverride = 2,
-                ContentMarginBottomOverride = 2,
-            }
         };
+        headerPanel.AddStyleClass(VgStyleClass.PanelInset);
         headerPanel.AddChild(headerRow);
+        headerRow.Margin = new Thickness(4, 2, 4, 2);
         content.AddChild(headerPanel);
 
         view.Body = new BoxContainer
@@ -263,14 +246,15 @@ public sealed class QuirkTab : BoxContainer
         row.Panel = new PanelContainer
         {
             HorizontalExpand = true,
-            PanelOverride = RowStyle(false),
         };
+        row.Panel.AddStyleClass(VgStyleClass.PanelInset);
 
         var content = new BoxContainer
         {
             Orientation = LayoutOrientation.Vertical,
             SeparationOverride = 2,
             HorizontalExpand = true,
+            Margin = new Thickness(6, 3, 4, 3),
         };
 
         var top = new BoxContainer
@@ -362,8 +346,8 @@ public sealed class QuirkTab : BoxContainer
                     points += row.Trait.Cost;
                 }
 
-                row.Panel.PanelOverride = RowStyle(selected);
-                row.NameLabel.FontColorOverride = reason != null ? Color.FromHex("#8C949C") : Color.White;
+                row.Panel.SetOnlyStyleClass(selected ? VgStyleClass.PanelAccent : VgStyleClass.PanelInset);
+                row.NameLabel.FontColorOverride = reason != null ? VgPalette.TextMuted : VgPalette.Text;
 
                 row.CostLabel.Text = row.Trait.Cost switch
                 {
@@ -460,31 +444,6 @@ public sealed class QuirkTab : BoxContainer
         }
 
         return null;
-    }
-
-    private static StyleBoxFlat RowStyle(bool selected)
-    {
-        return selected
-            ? new StyleBoxFlat
-            {
-                BackgroundColor = Color.FromHex("#151B21"),
-                BorderColor = Color.FromHex("#C9A227").WithAlpha(0.7f),
-                BorderThickness = new Thickness(2, 0, 0, 0),
-                ContentMarginLeftOverride = 6,
-                ContentMarginRightOverride = 4,
-                ContentMarginTopOverride = 3,
-                ContentMarginBottomOverride = 3,
-            }
-            : new StyleBoxFlat
-            {
-                BackgroundColor = Color.FromHex("#0C1116"),
-                BorderColor = Color.FromHex("#212A31"),
-                BorderThickness = new Thickness(1),
-                ContentMarginLeftOverride = 6,
-                ContentMarginRightOverride = 4,
-                ContentMarginTopOverride = 3,
-                ContentMarginBottomOverride = 3,
-            };
     }
 
     private int CategoryPriority(string categoryId)

@@ -91,7 +91,6 @@ public sealed partial class DiscordLinkWindow : FancyWindow
     private void OnCodeReceived(string code)
     {
         CodeLabel.Text = code;
-        CodeLabel.ModulateSelfOverride = Color.FromHex("#4CAF50");
         SetState(State.Code);
     }
 

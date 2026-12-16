@@ -2,6 +2,9 @@ using Content.Client.Examine;
 using Content.Client.Stylesheets.Fonts;
 using Content.Client.Stylesheets.SheetletConfigs;
 using Content.Client.Stylesheets.Stylesheets;
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -27,10 +30,12 @@ public sealed class TooltipSheetlet<T> : Sheetlet<T> where T: PalettedStylesheet
 
         return
         [
+            // VG-Tweak Start
             E<PanelContainer>()
                 .Class(StyleClass.TooltipPanel)
-                .Modulate(Color.Gray.WithAlpha(0.9f)) // TODO: you know the drill by now
+                .Modulate(VgPalette.SurfaceRaised.WithAlpha(0.95f))
                 .Panel(tooltipBox),
+            // VG-Tweak End
             E<RichTextLabel>()
                 .Class(StyleClass.TooltipTitle)
                 .Font(sheet.BaseFont.GetFont(14, FontKind.Bold)),

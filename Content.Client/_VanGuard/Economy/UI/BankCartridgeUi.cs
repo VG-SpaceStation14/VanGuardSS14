@@ -1,6 +1,7 @@
 using System.Globalization;
 using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.Fragments;
+using Content.Client._VanGuard.Styling;
 using Content.Shared._VanGuard.Economy;
 using Content.Shared.CartridgeLoader;
 using Robust.Client.Graphics;
@@ -12,9 +13,6 @@ namespace Content.Client._VanGuard.Economy.UI;
 
 public sealed partial class BankCartridgeUi : UIFragment
 {
-    private const string PositiveColor = "#67E8A5";
-    private const string NegativeColor = "#E06C75";
-
     private BoxContainer? _root;
     private BoxContainer? _content;
     private BoxContainer? _history;
@@ -52,14 +50,12 @@ public sealed partial class BankCartridgeUi : UIFragment
         header.AddChild(new Label
         {
             Text = Loc.GetString("bank-name"),
-            StyleClasses = { "LabelHeading" },
-            FontColorOverride = Color.FromHex("#D7B56D"),
+            StyleClasses = { "LabelHeading", "Highlight" },
         });
         header.AddChild(new Label
         {
             Text = Loc.GetString("bank-ui-personal-account"),
             StyleClasses = { "LabelSubText" },
-            FontColorOverride = Color.FromHex("#9AA4B2"),
         });
         _root.AddChild(header);
 
@@ -87,23 +83,22 @@ public sealed partial class BankCartridgeUi : UIFragment
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = 2,
+            Margin = new Thickness(12, 10, 12, 10),
         };
         balanceBox.AddChild(new Label
         {
             Text = Loc.GetString("bank-ui-available-balance"),
             StyleClasses = { "LabelSubText" },
-            FontColorOverride = Color.FromHex("#9AA4B2"),
         });
         _balanceValue = new Label
         {
-            StyleClasses = { "LabelHeadingBigger" },
-            FontColorOverride = Color.FromHex(PositiveColor),
+            StyleClasses = { "LabelHeadingBigger", "Positive" },
             ClipText = true,
         };
         balanceBox.AddChild(_balanceValue);
         _content.AddChild(new PanelContainer
         {
-            PanelOverride = CreatePanelStyle(Color.FromHex("#142431"), Color.FromHex("#4ad9ff")),
+            StyleClasses = { VgStyleClass.PanelAccent },
             Children = { balanceBox },
         });
 
@@ -111,28 +106,27 @@ public sealed partial class BankCartridgeUi : UIFragment
         {
             Orientation = BoxContainer.LayoutOrientation.Vertical,
             SeparationOverride = 2,
+            Margin = new Thickness(12, 10, 12, 10),
         };
         detailsBox.AddChild(new Label
         {
             Text = Loc.GetString("bank-ui-account-holder"),
             StyleClasses = { "LabelSubText" },
-            FontColorOverride = Color.FromHex("#9AA4B2"),
         });
         _ownerValue = new Label
         {
             ClipText = true,
-            FontColorOverride = Color.FromHex("#F2F4F8"),
         };
         detailsBox.AddChild(_ownerValue);
         _accountValue = new Label
         {
             ClipText = true,
-            FontColorOverride = Color.FromHex("#9AA4B2"),
+            StyleClasses = { "LabelSubText" },
         };
         detailsBox.AddChild(_accountValue);
         _content.AddChild(new PanelContainer
         {
-            PanelOverride = CreatePanelStyle(Color.FromHex("#101820")),
+            StyleClasses = { VgStyleClass.PanelInset },
             Children = { detailsBox },
         });
 
@@ -170,7 +164,7 @@ public sealed partial class BankCartridgeUi : UIFragment
         _history = history;
         _content.AddChild(new PanelContainer
         {
-            PanelOverride = CreatePanelStyle(Color.FromHex("#0D151C")),
+            StyleClasses = { VgStyleClass.PanelInset },
             VerticalExpand = true,
             HorizontalExpand = true,
             Children =
@@ -179,6 +173,7 @@ public sealed partial class BankCartridgeUi : UIFragment
                 {
                     VerticalExpand = true,
                     HorizontalExpand = true,
+                    Margin = new Thickness(8),
                     Children = { history },
                 },
             },
@@ -274,21 +269,9 @@ public sealed partial class BankCartridgeUi : UIFragment
 
     private static PanelContainer CreateHistoryRow(BankUiTransaction transaction)
     {
-        var positive = transaction.Delta >= 0;
-        var accent = Color.FromHex(positive ? PositiveColor : NegativeColor);
-
         var row = new PanelContainer
         {
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = Color.FromHex("#101820"),
-                BorderColor = accent,
-                BorderThickness = new Thickness(2, 0, 0, 0),
-                ContentMarginLeftOverride = 10,
-                ContentMarginRightOverride = 8,
-                ContentMarginTopOverride = 6,
-                ContentMarginBottomOverride = 6,
-            },
+            StyleClasses = { VgStyleClass.PanelInset },
             Margin = new Thickness(0, 0, 0, 2),
         };
 
@@ -297,6 +280,7 @@ public sealed partial class BankCartridgeUi : UIFragment
             Orientation = BoxContainer.LayoutOrientation.Horizontal,
             SeparationOverride = 8,
             HorizontalExpand = true,
+            Margin = new Thickness(10, 6, 8, 6),
         };
 
         var details = new BoxContainer
@@ -309,7 +293,6 @@ public sealed partial class BankCartridgeUi : UIFragment
         {
             Text = Reason(transaction.Reason),
             ClipText = true,
-            FontColorOverride = Color.FromHex("#F2F4F8"),
         });
 
         var delta = transaction.Delta >= 0
@@ -318,7 +301,7 @@ public sealed partial class BankCartridgeUi : UIFragment
         details.AddChild(new Label
         {
             Text = delta,
-            FontColorOverride = accent,
+            FontColorOverride = transaction.Delta >= 0 ? VgPalette.SuccessText : VgPalette.DangerText,
             ClipText = true,
             Align = Label.AlignMode.Right,
         });
@@ -326,7 +309,6 @@ public sealed partial class BankCartridgeUi : UIFragment
         {
             Text = FormatTime(transaction.Time),
             StyleClasses = { "LabelSubText" },
-            FontColorOverride = Color.FromHex("#9AA4B2"),
         });
 
         if (transaction.Reason is "bank-transfer-out" or "bank-transfer-in"
@@ -342,7 +324,6 @@ public sealed partial class BankCartridgeUi : UIFragment
                     ("account", transaction.CounterpartyAccount ?? string.Empty)),
                 StyleClasses = { "LabelSubText" },
                 ClipText = true,
-                FontColorOverride = Color.FromHex("#8BA0B0"),
             });
         }
         // Keep the delta inside the details column. A separate trailing column
@@ -358,7 +339,7 @@ public sealed partial class BankCartridgeUi : UIFragment
     {
         var panel = new PanelContainer
         {
-            PanelOverride = CreatePanelStyle(Color.FromHex("#101820")),
+            StyleClasses = { VgStyleClass.PanelInset },
             VerticalAlignment = Control.VAlignment.Top,
         };
         panel.AddChild(new Label
@@ -369,22 +350,6 @@ public sealed partial class BankCartridgeUi : UIFragment
             Margin = new Thickness(10),
         });
         return panel;
-    }
-
-    private static StyleBoxFlat CreatePanelStyle(Color background, Color? border = null)
-    {
-        return new StyleBoxFlat
-        {
-            BackgroundColor = background,
-            BorderColor = border ?? background,
-            BorderThickness = border == null
-                ? new Thickness(0)
-                : new Thickness(1),
-            ContentMarginLeftOverride = 12,
-            ContentMarginRightOverride = 12,
-            ContentMarginTopOverride = 10,
-            ContentMarginBottomOverride = 10,
-        };
     }
 
     private static string FormatTime(TimeSpan time)

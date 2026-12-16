@@ -1,3 +1,6 @@
+// VG-Tweak Start
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -10,17 +13,23 @@ public sealed class ProgressBarSheetlet : Sheetlet<PalettedStylesheet>
 {
     public override StyleRule[] GetRules(PalettedStylesheet sheet, object config)
     {
-        // TODO: 1) hardcoded colors, 2) yuck
-        var progressBarBackground = new StyleBoxFlat
-        {
-            BackgroundColor = new Color(0.25f, 0.25f, 0.25f),
-        };
+        // VG-Tweak Start
+        // Progress is part of the shared angular language and gets its colors from
+        // the palette instead of hardcoded green/grey values.
+        var progressBarBackground = VgStyleBoxes.CreatePanel(
+            sheet.SecondaryPalette.BackgroundDark,
+            VgPalette.Border,
+            cutSize: 2f,
+            borderThickness: 1f);
         progressBarBackground.SetContentMarginOverride(StyleBox.Margin.Vertical, 14.5f);
-        var progressBarForeground = new StyleBoxFlat
-        {
-            BackgroundColor = new Color(0.25f, 0.50f, 0.25f),
-        };
+
+        var progressBarForeground = VgStyleBoxes.CreatePanel(
+            sheet.HighlightPalette.Base,
+            sheet.HighlightPalette.Base,
+            cutSize: 2f,
+            borderThickness: 0f);
         progressBarForeground.SetContentMarginOverride(StyleBox.Margin.Vertical, 14.5f);
+        // VG-Tweak End
 
         return
         [
