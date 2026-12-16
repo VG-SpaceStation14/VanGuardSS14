@@ -9,6 +9,9 @@
   path: "/Textures/_VanGuard/Shaders/stain.swsl"
   params:
     stain_seed: 0.0
+    stain_level: 0.0
+    stain_pattern: 2.0
+    stain_surface: 1.0
 
 - type: shader
   id: StainDisplaced
@@ -16,6 +19,9 @@
   path: "/Textures/_VanGuard/Shaders/stain_displaced.swsl"
   params:
     stain_seed: 0.0
+    stain_level: 0.0
+    stain_pattern: 2.0
+    stain_surface: 1.0
     displacementSize: 127
 
 - type: shader

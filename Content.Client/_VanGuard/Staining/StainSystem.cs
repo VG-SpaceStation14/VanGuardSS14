@@ -280,9 +280,7 @@ public sealed partial class StainSystem : EntitySystem
 
     private ShaderInstance GetDisplacedShader(Entity<ContaminationComponent> ent)
     {
-        var shader = _prototypes.Index<ShaderPrototype>(DisplacedShaderId).InstanceUnique();
-        shader.SetParameter("stain_seed", ent.Owner.Id % 97 * 0.137f);
-        return shader;
+        return StainVisuals.CreateShader(_prototypes, ent.Owner, ent.Comp, DisplacedShaderId);
     }
 
     /// <summary>
@@ -329,7 +327,7 @@ public sealed partial class StainSystem : EntitySystem
             return false;
 
         // Same item keeps the same blotch pattern, different items do not share it.
-        shader = StainVisuals.CreateShader(_prototypes, ent.Owner);
+        shader = StainVisuals.CreateShader(_prototypes, ent.Owner, ent.Comp);
 
         color = StainVisuals.GetColor(ent.Comp);
         return true;
