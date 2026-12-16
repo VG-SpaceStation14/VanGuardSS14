@@ -3,6 +3,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server.Access.Systems;
 using Content.Shared._VanGuard.Access.Components;
 using Content.Server._VanGuard.Radio;
+using Content.Client._VanGuard.Wallet;
 using Content.Server._VanGuard.Wallet.Components;
 using Content.Shared.Access;
 using Content.Shared.Access.Components;
@@ -10,6 +11,7 @@ using Content.Shared.Access.Systems;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Inventory;
 using Content.Shared.PDA;
+using Content.Shared._VanGuard.Sticker;
 using Content.Shared.Preferences;
 using Content.Shared.Preferences.Loadouts;
 using Content.Shared.Station.Systems;
@@ -18,6 +20,7 @@ using Content.Shared.StationRecords.Components;
 using Content.Shared.StationRecords.Systems;
 using Content.Shared.StatusIcon.Components;
 using Content.Shared.Storage;
+using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
@@ -356,5 +359,86 @@ public sealed class WalletIntegrationTests : GameTest
     private string PrototypeId(EntityUid uid)
     {
         return SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID ?? string.Empty;
+    }
+}
+
+/// <summary>
+///     Verifies the client-side wallet window mirrors the actual ID card sprite layers.
+/// </summary>
+public sealed class WalletVisualsTest : GameTest
+{
+    public override PoolSettings PoolSettings => new()
+    {
+        Connected = true,
+        Dirty = true,
+        PreloadClientResources = true,
+    };
+
+    [Test]
+    public async Task WalletWindowMirrorsCardLayers()
+    {
+        EntityUid wallet = default;
+        EntityUid card = default;
+
+        await Client.WaitAssertion(() =>
+        {
+            wallet = CSpawn("ClothingWallet");
+            card = CSpawn("CargoIDCard");
+            var slots = CEntMan.System<ItemSlotsSystem>();
+            var spriteSystem = CEntMan.System<SpriteSystem>();
+            var walletSprite = CEntMan.GetComponent<SpriteComponent>(wallet);
+            var cardSprite = CEntMan.GetComponent<SpriteComponent>(card);
+
+            Assert.That(slots.TryInsert(wallet, "wallet-id", card, null), Is.True);
+
+            Assert.That(spriteSystem.LayerMapTryGet((wallet, walletSprite), WalletVisualLayers.Open, out var openLayer, false), Is.True);
+            Assert.That(spriteSystem.LayerMapTryGet((wallet, walletSprite), WalletVisualLayers.Card0, out var cardLayer, false), Is.True);
+            Assert.That(walletSprite.LayerData[openLayer].Visible, Is.True, "The open-wallet overlay should be visible with a card inserted.");
+            Assert.That(walletSprite.LayerData[cardLayer].Visible, Is.True, "The ID card base layer should be mirrored into the window.");
+            Assert.That(walletSprite.LayerData[cardLayer].State, Is.EqualTo(cardSprite.LayerData[0].State),
+                "The mirrored card layer should use the real ID card base state.");
+
+            Assert.That(spriteSystem.LayerMapTryGet((card, cardSprite), "Sticker", out _, false), Is.True);
+            CEntMan.System<AppearanceSystem>().SetData(card, IdCardVisuals.StickerOverlay, "gray");
+        });
+
+        await Pair.RunTicksSync(2);
+
+        await Client.WaitAssertion(() =>
+        {
+            var spriteSystem = CEntMan.System<SpriteSystem>();
+            var walletSprite = CEntMan.GetComponent<SpriteComponent>(wallet);
+            var cardSprite = CEntMan.GetComponent<SpriteComponent>(card);
+            Assert.That(spriteSystem.LayerMapTryGet((card, cardSprite), "Sticker", out var sourceStickerLayer, false), Is.True);
+
+            var mirrorStickerKey = (WalletVisualLayers)((int)WalletVisualLayers.Card0 + sourceStickerLayer);
+            Assert.That(spriteSystem.LayerMapTryGet((wallet, walletSprite), mirrorStickerKey, out var mirrorStickerLayer, false), Is.True);
+            Assert.That(cardSprite.LayerData[sourceStickerLayer].Visible, Is.True,
+                "The sticker visualizer should reveal the sticker layer on the card.");
+            Assert.That(walletSprite.LayerData[mirrorStickerLayer].Visible, Is.True,
+                "The wallet should mirror the sticker layer after the card appearance changes.");
+            Assert.That(walletSprite.LayerData[mirrorStickerLayer].State, Is.EqualTo(cardSprite.LayerData[sourceStickerLayer].State),
+                "The mirrored sticker layer should match the card's sticker state.");
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            var slots = CEntMan.System<ItemSlotsSystem>();
+            Assert.That(slots.TryGetSlot(wallet, "wallet-id", out var idSlot), Is.True);
+            Assert.That(idSlot!.ContainerSlot, Is.Not.Null);
+            Assert.That(CEntMan.System<ContainerSystem>().Remove(card, idSlot.ContainerSlot!, reparent: false, force: true), Is.True);
+        });
+
+        await Pair.RunTicksSync(1);
+
+        await Client.WaitAssertion(() =>
+        {
+            var spriteSystem = CEntMan.System<SpriteSystem>();
+            var walletSprite = CEntMan.GetComponent<SpriteComponent>(wallet);
+            Assert.That(spriteSystem.LayerMapTryGet((wallet, walletSprite), WalletVisualLayers.Open, out var openLayer, false), Is.True);
+            Assert.That(spriteSystem.LayerMapTryGet((wallet, walletSprite), WalletVisualLayers.Card0, out var cardLayer, false), Is.True);
+            Assert.That(walletSprite.LayerData[openLayer].Visible, Is.False, "Removing the ID card should close the wallet window.");
+            Assert.That(walletSprite.LayerData[cardLayer].Visible, Is.False, "Removing the ID card should hide its mirrored layers.");
+        });
     }
 }
