@@ -38,6 +38,8 @@ public sealed class SurgeryClothingCoverageTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
+            SEntMan.DisableEnvironmentalDamage(patient);
+            SEntMan.DisableEnvironmentalDamage(surgeon);
             _standing.Down(patient, playSound: false, dropHeldItems: false, force: true);
             Assert.That(_anatomy.EnsureAnatomy(patient, out _), Is.True);
             Assert.That(_ui.TryOpenUi((patient, null), SurgeryUiKey.Key, surgeon), Is.True,

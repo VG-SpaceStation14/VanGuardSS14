@@ -68,6 +68,7 @@ public sealed class AnatomyVisualCoverageTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
+            SEntMan.DisableEnvironmentalDamage(patient);
             var anatomySystem = SEntMan.System<AnatomySystem>();
             Assert.That(anatomySystem.EnsureAnatomy(patient, out _), Is.True);
             Assert.That(anatomySystem.TryGetPart(patient, "ArmLeft", out arm), Is.True);

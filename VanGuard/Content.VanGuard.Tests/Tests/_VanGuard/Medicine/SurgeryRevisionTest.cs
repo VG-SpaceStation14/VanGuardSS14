@@ -46,6 +46,8 @@ public sealed class SurgeryRevisionTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
+            SEntMan.DisableEnvironmentalDamage(patient);
+            SEntMan.DisableEnvironmentalDamage(surgeon);
             _standing.Down(patient, playSound: false, dropHeldItems: false, force: true);
             Assert.That(_anatomy.EnsureAnatomy(patient, out _), Is.True);
             Assert.That(_ui.TryOpenUi((patient, null), SurgeryUiKey.Key, surgeon), Is.True,
@@ -309,6 +311,8 @@ public sealed class SurgeryRevisionTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
+            SEntMan.DisableEnvironmentalDamage(patient);
+            SEntMan.DisableEnvironmentalDamage(donor);
             var anatomySystem = SEntMan.System<AnatomySystem>();
             Assert.That(anatomySystem.EnsureAnatomy(patient, out var patientAnatomy), Is.True);
             Assert.That(anatomySystem.EnsureAnatomy(donor, out var donorAnatomy), Is.True);
@@ -343,6 +347,8 @@ public sealed class SurgeryRevisionTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
+            SEntMan.DisableEnvironmentalDamage(patient);
+            SEntMan.DisableEnvironmentalDamage(vulp);
             var anatomySystem = SEntMan.System<AnatomySystem>();
             Assert.That(anatomySystem.EnsureAnatomy(patient, out _), Is.True);
             Assert.That(anatomySystem.EnsureAnatomy(vulp, out var vulpAnatomy), Is.True);

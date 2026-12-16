@@ -38,7 +38,11 @@ public sealed class BandageTargetingTest : GameTest
 
     private async Task EnsureMob(EntityUid mob)
     {
-        await Server.WaitAssertion(() => Assert.That(_anatomy.EnsureAnatomy(mob, out _), Is.True));
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.DisableEnvironmentalDamage(mob);
+            Assert.That(_anatomy.EnsureAnatomy(mob, out _), Is.True);
+        });
     }
 
     private void SelectPart(EntityUid body, string? part)
@@ -190,6 +194,7 @@ public sealed class BandageTargetingTest : GameTest
             var profile = HumanoidCharacterProfile.DefaultWithSpecies(
                 new ProtoId<SpeciesPrototype>("Vulpkanin"), Sex.Unsexed);
             profileSystem.ApplyProfileTo(patient, profile);
+            SEntMan.DisableEnvironmentalDamage(patient);
             Assert.That(_anatomy.EnsureAnatomy(patient, out _), Is.True);
             Assert.That(_anatomy.TryGetPart(patient, "Tail", out _), Is.True);
         });

@@ -45,7 +45,15 @@ public sealed class AnatomyMedicineTest : GameTest
     private async Task<EntityUid> SpawnMob(string prototype)
     {
         EntityUid uid = default;
-        await Server.WaitPost(() => uid = SSpawn(prototype));
+        // The default test environment is a vacuum and would keep applying pressure,
+        // suffocation and temperature damage while a test waits. These tests check anatomy and
+        // damage bookkeeping, not environmental survival, so those sources are removed at spawn
+        // to keep exact damage assertions independent of CI timing.
+        await Server.WaitPost(() =>
+        {
+            uid = SSpawn(prototype);
+            SEntMan.DisableEnvironmentalDamage(uid);
+        });
         await Server.WaitRunTicks(1);
 
         // The anatomy model is built lazily. Wait for it so the tests never race the first build.

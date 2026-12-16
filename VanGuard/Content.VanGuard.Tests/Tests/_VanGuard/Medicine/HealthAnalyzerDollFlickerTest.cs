@@ -97,7 +97,11 @@ public sealed class HealthAnalyzerDollFlickerTest : GameTest
     private async Task<EntityUid> SpawnMob(string prototype)
     {
         EntityUid uid = default;
-        await Server.WaitPost(() => uid = SSpawn(prototype));
+        await Server.WaitPost(() =>
+        {
+            uid = SSpawn(prototype);
+            SEntMan.DisableEnvironmentalDamage(uid);
+        });
         await Server.WaitRunTicks(1);
         return uid;
     }
