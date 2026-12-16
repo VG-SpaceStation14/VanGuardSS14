@@ -3,13 +3,19 @@
 // The layer samples the item's own sprite, so stains are clipped to the item's shape, transparency
 // and bounds no matter which sprite, state, direction or layer the item uses.
 //
-// The blotch pattern is value noise sampled on a coarse grid aligned to the sprite's pixel grid and
-// thresholded hard, so it reads as SS13-style pixel blotches instead of a soft cloud.
+// The mask is built from a coarse pixel-grid value noise, warped and rotated per item. Low levels
+// only open up pixels close to the item's silhouette, forming small spots at the edge. Once the
+// stain grows, separate patches appear in the middle, and finally the surface becomes mostly
+// covered. The surface material and the way the grime arrived pick the scale and shape of the
+// blotches, so the same contact on two items does not draw the same picture.
 //
 // The tint and the intensity come from the sprite layer colour (MODULATE), so this shader only has
 // to output white pixels with the noise mask in the alpha channel.
 
 uniform highp float stain_seed;
+uniform highp float stain_level;
+uniform highp float stain_pattern;
+uniform highp float stain_surface;
 
 highp float vg_hash(highp vec2 p)
 {
@@ -32,23 +38,119 @@ highp float vg_noise(highp vec2 p)
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-highp float vg_stain_mask()
+highp float vg_rand(highp float salt)
 {
-    // VG-Tweak Start
-    // Two-pixel cells keep the blotches small enough not to swallow the whole sprite, and the
-    // three octaves soften the outline while every edge still snaps to the pixel grid.
-    highp vec2 pixel = floor(UV2 * 32.0);
-    highp vec2 p = pixel / 2.0 + vec2(stain_seed * 23.0, stain_seed * 11.0);
+    return fract(sin((stain_seed + salt) * 127.1 + 311.7) * 43758.5453);
+}
 
-    highp float n = vg_noise(floor(p)) * 0.5
-                  + vg_noise(floor(p * 2.0 + 7.0)) * 0.3
-                  + vg_noise(floor(p * 4.0 + 13.0)) * 0.2;
-    return step(0.5, n);
-    // VG-Tweak End
+highp float vg_alpha(highp vec2 uv)
+{
+    return zTexture(uv).a;
+}
+
+// 1 near the silhouette of the sprite, fading to 0 deeper inside it.
+highp float vg_edge(highp vec2 uv)
+{
+    highp float center = vg_alpha(uv);
+    if (center < 0.35)
+        return 0.0;
+
+    highp vec2 ps = TEXTURE_PIXEL_SIZE;
+
+    highp float cardinal = min(
+        min(vg_alpha(uv + vec2(ps.x, 0.0)), vg_alpha(uv - vec2(ps.x, 0.0))),
+        min(vg_alpha(uv + vec2(0.0, ps.y)), vg_alpha(uv - vec2(0.0, ps.y))));
+
+    highp float diagonal = min(
+        min(vg_alpha(uv + vec2(ps.x, ps.y)), vg_alpha(uv - vec2(ps.x, ps.y))),
+        min(vg_alpha(uv + vec2(ps.x, -ps.y)), vg_alpha(uv - vec2(ps.x, -ps.y))));
+
+    highp float edge = 0.0;
+    if (cardinal < 0.5)
+        edge = 1.0;
+    else if (diagonal < 0.5)
+        edge = 0.75;
+
+    // The edge of a state can border another atlas state, so the quad border is always an edge.
+    highp float border = min(min(UV2.x, 1.0 - UV2.x), min(UV2.y, 1.0 - UV2.y));
+    if (border < 0.04)
+        edge = 1.0;
+
+    return edge;
+}
+
+highp float vg_stain_mask(highp vec2 uv)
+{
+    highp float level = clamp(stain_level, 0.0, 1.0);
+    highp vec2 pixel = floor(UV2 * 32.0);
+    highp vec2 centered = pixel - vec2(15.5, 15.5);
+
+    highp float r1 = vg_rand(1.0);
+    highp float r2 = vg_rand(2.0);
+    highp float r3 = vg_rand(3.0);
+    highp float edge = vg_edge(uv);
+
+    // Coarser cells for soft, soaked surfaces; fine droplets for rigid ones.
+    highp float cell = 2.0;
+    if (stain_surface < 0.5)
+        cell = 2.4;
+    else if (stain_surface < 1.5)
+        cell = 1.6;
+    else if (stain_surface < 2.5)
+        cell = 1.25;
+    else
+        cell = 2.1;
+
+    if (stain_pattern < 0.5)
+        cell *= 0.9;
+    else if (stain_pattern < 1.5)
+        cell *= 1.05;
+    else
+        cell *= 1.2;
+
+    highp float angle = r1 * 6.2831853;
+    highp float ca = cos(angle);
+    highp float sa = sin(angle);
+    highp vec2 q = vec2(ca * centered.x - sa * centered.y, sa * centered.x + ca * centered.y);
+
+    // A smear stretches its blotches along the direction it was rubbed in.
+    if (stain_pattern > 0.5 && stain_pattern < 1.5)
+    {
+        q.x *= 0.55;
+        q.y *= 1.45;
+    }
+
+    highp vec2 grid = q / cell + vec2(r2, r3) * 41.0;
+
+    // Domain warp breaks the rigid noise grid and makes the blotches look less like a texture.
+    highp vec2 warp = vec2(
+        vg_noise(floor(grid * 0.5 + 3.1)),
+        vg_noise(floor(grid * 0.5 + 17.7))) - 0.5;
+    highp vec2 warped = grid + warp * 2.0;
+
+    highp float n = vg_noise(floor(warped)) * 0.5
+                  + vg_noise(floor(warped * 2.0 + 7.0)) * 0.3
+                  + vg_noise(floor(warped * 4.0 + 13.0)) * 0.2;
+
+    highp float coverage = pow(level, 0.72);
+    highp float threshold = mix(0.86, 0.30, coverage);
+
+    // A little extra chance right at the rim early on, so the first spots show up at the edges.
+    highp float edgeBias = edge * (1.0 - smoothstep(0.15, 0.65, level)) * 0.12;
+    highp float mask = step(threshold, n + edgeBias);
+
+    // At first only the rim is allowed; interior patches start during the second phase.
+    highp float reach = smoothstep(0.18, 0.55, level);
+    highp float rimGate = mix(edge, 1.0, reach);
+    mask *= step(0.01, rimGate);
+
+    // Full contamination still uses the noise mask instead of a flat fill, so even a soaked
+    // surface keeps the blotchy pixel pattern with a few clean holes in it.
+    return mask;
 }
 
 void fragment()
 {
     highp vec4 color = zTexture(UV);
-    COLOR = vec4(1.0, 1.0, 1.0, vg_stain_mask() * color.a);
+    COLOR = vec4(1.0, 1.0, 1.0, vg_stain_mask(UV) * color.a);
 }

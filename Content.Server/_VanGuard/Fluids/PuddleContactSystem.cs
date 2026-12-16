@@ -6,9 +6,11 @@ using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Fluids.Components;
 using Content.Shared.Inventory;
+using Content.Shared.Item;
 using Content.Shared.Standing;
 using Content.Shared.StepTrigger.Components;
 using Content.Shared.StepTrigger.Systems;
+using Robust.Shared.Containers;
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -25,7 +27,9 @@ namespace Content.Server._VanGuard.Fluids;
 /// liquid tile. All paths share one short cooldown, so one step cannot apply its effect twice.
 ///
 /// The rule is deliberately simple: a liquid that is mostly water wets, any other liquid stains the
-/// body with its reagent colour and stains the shoes that walked into it.
+/// body with its reagent colour and stains the shoes that walked into it. Standing in a dirty liquid
+/// keeps adding a small amount over time, so a brief step is a light stain while a long stay becomes
+/// a serious one.
 /// </remarks>
 public sealed partial class PuddleContactSystem : EntitySystem
 {
@@ -47,7 +51,17 @@ public sealed partial class PuddleContactSystem : EntitySystem
     /// <summary>
     /// Contamination gained per unit of a dirty liquid.
     /// </summary>
-    public const float ContaminationPerUnit = 0.03f;
+    public const float ContaminationPerUnit = 0.01f;
+
+    /// <summary>
+    /// Maximum contamination a single dirty liquid contact adds to the body.
+    /// </summary>
+    public const float MaxContactContamination = 0.18f;
+
+    /// <summary>
+    /// Contamination added each second while standing or lying in a dirty liquid.
+    /// </summary>
+    public const float EnvironmentContaminationPerSecond = 0.02f;
 
     /// <summary>
     /// Minimum time between two contacts for one entity.
@@ -67,9 +81,12 @@ public sealed partial class PuddleContactSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
 
     private readonly HashSet<Entity<SolutionComponent>> _nearbySolutions = new();
     private readonly HashSet<Entity<PuddleComponent>> _nearbyPuddles = new();
+    private readonly HashSet<Entity<WetnessComponent>> _nearbyBodies = new();
+    private readonly HashSet<Entity<ItemComponent>> _nearbyItems = new();
     private TimeSpan _nextSoak;
 
     public override void Initialize()
@@ -100,7 +117,9 @@ public sealed partial class PuddleContactSystem : EntitySystem
     }
 
     /// <summary>
-    /// Standing on a water tile keeps soaking the character, like standing under a shower.
+    /// Standing on a water tile keeps soaking the character. The same pass lets small amounts of a
+    /// dirty liquid soak into clothes, bare skin and items, so merely walking past is a light stain
+    /// while staying in it has a real effect.
     /// </summary>
     public override void Update(float frameTime)
     {
@@ -111,8 +130,14 @@ public sealed partial class PuddleContactSystem : EntitySystem
 
         _nextSoak = _timing.CurTime + SoakInterval;
 
+        SoakLiquidTiles();
+        SoakDirtyPuddles();
+    }
+
+    private void SoakLiquidTiles()
+    {
         var query = EntityQueryEnumerator<WetnessComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var wetness, out var xform))
+        while (query.MoveNext(out var uid, out _, out var xform))
         {
             if (TryComp<PuddleComponent>(uid, out _) || !IsLookupSafe(uid, xform))
                 continue;
@@ -126,14 +151,154 @@ public sealed partial class PuddleContactSystem : EntitySystem
                     continue;
 
                 if (!_solutions.TryGetSolution(nearby.Owner, nearby.Comp.Id, out _, out var solution)
-                    || solution == null
-                    || !IsWater(solution))
+                    || solution == null)
                     continue;
 
-                _wetness.TryAddWetness((uid, wetness), WaterTileSoakPerSecond);
+                if (IsWater(solution))
+                {
+                    _wetness.TryAddWetness((uid, (WetnessComponent?) null), WaterTileSoakPerSecond);
+                }
+                else
+                {
+                    ApplyEnvironmentContact(uid, solution);
+                }
+
                 break;
             }
         }
+    }
+
+    private void SoakDirtyPuddles()
+    {
+        var query = EntityQueryEnumerator<PuddleComponent, TransformComponent>();
+        while (query.MoveNext(out var puddleUid, out var puddle, out var xform))
+        {
+            if (!IsLookupSafe(puddleUid, xform))
+                continue;
+
+            if (!_solutions.ResolveSolution(puddleUid, puddle.SolutionName, ref puddle.Solution, out var solution))
+                continue;
+
+            if (solution == null || solution.Volume <= 0 || IsWater(solution))
+                continue;
+
+            var color = solution.GetColor(ProtoMan);
+            if (color.A <= 0f)
+                continue;
+
+            var reagent = GetDominantReagent(solution);
+            var dna = SharedContaminationSystem.GetSolutionDna(solution);
+
+            _nearbyBodies.Clear();
+            _lookup.GetEntitiesInRange(xform.Coordinates, 0.4f, _nearbyBodies);
+
+            foreach (var body in _nearbyBodies)
+            {
+                if (body.Owner == puddleUid || !TryComp<ContaminationComponent>(body.Owner, out var contamination))
+                    continue;
+
+                var amount = GetEnvironmentAmount(solution);
+                if (amount <= 0f)
+                    continue;
+
+                var downed = TryComp<StandingStateComponent>(body.Owner, out var standing) && !standing.Standing;
+                ApplyContaminationContact(body.Owner, contamination, amount, color, reagent, dna, fullBody: downed);
+            }
+
+            _nearbyItems.Clear();
+            _lookup.GetEntitiesInRange(xform.Coordinates, 0.4f, _nearbyItems);
+
+            foreach (var item in _nearbyItems)
+            {
+                if (TerminatingOrDeleted(item.Owner))
+                    continue;
+
+                // Items inside a bag or pocket are shielded by the container. A dirty bag must not
+                // magically transfer its grime to everything stored inside it.
+                if (_container.TryGetContainingContainer(item.Owner, out _) || !_contamination.CanBeContaminated(item.Owner))
+                    continue;
+
+                var contamination = EnsureComp<ContaminationComponent>(item.Owner);
+                var amount = GetEnvironmentAmount(solution);
+                if (amount <= 0f)
+                    continue;
+
+                _contamination.TryExposeContamination(
+                    (item.Owner, contamination), amount, color, reagent, dna, ContaminationPattern.Soak);
+            }
+        }
+    }
+
+    private void ApplyEnvironmentContact(EntityUid uid, Solution solution)
+    {
+        if (solution.Volume <= 0f || !TryComp<ContaminationComponent>(uid, out var contamination))
+            return;
+
+        var color = solution.GetColor(ProtoMan);
+        if (color.A <= 0f)
+            return;
+
+        var amount = GetEnvironmentAmount(solution);
+        if (amount <= 0f)
+            return;
+
+        var reagent = GetDominantReagent(solution);
+        var dna = SharedContaminationSystem.GetSolutionDna(solution);
+        var downed = TryComp<StandingStateComponent>(uid, out var standing) && !standing.Standing;
+        ApplyContaminationContact(uid, contamination, amount, color, reagent, dna, fullBody: downed);
+    }
+
+    /// <summary>
+    /// A small per-second amount, capped for large puddles. A shallow smear stains slowly; a deep
+    /// pool does not become disproportionately fast.
+    /// </summary>
+    private static float GetEnvironmentAmount(Solution solution)
+    {
+        var total = solution.Volume.Float();
+        return MathF.Min(EnvironmentContaminationPerSecond, 0.004f + total * 0.0005f);
+    }
+
+    private void ApplyContaminationContact(
+        EntityUid tripper,
+        ContaminationComponent contamination,
+        float amount,
+        Color color,
+        ProtoId<ReagentPrototype>? stainReagent,
+        IReadOnlyCollection<string>? dna,
+        bool fullBody)
+    {
+        if (fullBody)
+        {
+            _contamination.TryExposeContamination(
+                (tripper, contamination), amount, color, stainReagent, dna, ContaminationPattern.Soak);
+            _contamination.TryStainEquipment(
+                tripper, amount, color, stainReagent, dna,
+                slots: SharedContaminationSystem.ImmersionSlots,
+                pattern: ContaminationPattern.Soak);
+            _contamination.TryAddHandContamination(tripper, amount * 0.6f, color, stainReagent, dna);
+
+            if (!_inventory.TryGetSlotEntity(tripper, "shoes", out _))
+                AddFeetContamination(contamination, amount, color);
+
+            return;
+        }
+
+        // Walking through only dirties the feet: the shoes if there are any, otherwise the bare
+        // feet on the body. Taking dirty shoes off must leave clean bare footprints.
+        if (_inventory.TryGetSlotEntity(tripper, "shoes", out _))
+        {
+            _contamination.TryStainEquipment(
+                tripper, amount, color, stainReagent, dna,
+                slots: ["shoes"],
+                pattern: ContaminationPattern.Soak);
+            return;
+        }
+
+        _contamination.TryExposeContamination(
+            (tripper, contamination), amount * 0.25f, color, stainReagent, dna, ContaminationPattern.Soak);
+
+        // Bare feet carry the stain on the soles; that is what barefoot tracks come from.
+        AddFeetContamination(contamination, amount, color);
     }
 
     /// <summary>
@@ -247,54 +412,40 @@ public sealed partial class PuddleContactSystem : EntitySystem
         if (color.A <= 0f)
             return;
 
-        var amount = MathF.Min(total * ContaminationPerUnit, contamination.MaxPickupPerContact);
+        var amount = MathF.Min(total * ContaminationPerUnit, MaxContactContamination);
 
         // Remember what the liquid looks like, so tracks and evidence carry the right reagent
         // instead of defaulting to blood.
-        ProtoId<ReagentPrototype>? stainReagent = null;
-        if (solution.Contents.Count > 0)
-        {
-            stainReagent = solution.Contents
-                .OrderByDescending(reagent => reagent.Quantity)
-                .First()
-                .Reagent
-                .Prototype;
-        }
+        var stainReagent = GetDominantReagent(solution);
+        var dna = SharedContaminationSystem.GetSolutionDna(solution);
 
-        if (fullBody)
-        {
-            _contamination.TryAddContamination((tripper, contamination), amount, color, stainReagent);
-            _contamination.TryStainEquipment(tripper, amount, color, stainReagent);
-            _contamination.TryAddHandContamination(tripper, amount, color, stainReagent,
-                SharedContaminationSystem.GetSolutionDna(solution));
+        ApplyContaminationContact(tripper, contamination, amount, color, stainReagent, dna, fullBody);
+    }
 
-            if (!_inventory.TryGetSlotEntity(tripper, "shoes", out _))
-                AddFeetContamination(contamination, amount, color);
+    private ProtoId<ReagentPrototype>? GetDominantReagent(Solution solution)
+    {
+        if (solution.Contents.Count == 0)
+            return null;
 
-            return;
-        }
-
-        // Walking through only dirties the feet: the shoes if there are any, otherwise the bare
-        // feet on the body. Taking dirty shoes off must leave clean bare footprints.
-        if (_inventory.TryGetSlotEntity(tripper, "shoes", out _))
-        {
-            _contamination.TryStainEquipment(tripper, amount, color, stainReagent, slots: ["shoes"]);
-            return;
-        }
-
-        _contamination.TryAddContamination((tripper, contamination), amount, color, stainReagent);
-
-        // Bare feet carry the stain on the soles; that is what barefoot tracks come from.
-        AddFeetContamination(contamination, amount, color);
+        return solution.Contents
+            .OrderByDescending(reagent => reagent.Quantity)
+            .First()
+            .Reagent
+            .Prototype;
     }
 
     private void AddFeetContamination(ContaminationComponent contamination, float amount, Color color)
     {
-        var total = contamination.FeetLevel + amount;
+        var remaining = Math.Clamp(1f - contamination.FeetLevel, 0f, 1f);
+        var effective = amount * MathF.Pow(remaining, ContaminationRules.DiminishingExponent);
+        if (effective <= 0f)
+            return;
+
+        var total = contamination.FeetLevel + effective;
 
         contamination.FeetColor = contamination.FeetLevel <= 0f
             ? color
-            : Color.InterpolateBetween(contamination.FeetColor, color, amount / total);
+            : Color.InterpolateBetween(contamination.FeetColor, color, effective / total);
 
         contamination.FeetLevel = Math.Clamp(total, 0f, ContaminationComponent.MaxLevel);
 

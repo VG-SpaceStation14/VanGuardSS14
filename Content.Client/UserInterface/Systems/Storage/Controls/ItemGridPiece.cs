@@ -266,6 +266,10 @@ public sealed class ItemGridPiece : Control, IEntityControl
     // VG-Tweak Start
     private ShaderInstance? _stainShader;
     private EntityUid _stainShaderOwner;
+    private float _stainShaderLevel = -1f;
+    private ContaminationPattern _stainShaderPattern;
+    private ContaminationSurfaceKind _stainShaderSurface;
+    private int _stainShaderSeed = int.MinValue;
 
     /// <summary>
     /// Stain overlay for the item's stored icon, or null when the item is clean.
@@ -278,11 +282,20 @@ public sealed class ItemGridPiece : Control, IEntityControl
             || contamination.Level < StainVisuals.MinVisibleStain)
             return null;
 
-        if (_stainShader == null || _stainShaderOwner != Entity)
+        if (_stainShader == null
+            || _stainShaderOwner != Entity
+            || _stainShaderLevel != contamination.Level
+            || _stainShaderPattern != contamination.Pattern
+            || _stainShaderSurface != contamination.Surface
+            || _stainShaderSeed != contamination.PatternSeed)
         {
             _stainShader = StainVisuals.CreateShader(
-                IoCManager.Resolve<IPrototypeManager>(), Entity);
+                IoCManager.Resolve<IPrototypeManager>(), Entity, contamination);
             _stainShaderOwner = Entity;
+            _stainShaderLevel = contamination.Level;
+            _stainShaderPattern = contamination.Pattern;
+            _stainShaderSurface = contamination.Surface;
+            _stainShaderSeed = contamination.PatternSeed;
         }
 
         color = StainVisuals.GetColor(contamination);

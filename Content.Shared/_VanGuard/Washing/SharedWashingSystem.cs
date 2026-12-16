@@ -19,18 +19,10 @@ namespace Content.Shared._VanGuard.Washing;
 public abstract partial class SharedWashingSystem : EntitySystem
 {
     /// <summary>
-    /// Slots that get washed together with the wearer.
+    /// Slots that get washed together with the wearer. This includes carried gear such as a backpack
+    /// or belt, because those surfaces are stained by the same dirty environment.
     /// </summary>
-    private static readonly string[] WashableSlots =
-    [
-        "outerClothing",
-        "jumpsuit",
-        "gloves",
-        "shoes",
-        "mask",
-        "head",
-        "eyes",
-    ];
+    private static readonly string[] WashableSlots = SharedContaminationSystem.ImmersionSlots;
 
     [Dependency] private SharedWetnessSystem _wetness = default!;
     [Dependency] private SharedContaminationSystem _contamination = default!;
