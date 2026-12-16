@@ -81,7 +81,7 @@ public sealed partial class ContaminationComponent : Component
     /// Contamination gained per unit of staining reagent that touches the entity.
     /// </summary>
     [DataField]
-    public float ContaminationPerUnit = 0.03f;
+    public float ContaminationPerUnit = 0.015f;
 
     /// <summary>
     /// Contamination removed per unit of water or cleaner that touches the entity.
@@ -93,7 +93,32 @@ public sealed partial class ContaminationComponent : Component
     /// Upper bound for a single contact, so that a large spill does not cover the entity instantly.
     /// </summary>
     [DataField]
-    public float MaxPickupPerContact = 0.35f;
+    public float MaxPickupPerContact = 0.18f;
+
+    /// <summary>
+    /// Current visual and gameplay stage of the contamination.
+    /// </summary>
+    public ContaminationPhase Phase => ContaminationRules.GetPhase(Level);
+
+    /// <summary>
+    /// How the current stain is distributed over the surface. Used by the shader to choose between
+    /// droplets, streaks and soaked-in blotches.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public ContaminationPattern Pattern = ContaminationPattern.Soak;
+
+    /// <summary>
+    /// Per-entity seed for the stain silhouette. Server-assigned so that every client draws the same
+    /// blotches, while two items that receive the exact same contact still look different.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public int PatternSeed = -1;
+
+    /// <summary>
+    /// Surface material of this entity, resolved once from its prototypes and components.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public ContaminationSurfaceKind Surface = ContaminationSurfaceKind.Unknown;
 
     /// <summary>
     /// Reagents that stained this entity, used by examine and forensics.

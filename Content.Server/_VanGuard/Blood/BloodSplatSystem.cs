@@ -439,8 +439,9 @@ public sealed partial class BloodSplatSystem : EntitySystem
     }
 
     /// <summary>
-    /// Converts a movement direction into the rotation the four-directional splatter art needs.
-    /// Robust sprite directions start at south while angle zero points east.
+    /// Converts a movement direction into the world rotation for splatter art authored facing south.
+    /// The art is single-direction, so the entity rotation gives the exact flight angle in degrees
+    /// instead of snapping the splatter to a cardinal direction.
     /// </summary>
     private static Angle DirectionToSprite(Vector2 direction)
     {
@@ -494,8 +495,10 @@ public sealed partial class BloodSplatSystem : EntitySystem
 
         if (source is { } user)
         {
-            _contamination.TryAddHandContamination(user, Math.Clamp(0.2f * intensity, 0.1f, 1f), color, reagent, dna);
-            _contamination.TryStainEquipment(user, Math.Clamp(0.15f * intensity, 0.05f, 1f), color, reagent, dna);
+            _contamination.TryAddHandContamination(user, Math.Clamp(0.12f * intensity, 0.05f, 0.6f), color, reagent, dna);
+            _contamination.TryStainEquipment(
+                user, Math.Clamp(0.08f * intensity, 0.03f, 0.5f), color, reagent, dna,
+                pattern: ContaminationPattern.Soak);
         }
 
         return true;
@@ -531,10 +534,14 @@ public sealed partial class BloodSplatSystem : EntitySystem
             || solution.Contents.Count == 0)
             return false;
 
+        if (!_contamination.CanBeContaminated(item))
+            return false;
+
         var color = solution.GetColor(ProtoMan);
         var dna = SharedContaminationSystem.GetSolutionDna(solution);
         var reagent = solution.Contents.OrderByDescending(entry => entry.Quantity).First().Reagent.Prototype;
         var contamination = EnsureComp<ContaminationComponent>(item);
-        return _contamination.TryAddContamination((item, contamination), amount, color, reagent, dna);
+        return _contamination.TryExposeContamination(
+            (item, contamination), amount, color, reagent, dna, ContaminationPattern.Splash);
     }
 }

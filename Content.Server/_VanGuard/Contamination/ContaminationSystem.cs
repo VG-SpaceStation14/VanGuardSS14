@@ -1,8 +1,6 @@
 using System.Linq;
-using Content.Server._VanGuard.Fluids;
 using Content.Shared._VanGuard.Contamination;
 using Content.Shared.Chemistry.Components;
-using Content.Shared._VanGuard.Footprints;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.EntitySystems;
@@ -10,7 +8,6 @@ using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage;
 using Content.Shared.Weapons.Melee.Events;
-using Content.Shared.Fluids.Components;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
@@ -47,12 +44,12 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     /// <summary>
     /// How much grime is rubbed off on whatever a dirty entity touches.
     /// </summary>
-    private const float ContactTransfer = 0.12f;
+    private const float ContactTransfer = 0.1f;
 
     /// <summary>
     /// Stains below this level do not rub off on anything.
     /// </summary>
-    private const float ContactTransferThreshold = 0.25f;
+    private const float ContactTransferThreshold = 0.15f;
 
     /// <summary>
     /// How often bleeding can stain the wearer's clothing.
@@ -63,9 +60,6 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
-
-    private readonly HashSet<Entity<ItemComponent>> _puddleItems = new();
 
     public override void Initialize()
     {
@@ -75,7 +69,6 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
         SubscribeLocalEvent<ItemComponent, ReactionEntityEvent>(OnItemReaction);
         SubscribeLocalEvent<ContaminationComponent, ContactInteractionEvent>(OnContact);
         SubscribeLocalEvent<ContaminationComponent, SolutionChangedEvent>(OnBloodChanged);
-        SubscribeLocalEvent<PuddleFootprintComponent, SolutionChangedEvent>(OnPuddleChanged);
         SubscribeLocalEvent<ItemComponent, MeleeHitEvent>(OnWeaponMeleeHit);
         SubscribeLocalEvent<ContaminationComponent, MeleeHitEvent>(OnBodyMeleeHit);
     }
@@ -108,7 +101,7 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
             return;
 
         var color = args.Reagent.SubstanceColor;
-        if (color.A <= 0f)
+        if (color.A <= 0f || !CanBeContaminated(target))
             return;
 
         var contamination = EnsureComp<ContaminationComponent>(target);
@@ -117,9 +110,9 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
             contamination.MaxPickupPerContact);
 
         var dna = GetDna(args.ReagentQuantity);
-        Stain(target, amount, color, args.Reagent.ID, dna);
-        StainEquipment(target, amount * 0.7f, color, args.Reagent.ID, dna);
-        StainHeld(target, amount * 0.7f, color, args.Reagent.ID, dna);
+        Stain(target, amount, color, args.Reagent.ID, dna, ContaminationPattern.Splash);
+        StainEquipment(target, amount * 0.6f, color, args.Reagent.ID, dna, ContaminationPattern.Splash);
+        StainHeld(target, amount * 0.5f, color, args.Reagent.ID, dna, ContaminationPattern.Splash);
     }
 
     /// <summary>
@@ -137,7 +130,8 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
         if (other == ent.Owner || other == EntityUid.Invalid)
             return;
 
-        var amount = MathF.Min(ContactTransfer, ent.Comp.Level * 0.2f);
+        var transfer = ContaminationRules.GetProfile(ent.Comp.Surface).Transfer;
+        var amount = MathF.Min(ContactTransfer * transfer, ent.Comp.Level * 0.2f);
         if (amount <= 0f)
             return;
 
@@ -146,17 +140,18 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
 
         if (HasComp<ItemComponent>(other))
         {
-            Stain(other, amount, ent.Comp.StainColor, reagent, dna);
+            Stain(other, amount, ent.Comp.StainColor, reagent, dna, ContaminationPattern.Smear);
         }
         else if (HasComp<HandsComponent>(other))
         {
             // Gloves catch the grime; bare hands only pick up a smear of it.
-            TryStainEquipment(other, amount, ent.Comp.StainColor, reagent, dna, slots: ["gloves"]);
+            TryStainEquipment(other, amount, ent.Comp.StainColor, reagent, dna,
+                slots: ["gloves"], pattern: ContaminationPattern.Smear);
 
             if (!_inventory.TryGetSlotEntity(other, "gloves", out _))
             {
-                Stain(other, amount * 0.4f, ent.Comp.StainColor, reagent, dna);
-                TryAddHandContamination(other, amount * 0.6f, ent.Comp.StainColor, reagent, dna);
+                Stain(other, amount * 0.35f, ent.Comp.StainColor, reagent, dna, ContaminationPattern.Smear);
+                TryAddHandContamination(other, amount * 0.5f, ent.Comp.StainColor, reagent, dna);
             }
         }
         else
@@ -193,8 +188,11 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
 
         var color = solution.GetColor(ProtoMan);
         var reagent = solution.Contents[0].Reagent.Prototype;
+        var dna = GetSolutionDna(solution);
 
-        StainEquipment(ent.Owner, 0.12f, color, reagent, null);
+        // A slight bleed leaves a little blood; a serious one soaks through much faster.
+        var amount = MathF.Min(0.03f + blood.BleedAmount * 0.015f, 0.12f);
+        StainEquipment(ent.Owner, amount, color, reagent, dna, ContaminationPattern.Soak);
     }
 
     /// <summary>
@@ -222,12 +220,16 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
 
     /// <summary>
     /// Violence leaves blood on everything involved, like in the reference: the weapon, the attacker's
-    /// gloves and clothing, and the victim's clothing.
+    /// gloves and clothing, and the victim's clothing. The amount scales with the force of the hit,
+    /// and a single hit never covers a whole surface.
     /// </summary>
     private void ApplyMeleeStain(EntityUid weapon, EntityUid user, IReadOnlySet<EntityUid> hitEntities, DamageSpecifier damage)
     {
         if (!HasBloodyDamage(damage))
             return;
+
+        // A typical 10-damage hit is the baseline; stronger hits splash more, weak ones less.
+        var severity = Math.Clamp(damage.GetTotal().Float() / 10f, 0.5f, 2.5f);
 
         foreach (var hit in hitEntities)
         {
@@ -245,16 +247,20 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
             var dna = GetSolutionDna(solution);
 
             if (weapon != user)
-                Stain(weapon, 0.35f, color, reagent, dna);
+                Stain(weapon, 0.35f * severity, color, reagent, dna, ContaminationPattern.Splash);
             else
-                Stain(user, 0.15f, color, reagent, dna);
+                Stain(user, 0.06f * severity, color, reagent, dna, ContaminationPattern.Splash);
 
-            StainEquipment(user, 0.12f, color, reagent, dna);
-            Stain(user, 0.08f, color, reagent, dna);
-            StainEquipment(hit, 0.15f, color, reagent, dna);
+            // A fight covers all carried gear, including backpacks, belts and suit storage, not just
+            // the outer clothing slots a frontal splash reaches.
+            StainEquipment(user, 0.06f * severity, color, reagent, dna, ContaminationPattern.Splash,
+                slots: SharedContaminationSystem.ImmersionSlots);
+            Stain(user, 0.03f * severity, color, reagent, dna, ContaminationPattern.Splash);
+            StainEquipment(hit, 0.08f * severity, color, reagent, dna, ContaminationPattern.Splash,
+                slots: SharedContaminationSystem.ImmersionSlots);
 
             if (!_inventory.TryGetSlotEntity(user, "gloves", out _))
-                TryAddHandContamination(user, 0.2f, color, reagent, dna);
+                TryAddHandContamination(user, 0.1f * severity, color, reagent, dna);
 
             break;
         }
@@ -267,64 +273,46 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
                || damage.DamageDict.TryGetValue("Piercing", out var pierce) && pierce.Value > 0;
     }
 
-    /// <summary>
-    /// Items lying in a puddle of something that is not water slowly soak it up.
-    /// </summary>
-    private void OnPuddleChanged(Entity<PuddleFootprintComponent> puddle, ref SolutionChangedEvent args)
+    private void StainEquipment(
+        EntityUid wearer,
+        float amount,
+        Color color,
+        ProtoId<ReagentPrototype>? reagent,
+        IReadOnlyCollection<string>? dna,
+        ContaminationPattern pattern,
+        string[]? slots = null)
     {
-        if (!TryComp<PuddleComponent>(puddle.Owner, out var puddleComp))
-            return;
-
-        if (!_solutions.ResolveSolution(puddle.Owner, puddleComp.SolutionName, ref puddleComp.Solution, out var solution))
-            return;
-
-        var total = solution.Volume.Float();
-        if (total <= 0f)
-            return;
-
-        var water = solution.GetTotalPrototypeQuantity(PuddleContactSystem.WaterReagents).Float();
-        if (water / total >= PuddleContactSystem.WaterShareThreshold)
-            return;
-
-        var color = solution.GetColor(ProtoMan);
-        if (color.A <= 0f)
-            return;
-
-        var reagent = solution.Contents
-            .OrderByDescending(quantity => quantity.Quantity)
-            .First()
-            .Reagent
-            .Prototype;
-        var dna = GetSolutionDna(solution);
-
-        _puddleItems.Clear();
-        _lookup.GetEntitiesInRange(Transform(puddle.Owner).Coordinates, 0.4f, _puddleItems);
-
-        foreach (var item in _puddleItems)
-            Stain(item.Owner, 0.04f, color, reagent, dna);
+        TryStainEquipment(wearer, amount, color, reagent, dna, slots, pattern);
     }
 
-    private void StainEquipment(EntityUid wearer, float amount, Color color, ProtoId<ReagentPrototype>? reagent, IReadOnlyCollection<string>? dna)
-    {
-        TryStainEquipment(wearer, amount, color, reagent, dna);
-    }
-
-    private void StainHeld(EntityUid holder, float amount, Color color, ProtoId<ReagentPrototype>? reagent, IReadOnlyCollection<string>? dna)
+    private void StainHeld(
+        EntityUid holder,
+        float amount,
+        Color color,
+        ProtoId<ReagentPrototype>? reagent,
+        IReadOnlyCollection<string>? dna,
+        ContaminationPattern pattern)
     {
         foreach (var held in _hands.EnumerateHeld(holder))
-            Stain(held, amount, color, reagent, dna);
+            Stain(held, amount, color, reagent, dna, pattern);
     }
 
     /// <summary>
     /// Stains an entity, adding the contamination component to items that do not have it yet.
     /// </summary>
-    private void Stain(EntityUid target, float amount, Color color, ProtoId<ReagentPrototype>? reagent, IReadOnlyCollection<string>? dna)
+    private void Stain(
+        EntityUid target,
+        float amount,
+        Color color,
+        ProtoId<ReagentPrototype>? reagent,
+        IReadOnlyCollection<string>? dna,
+        ContaminationPattern pattern)
     {
-        if (amount <= 0f)
+        if (amount <= 0f || !CanBeContaminated(target))
             return;
 
         var contamination = EnsureComp<ContaminationComponent>(target);
-        TryAddContamination((target, contamination), amount, color, reagent, dna);
+        TryExposeContamination((target, contamination), amount, color, reagent, dna, pattern);
     }
 
     private static List<string>? GetDna(ReagentQuantity quantity)
