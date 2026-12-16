@@ -5,16 +5,12 @@
     HorizontalExpand="True"
     VerticalExpand="True"
     MouseFilter="Stop"
-    RectClipContent="True">
+    RectClipContent="True"
+    StyleClasses="vg-panel-inset">
 
     <BoxContainer Orientation="Vertical" HorizontalExpand="True" VerticalExpand="True" Margin="6">
         <!-- Directory header -->
-        <PanelContainer MinHeight="44">
-            <PanelContainer.PanelOverride>
-                <gfx:StyleBoxFlat BackgroundColor="#10161C"
-                                  BorderColor="#4ad9ff"
-                                  BorderThickness="0 0 0 2"/>
-            </PanelContainer.PanelOverride>
+        <PanelContainer MinHeight="44" StyleClasses="vg-panel">
             <BoxContainer Orientation="Horizontal" Margin="8" HorizontalExpand="True">
                 <TextureRect Name="LookupIcon"
                              MinSize="28 28"
@@ -42,6 +38,7 @@
                                VerticalAlignment="Center"/>
             </BoxContainer>
         </PanelContainer>
+        <PanelContainer StyleClasses="vg-accent-line" MinHeight="2" />
 
         <!-- Search, stretched across the whole directory -->
         <LineEdit Name="SearchInput"
@@ -58,11 +55,7 @@
         </ScrollContainer>
 
         <!-- Scan-line footer -->
-        <PanelContainer MinHeight="3" Margin="8 4 8 2">
-            <PanelContainer.PanelOverride>
-                <gfx:StyleBoxFlat BackgroundColor="#4ad9ff"/>
-            </PanelContainer.PanelOverride>
-        </PanelContainer>
+        <PanelContainer StyleClasses="vg-accent-line" MinHeight="3" Margin="8 4 8 2" />
         <Label Text="{Loc nano-chat-look-up-hint}" StyleClasses="LabelSubText" HorizontalAlignment="Center" Margin="0 0 0 4"/>
     </BoxContainer>
 </cartridges:NanoChatLookupView>

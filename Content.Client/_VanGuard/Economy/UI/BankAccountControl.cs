@@ -1,4 +1,5 @@
 using System.Globalization;
+using Content.Client._VanGuard.Styling;
 using Content.Shared._VanGuard.Economy;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -43,23 +44,20 @@ public sealed class BankAccountControl : BoxContainer
         {
             Text = Loc.GetString("bank-name"),
             StyleClasses = { "LabelHeading" },
-            FontColorOverride = Color.FromHex("#D7B56D"),
         };
         _accountLabel = new Label { StyleClasses = { "LabelSubText" }, ClipText = true };
-        _balanceLabel = new Label { StyleClasses = { "LabelHeading" }, FontColorOverride = Color.FromHex("#67E8A5") };
+        _balanceLabel = new Label { StyleClasses = { "LabelHeading", "Positive" } };
         _cashLabel = new Label
         {
-            StyleClasses = { "LabelSubText" },
-            FontColorOverride = Color.FromHex("#D7B56D"),
+            StyleClasses = { "LabelSubText", "Highlight" },
             ClipText = true,
         };
         _stateLabel = new Label
         {
             Text = Loc.GetString("bank-ui-status-loading"),
             StyleClasses = { "LabelSubText" },
-            FontColorOverride = Color.FromHex("#9AA4B2"),
         };
-        _resultLabel = new Label { FontColorOverride = Color.FromHex("#9AA4B2") };
+        _resultLabel = new Label();
         _amountInput = new LineEdit
         {
             HorizontalExpand = true,
@@ -146,11 +144,11 @@ public sealed class BankAccountControl : BoxContainer
         _resultLabel.Text = ResultText(state);
         _resultLabel.FontColorOverride = state.LastStatus switch
         {
-            BankTransactionStatus.Success => Color.FromHex("#67E8A5"),
-            BankTransactionStatus.Loading => Color.FromHex("#9AA4B2"),
-            BankTransactionStatus.InvalidRequest when state.LastRequestId == 0 => Color.FromHex("#9AA4B2"),
-            BankTransactionStatus.DuplicateRequest => Color.FromHex("#D7B56D"),
-            _ => Color.FromHex("#E06C75"),
+            BankTransactionStatus.Success => VgPalette.SuccessText,
+            BankTransactionStatus.Loading => VgPalette.TextMuted,
+            BankTransactionStatus.InvalidRequest when state.LastRequestId == 0 => VgPalette.TextMuted,
+            BankTransactionStatus.DuplicateRequest => VgPalette.WarningText,
+            _ => VgPalette.DangerText,
         };
         _stateLabel.Text = string.Empty;
         _stateLabel.Visible = !_operations.Visible && (!_loaded || state.AccountId == null);
@@ -176,7 +174,7 @@ public sealed class BankAccountControl : BoxContainer
                 {
                     Text = $"{time}  {delta}  {reason}",
                     ClipText = true,
-                    FontColorOverride = transaction.Delta >= 0 ? Color.FromHex("#67E8A5") : Color.FromHex("#E06C75"),
+                    FontColorOverride = transaction.Delta >= 0 ? VgPalette.SuccessText : VgPalette.DangerText,
                 });
             }
         }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Threading;
+using Content.Client._VanGuard.Styling;
 using Content.Shared._VanGuard.Economy;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
@@ -16,9 +17,6 @@ namespace Content.Client._VanGuard.Economy.UI;
 /// </summary>
 public sealed class BankTransferControl : BoxContainer
 {
-    private const string PositiveColor = "#67E8A5";
-    private const string NegativeColor = "#E06C75";
-    private const string NeutralColor = "#9AA4B2";
     private const int SearchDebounceMilliseconds = 300;
 
     public event Action<string>? OnSearchRequested;
@@ -102,32 +100,32 @@ public sealed class BankTransferControl : BoxContainer
             SeparationOverride = 4,
             HorizontalExpand = true,
         };
-        _content.AddChild(new PanelContainer
+        var resultsPanel = new PanelContainer
         {
-            PanelOverride = CreatePanelStyle(Color.FromHex("#0D151C")),
             VerticalExpand = true,
             HorizontalExpand = true,
-            Children =
-            {
-                new ScrollContainer
-                {
-                    VerticalExpand = true,
-                    HorizontalExpand = true,
-                    HScrollEnabled = false,
-                    Children = { _results },
-                },
-            },
+        };
+        resultsPanel.AddStyleClass(VgStyleClass.PanelInset);
+        resultsPanel.AddChild(new ScrollContainer
+        {
+            VerticalExpand = true,
+            HorizontalExpand = true,
+            HScrollEnabled = false,
+            Margin = new Thickness(8),
+            Children = { _results },
         });
+        _content.AddChild(resultsPanel);
 
         _selectedPanel = new PanelContainer
         {
-            PanelOverride = CreatePanelStyle(Color.FromHex("#142431"), Color.FromHex("#4ad9ff")),
             Visible = false,
         };
+        _selectedPanel.AddStyleClass(VgStyleClass.PanelAccent);
         var selectedBox = new BoxContainer
         {
             Orientation = LayoutOrientation.Vertical,
             SeparationOverride = 2,
+            Margin = new Thickness(12, 10, 12, 10),
         };
         var selectedHeader = new BoxContainer
         {
@@ -147,7 +145,6 @@ public sealed class BankTransferControl : BoxContainer
         _selectedName = new Label
         {
             ClipText = true,
-            FontColorOverride = Color.FromHex("#F2F4F8"),
         };
         selectedBox.AddChild(_selectedName);
         _selectedAccount = new Label
@@ -185,20 +182,22 @@ public sealed class BankTransferControl : BoxContainer
             HorizontalExpand = true,
             Disabled = true,
         };
+        _sendButton.AddStyleClass(VgStyleClass.PrimaryButton);
         _sendButton.OnPressed += _ => ShowConfirmation();
         _content.AddChild(_sendButton);
 
         _confirmPanel = new PanelContainer
         {
-            PanelOverride = CreatePanelStyle(Color.FromHex("#101820"), Color.FromHex("#D7B56D")),
             Visible = false,
         };
+        _confirmPanel.AddStyleClass(VgStyleClass.PanelAccent);
         var confirmBox = new BoxContainer
         {
             Orientation = LayoutOrientation.Vertical,
             SeparationOverride = 4,
+            Margin = new Thickness(12, 10, 12, 10),
         };
-        _confirmLabel = new Label { FontColorOverride = Color.FromHex("#F2F4F8") };
+        _confirmLabel = new Label();
         confirmBox.AddChild(_confirmLabel);
         var confirmButtons = new BoxContainer
         {
@@ -210,6 +209,7 @@ public sealed class BankTransferControl : BoxContainer
             Text = Loc.GetString("bank-ui-transfer-confirm-button"),
             HorizontalExpand = true,
         };
+        _confirmButton.AddStyleClass(VgStyleClass.PrimaryButton);
         _confirmButton.OnPressed += _ => ConfirmTransfer();
         _cancelButton = new Button
         {
@@ -374,14 +374,15 @@ public sealed class BankTransferControl : BoxContainer
         {
             HorizontalExpand = true,
             Margin = new Thickness(0, 0, 0, 2),
-            PanelOverride = CreatePanelStyle(Color.FromHex("#101820"), Color.FromHex("#2E3B45")),
         };
+        panel.AddStyleClass(VgStyleClass.PanelInset);
 
         var row = new BoxContainer
         {
             Orientation = LayoutOrientation.Horizontal,
             HorizontalExpand = true,
             SeparationOverride = 6,
+            Margin = new Thickness(12, 8, 12, 8),
         };
         var info = new BoxContainer
         {
@@ -393,7 +394,6 @@ public sealed class BankTransferControl : BoxContainer
         {
             Text = recipient.Name,
             ClipText = true,
-            FontColorOverride = Color.FromHex("#F2F4F8"),
         });
         if (!string.IsNullOrWhiteSpace(recipient.JobTitle))
         {
@@ -402,7 +402,6 @@ public sealed class BankTransferControl : BoxContainer
                 Text = recipient.JobTitle,
                 StyleClasses = { "LabelSubText" },
                 ClipText = true,
-                FontColorOverride = Color.FromHex("#8BA0B0"),
             });
         }
         row.AddChild(info);
@@ -468,7 +467,7 @@ public sealed class BankTransferControl : BoxContainer
         _pendingRecipient = recipient;
         _awaitingResult = true;
         _confirmPanel!.Visible = false;
-        ShowStatus(Loc.GetString("bank-ui-transfer-sending"), NeutralColor);
+        ShowStatus(Loc.GetString("bank-ui-transfer-sending"), VgPalette.TextMuted);
         UpdateSendButton();
         OnTransferRequested?.Invoke(recipient, amount, _pendingRequestId);
     }
@@ -484,14 +483,14 @@ public sealed class BankTransferControl : BoxContainer
             case BankTransferStatus.Success:
                 ShowStatus(Loc.GetString("bank-ui-transfer-success",
                     ("amount", amount.ToString("N0", CultureInfo.CurrentCulture)),
-                    ("name", recipientName)), PositiveColor);
+                    ("name", recipientName)), VgPalette.SuccessText);
                 _amount.SetText(string.Empty, invokeEvent: true);
                 break;
             case BankTransferStatus.DuplicateRequest:
-                ShowStatus(Loc.GetString("bank-ui-transfer-duplicate"), NeutralColor);
+                ShowStatus(Loc.GetString("bank-ui-transfer-duplicate"), VgPalette.TextMuted);
                 break;
             default:
-                ShowStatus(TransferError(transfer.LastTransferStatus), NegativeColor);
+                ShowStatus(TransferError(transfer.LastTransferStatus), VgPalette.DangerText);
                 break;
         }
 
@@ -525,14 +524,14 @@ public sealed class BankTransferControl : BoxContainer
     private void ShowSearchMessage(string messageKey, bool error = false)
     {
         _searchStatus.Text = Loc.GetString(messageKey);
-        _searchStatus.FontColorOverride = Color.FromHex(error ? NegativeColor : NeutralColor);
+        _searchStatus.FontColorOverride = error ? VgPalette.DangerText : VgPalette.TextMuted;
         _searchStatus.Visible = true;
     }
 
-    private void ShowStatus(string text, string color)
+    private void ShowStatus(string text, Color color)
     {
         _statusLabel.Text = text;
-        _statusLabel.FontColorOverride = Color.FromHex(color);
+        _statusLabel.FontColorOverride = color;
         _statusLabel.Visible = true;
     }
 
@@ -557,9 +556,9 @@ public sealed class BankTransferControl : BoxContainer
     {
         var panel = new PanelContainer
         {
-            PanelOverride = CreatePanelStyle(Color.FromHex("#101820")),
             VerticalAlignment = Control.VAlignment.Top,
         };
+        panel.AddStyleClass(VgStyleClass.PanelInset);
         panel.AddChild(new Label
         {
             Text = Loc.GetString(messageKey),
@@ -568,21 +567,5 @@ public sealed class BankTransferControl : BoxContainer
             Margin = new Thickness(10),
         });
         return panel;
-    }
-
-    private static StyleBoxFlat CreatePanelStyle(Color background, Color? border = null)
-    {
-        return new StyleBoxFlat
-        {
-            BackgroundColor = background,
-            BorderColor = border ?? background,
-            BorderThickness = border == null
-                ? new Thickness(0)
-                : new Thickness(1),
-            ContentMarginLeftOverride = 10,
-            ContentMarginRightOverride = 10,
-            ContentMarginTopOverride = 8,
-            ContentMarginBottomOverride = 8,
-        };
     }
 }

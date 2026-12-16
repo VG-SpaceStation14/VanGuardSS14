@@ -1,5 +1,5 @@
+using Content.Client._VanGuard.Styling;
 using Content.Shared._VanGuard.NanoChat;
-using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Maths;
@@ -22,7 +22,6 @@ public sealed partial class NanoChatMessageBubble : BoxContainer
         var timeLabel = new Label
         {
             Text = message.Timestamp.ToString("hh\\:mm\\:ss"),
-            FontColorOverride = Color.FromHex("#6b7a88"),
             HorizontalAlignment = outgoing ? HAlignment.Right : HAlignment.Left,
             Margin = new Thickness(outgoing ? 0 : 2, 0, outgoing ? 2 : 0, 0),
         };
@@ -37,23 +36,14 @@ public sealed partial class NanoChatMessageBubble : BoxContainer
         {
             HorizontalAlignment = outgoing ? HAlignment.Right : HAlignment.Left,
             MaxWidth = 380f,
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = outgoing ? Color.FromHex("#173A4D") : Color.FromHex("#141A21"),
-                BorderColor = outgoing ? Color.FromHex("#2A6B85") : Color.FromHex("#2E3B45"),
-                BorderThickness = new Thickness(1),
-                ContentMarginLeftOverride = 6,
-                ContentMarginRightOverride = 6,
-                ContentMarginTopOverride = 3,
-                ContentMarginBottomOverride = 3,
-            },
         };
+        panel.AddStyleClass(outgoing ? VgStyleClass.PanelAccent : VgStyleClass.PanelInset);
 
         var text = new Label
         {
             Text = content,
-            FontColorOverride = outgoing ? Color.FromHex("#cfe6ff") : Color.White,
             HorizontalExpand = true,
+            Margin = new Thickness(6, 3, 6, 3),
         };
         panel.AddChild(text);
         AddChild(panel);

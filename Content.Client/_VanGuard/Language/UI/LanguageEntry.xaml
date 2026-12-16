@@ -14,13 +14,13 @@
             MinSize="32 32"/>
         <Label
             Name="NameLabel"
-            StyleClasses="ButtonColor"
+            StyleClasses="LabelKeyText"
             HorizontalExpand="True"
             ClipText="True"
             VerticalAlignment="Center"/>
         <Button
             Name="SelectButton"
-            StyleClasses="ButtonColorTransition"
+            StyleClasses="vg-primary"
             MinWidth="96"/>
     </BoxContainer>
 </PanelContainer>
