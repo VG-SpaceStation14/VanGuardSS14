@@ -1,0 +1,56 @@
+- type: entity
+  parent: BaseStorageItem
+  id: ClothingWallet
+  name: wallet
+  description: A small leather wallet for an ID card and a few personal items.
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Objects/Misc/wallet.rsi
+    layers:
+    - state: wallet
+      map: [ "enum.WalletVisualLayers.Base" ]
+    - state: wallet
+      map: [ "enum.WalletVisualLayers.Card0" ]
+      visible: false
+    - state: wallet
+      map: [ "enum.WalletVisualLayers.Card1" ]
+      visible: false
+    - state: wallet
+      map: [ "enum.WalletVisualLayers.Card2" ]
+      visible: false
+    - state: wallet
+      map: [ "enum.WalletVisualLayers.Card3" ]
+      visible: false
+    - state: wallet_overlay
+      map: [ "enum.WalletVisualLayers.Open" ]
+      visible: false
+  - type: Appearance
+  - type: Clothing
+    slots:
+    - idcard
+  - type: Item
+    size: Small
+  - type: Storage
+    maxItemSize: Tiny
+    grid:
+    - 0,0,3,0
+    blacklist:
+      components:
+      - IdCard
+      - IdCardHolder
+  - type: IdCardHolder
+    slotId: wallet-id
+  - type: ContainerContainer
+    containers:
+      storagebase: !type:Container
+        ents: []
+      wallet-id: !type:ContainerSlot {}
+  - type: ItemSlots
+    slots:
+      wallet-id:
+        name: access-id-card-component-default
+        insertSound: /Audio/Machines/id_insert.ogg
+        ejectSound: /Audio/Machines/id_swipe.ogg
+        whitelist:
+          components:
+          - IdCard

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from /tg/station. Wallet base and open-wallet overlay states originate from /tg/station's icons/obj/storage/storage.dmi; wallet overlay introduced in tgstation PR #45112 by Alek2ander, with later wallet sprites by JStheguy (PR #47348) and actioninja. Re-exported to RSI for VanGuardSS14.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "wallet"
+    },
+    {
+      "name": "wallet_overlay"
+    }
+  ]
+}

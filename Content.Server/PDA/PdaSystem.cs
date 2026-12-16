@@ -96,10 +96,13 @@ namespace Content.Server.PDA
 
                 while (query.MoveNext(out var uid, out var comp))
                 {
-                    if (comp.ContainedId == idCard)
+                    // VG-Tweak Start: the ID card may have moved from the PDA to a wallet.
+                    // The PDA still belongs to the renamed player, so keep its owner name in sync.
+                    if (comp.ContainedId == idCard || comp.PdaOwner == ev.Uid)
                     {
                         SetOwner(uid, comp, ev.Uid, ev.NewName);
                     }
+                    // VG-Tweak End
                 }
             }
         }

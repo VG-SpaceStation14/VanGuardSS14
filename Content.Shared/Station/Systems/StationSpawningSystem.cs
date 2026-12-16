@@ -20,6 +20,9 @@ using Content.Shared.Roles;
 using Content.Shared.Station.Components;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
+// VG-Tweak Start: normalize round-start identity placement after job specials.
+using Content.Shared._VanGuard.Loadouts;
+// VG-Tweak End
 using JetBrains.Annotations;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
@@ -416,6 +419,13 @@ public sealed partial class StationSpawningSystem : EntitySystem
         }
 
         DoJobSpecials(job, entity.Value);
+
+        // VG-Tweak Start: normalize the round-start PDA, ID card and optional wallet placement
+        // after all starting equipment and job specials have been applied.
+        var finalizedEv = new StartingEquipmentFinalizedEvent(entity.Value, loadout);
+        RaiseLocalEvent(entity.Value, ref finalizedEv, broadcast: true);
+        // VG-Tweak End
+
         _identity.QueueIdentityUpdate(entity.Value);
         return entity.Value;
     }

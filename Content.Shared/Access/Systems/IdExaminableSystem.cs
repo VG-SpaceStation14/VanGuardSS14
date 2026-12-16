@@ -11,6 +11,9 @@ public sealed partial class IdExaminableSystem : EntitySystem
 {
     [Dependency] private ExamineSystemShared _examineSystem = default!;
     [Dependency] private InventorySystem _inventorySystem = default!;
+    // VG-Tweak Start: resolve IDs through generic holders.
+    [Dependency] private SharedIdCardSystem _idCard = default!;
+    // VG-Tweak End
 
     public override void Initialize()
     {
@@ -48,20 +51,14 @@ public sealed partial class IdExaminableSystem : EntitySystem
 
     public string? GetInfo(EntityUid uid)
     {
-        if (_inventorySystem.TryGetSlotEntity(uid, "id", out var idUid))
+        // VG-Tweak Start: resolve IDs through generic holders.
+        if (_inventorySystem.TryGetSlotEntity(uid, "id", out var idUid) &&
+            _idCard.TryGetIdCard(idUid.Value, out var id))
         {
-            // PDA
-            if (TryComp(idUid, out PdaComponent? pda) &&
-                TryComp<IdCardComponent>(pda.ContainedId, out var id))
-            {
-                return GetNameAndJob(id);
-            }
-            // ID Card
-            if (TryComp(idUid, out id))
-            {
-                return GetNameAndJob(id);
-            }
+            return GetNameAndJob(id.Comp);
         }
+        // VG-Tweak End
+
         return null;
     }
 

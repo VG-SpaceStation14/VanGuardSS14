@@ -2,11 +2,17 @@ using System.Globalization;
 using Content.Shared.Access.Components;
 using Content.Shared.Administration.Logs;
 using Content.Shared.CCVar;
+// VG-Tweak Start: resolve IDs from generic ID card holders.
+using Content.Shared.Containers.ItemSlots;
+// VG-Tweak End
 using Content.Shared.Database;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Inventory;
 using Content.Shared.PDA;
+// VG-Tweak Start: resolve IDs from generic ID card holders.
+using Content.Shared._VanGuard.Access.Components;
+// VG-Tweak End
 using Content.Shared.Roles;
 using Content.Shared.StatusIcon;
 using Robust.Shared.Configuration;
@@ -24,6 +30,9 @@ public abstract partial class SharedIdCardSystem : EntitySystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private IdentitySystem _identity = default!;
     [Dependency] private InventorySystem _inventorySystem = default!;
+    // VG-Tweak Start: resolve IDs from generic ID card holders.
+    [Dependency] private ItemSlotsSystem _itemSlots = default!;
+    // VG-Tweak End
     [Dependency] private MetaDataSystem _metaSystem = default!;
     [Dependency] private SharedJobStatusSystem _jobStatus = default!;
     [Dependency] private SharedAgentIdCardSystem _agentIdCard = default!;
@@ -118,6 +127,17 @@ public abstract partial class SharedIdCardSystem : EntitySystem
             return true;
         }
 
+        // VG-Tweak Start: resolve IDs held by a generic ID card holder (for example a wallet).
+        if (TryComp(uid, out IdCardHolderComponent? holder)
+            && _itemSlots.TryGetSlot(uid, holder.SlotId, out var slot)
+            && slot.Item is { } heldCard
+            && TryComp(heldCard, out idCardComp))
+        {
+            idCard = (heldCard, idCardComp);
+            return true;
+        }
+        // VG-Tweak End
+
         if (TryComp(uid, out PdaComponent? pda)
         && TryComp(pda.ContainedId, out idCardComp))
         {
@@ -137,9 +157,13 @@ public abstract partial class SharedIdCardSystem : EntitySystem
     {
         var holder = Transform(idCard).ParentUid;
 
-        // ID is inside a PDA, ascend to whoever is wearing/holding the PDA.
-        if (HasComp<PdaComponent>(holder))
+        // VG-Tweak Start: ascend through all ID card carriers, including wallets.
+        // ID may be inside a PDA or a generic ID card holder; continue to whoever is wearing/holding it.
+        while (HasComp<PdaComponent>(holder) || HasComp<IdCardHolderComponent>(holder))
+        {
             holder = Transform(holder).ParentUid;
+        }
+        // VG-Tweak End
 
         return holder;
     }

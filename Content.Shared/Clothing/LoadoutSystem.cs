@@ -6,6 +6,9 @@ using Content.Shared.Preferences;
 using Content.Shared.Preferences.Loadouts;
 using Content.Shared.Roles;
 using Content.Shared.Station.Systems;
+// VG-Tweak Start: normalize round-start identity placement after loadout application.
+using Content.Shared._VanGuard.Loadouts;
+// VG-Tweak End
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -154,6 +157,10 @@ public sealed partial class LoadoutSystem : EntitySystem
         if (loadoutGroups == null)
         {
             GearEquipped(uid);
+            // VG-Tweak Start: normalize PDA/ID/wallet placement even without a role loadout.
+            var finalizedWithoutLoadout = new StartingEquipmentFinalizedEvent(uid, null);
+            RaiseLocalEvent(uid, ref finalizedWithoutLoadout, broadcast: true);
+            // VG-Tweak End
             return;
         }
 
@@ -166,6 +173,11 @@ public sealed partial class LoadoutSystem : EntitySystem
         _station.EquipRoleLoadout(uid, loadout, proto);
 
         GearEquipped(uid);
+
+        // VG-Tweak Start: normalize PDA/ID/wallet placement after the role loadout has been fully equipped.
+        var finalizedEv = new StartingEquipmentFinalizedEvent(uid, loadout);
+        RaiseLocalEvent(uid, ref finalizedEv, broadcast: true);
+        // VG-Tweak End
     }
 
     public void GearEquipped(EntityUid uid)

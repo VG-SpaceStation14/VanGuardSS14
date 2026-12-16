@@ -1,8 +1,6 @@
-using Content.Shared.Access.Components;
 using Content.Shared.Clothing;
 using Content.Shared.GameTicking;
-using Content.Shared.Inventory;
-using Content.Shared.PDA;
+using Content.Shared.Access.Systems;
 using Content.Shared.Preferences;
 using Content.Shared.Preferences.Loadouts;
 using Content.Shared._VanGuard.Sticker;
@@ -20,7 +18,7 @@ namespace Content.Server._VanGuard.Sticker;
 /// </remarks>
 public sealed partial class StickerLoadoutSpawnSystem : EntitySystem
 {
-    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private SharedIdCardSystem _idCard = default!;
     [Dependency] private StickerSystem _sticker = default!;
 
     public override void Initialize()
@@ -75,18 +73,10 @@ public sealed partial class StickerLoadoutSpawnSystem : EntitySystem
             return;
         }
 
-        EntityUid? idCard = null;
-        if (_inventory.TryGetSlotEntity(mob, "id", out var idSlotEntity))
+        // VG-Tweak: the ID card may now be inside a wallet or another ID holder.
+        if (_idCard.TryFindIdCard(mob, out var idCard))
         {
-            if (TryComp<PdaComponent>(idSlotEntity, out var pda) && pda.ContainedId != null)
-                idCard = pda.ContainedId.Value;
-            else if (HasComp<IdCardComponent>(idSlotEntity))
-                idCard = idSlotEntity;
-        }
-
-        if (idCard != null)
-        {
-            _sticker.SetSticker(idCard.Value, sticker);
+            _sticker.SetSticker(idCard.Owner, sticker);
             return;
         }
 

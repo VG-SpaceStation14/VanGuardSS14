@@ -18,11 +18,13 @@ public sealed partial class StationRecordsSystem
         if (uid is not {} idUid)
             return;
 
+        // VG-Tweak Start: resolve IDs through generic holders.
         var keyStorageEntity = idUid;
-        if (_pdaQuery.TryComp(idUid, out var pda) && pda.ContainedId is {} id)
+        if (_idCard.TryGetIdCard(idUid, out var id))
         {
-            keyStorageEntity = id;
+            keyStorageEntity = id.Owner;
         }
+        // VG-Tweak End
 
         _keyStorage.AssignKey(keyStorageEntity, key);
     }
