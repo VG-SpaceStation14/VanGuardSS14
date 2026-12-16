@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from NSV13 at b6b1e2bf2cc60455851317d8e82cca8716d9dac1; mood1, mood3, mood5, mood7 and mood9 remapped for VanGuardSS14 mood bands.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {"name": "despair"},
+    {"name": "low"},
+    {"name": "neutral"},
+    {"name": "good"},
+    {"name": "high"}
+  ]
+}

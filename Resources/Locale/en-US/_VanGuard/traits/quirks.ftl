@@ -38,6 +38,12 @@ quirk-thin-blood-desc = Your wounds keep bleeding longer than usual.
 quirk-rad-sensitive-name = Radiation-sensitive
 quirk-rad-sensitive-desc = Radiation harms you more than most people.
 
+quirk-optimist-name = Optimist
+quirk-optimist-desc = Good things lift you more, and bad things weigh on you less.
+
+quirk-pessimist-name = Pessimist
+quirk-pessimist-desc = Good things feel smaller to you, and bad things feel heavier.
+
 # Trait selection hints
 quirk-reason-conflict = Conflicts with "{ $trait }"
 quirk-reason-species = Not available for your species

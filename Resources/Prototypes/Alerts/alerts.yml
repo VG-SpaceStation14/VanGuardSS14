@@ -5,6 +5,9 @@
   id: BaseAlertOrder
   order:
     - category: Health
+    # VG-Tweak Start
+    - category: VGMood
+    # VG-Tweak End
     - category: Stamina
     - alertType: SuitPower
     - category: Internals

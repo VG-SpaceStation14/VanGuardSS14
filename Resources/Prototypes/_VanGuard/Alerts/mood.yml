@@ -1,0 +1,52 @@
+- type: alertCategory
+  id: VGMood
+
+- type: alert
+  id: VGMoodDespair
+  category: VGMood
+  icons:
+  - sprite: /Textures/_VanGuard/Interface/Alerts/mood.rsi
+    state: despair
+  name: vg-mood-band-despair-name
+  description: vg-mood-band-despair-desc
+  clickEvent: !type:ShowMoodDetailsEvent
+
+- type: alert
+  id: VGMoodLow
+  category: VGMood
+  icons:
+  - sprite: /Textures/_VanGuard/Interface/Alerts/mood.rsi
+    state: low
+  name: vg-mood-band-low-name
+  description: vg-mood-band-low-desc
+  clickEvent: !type:ShowMoodDetailsEvent
+
+- type: alert
+  id: VGMoodNeutral
+  category: VGMood
+  icons:
+  - sprite: /Textures/_VanGuard/Interface/Alerts/mood.rsi
+    state: neutral
+  name: vg-mood-band-neutral-name
+  description: vg-mood-band-neutral-desc
+  clickEvent: !type:ShowMoodDetailsEvent
+
+- type: alert
+  id: VGMoodGood
+  category: VGMood
+  icons:
+  - sprite: /Textures/_VanGuard/Interface/Alerts/mood.rsi
+    state: good
+  name: vg-mood-band-good-name
+  description: vg-mood-band-good-desc
+  clickEvent: !type:ShowMoodDetailsEvent
+
+- type: alert
+  id: VGMoodHigh
+  category: VGMood
+  icons:
+  - sprite: /Textures/_VanGuard/Interface/Alerts/mood.rsi
+    state: high
+  name: vg-mood-band-high-name
+  description: vg-mood-band-high-desc
+  clickEvent: !type:ShowMoodDetailsEvent

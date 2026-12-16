@@ -77,7 +77,7 @@ public sealed class QuirkSystemTest : GameTest
                 .Where(p => p.ID.StartsWith(QuirkPrefix, System.StringComparison.Ordinal))
                 .ToList();
 
-            Assert.That(quirks, Has.Count.EqualTo(13), "All VanGuard quirks should be loaded");
+            Assert.That(quirks, Has.Count.EqualTo(15), "All VanGuard quirks should be loaded, including mood temperament quirks");
             Assert.That(Proto.TryIndex<TraitCategoryPrototype>(CategoryId, out var category), Is.True,
                 "The quirk category should exist");
             Assert.That(category!.MaxTraitPoints, Is.EqualTo(CategoryPoints));

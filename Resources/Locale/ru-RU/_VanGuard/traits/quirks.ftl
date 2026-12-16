@@ -38,6 +38,12 @@ quirk-thin-blood-desc = Ваши раны кровоточат дольше об
 quirk-rad-sensitive-name = Радиочувствительность
 quirk-rad-sensitive-desc = Радиация вредит вам сильнее, чем большинству.
 
+quirk-optimist-name = Оптимист
+quirk-optimist-desc = Хорошее вы замечаете сильнее, а плохое переживаете легче.
+
+quirk-pessimist-name = Пессимист
+quirk-pessimist-desc = Хорошее кажется вам менее значимым, а плохое — более тяжёлым.
+
 # Подсказки при выборе особенностей
 quirk-reason-conflict = Несовместимо с «{ $trait }»
 quirk-reason-species = Недоступно для вашей расы

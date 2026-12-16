@@ -1,0 +1,98 @@
+# Needs
+- type: vgMoodEffect
+  id: VGMoodHungerPeckish
+  name: vg-mood-effect-hunger-peckish-name
+  description: vg-mood-effect-hunger-peckish-desc
+  category: VGMoodHunger
+  moodChange: -3
+
+- type: vgMoodEffect
+  id: VGMoodHungerStarving
+  name: vg-mood-effect-hunger-starving-name
+  description: vg-mood-effect-hunger-starving-desc
+  category: VGMoodHunger
+  moodChange: -10
+
+- type: vgMoodEffect
+  id: VGMoodThirstThirsty
+  name: vg-mood-effect-thirst-thirsty-name
+  description: vg-mood-effect-thirst-thirsty-desc
+  category: VGMoodThirst
+  moodChange: -3
+
+- type: vgMoodEffect
+  id: VGMoodThirstParched
+  name: vg-mood-effect-thirst-parched-name
+  description: vg-mood-effect-thirst-parched-desc
+  category: VGMoodThirst
+  moodChange: -10
+
+# Health
+- type: vgMoodEffect
+  id: VGMoodHealthLight
+  name: vg-mood-effect-health-light-name
+  description: vg-mood-effect-health-light-desc
+  category: VGMoodHealth
+  moodChange: -3
+
+- type: vgMoodEffect
+  id: VGMoodHealthSevere
+  name: vg-mood-effect-health-severe-name
+  description: vg-mood-effect-health-severe-desc
+  category: VGMoodHealth
+  moodChange: -7
+
+- type: vgMoodEffect
+  id: VGMoodHealthHeavy
+  name: vg-mood-effect-health-heavy-name
+  description: vg-mood-effect-health-heavy-desc
+  category: VGMoodHealth
+  moodChange: -12
+
+# Positive social effects
+- type: vgMoodEffect
+  id: VGMoodHug
+  name: vg-mood-effect-hug-name
+  description: vg-mood-effect-hug-desc
+  category: VGMoodSocialHug
+  moodChange: 5
+  timeout: 120
+
+- type: vgMoodEffect
+  id: VGMoodPet
+  name: vg-mood-effect-pet-name
+  description: vg-mood-effect-pet-desc
+  category: VGMoodSocialPet
+  moodChange: 5
+  timeout: 180
+
+# Physical stressors
+- type: vgMoodEffect
+  id: VGMoodRestrained
+  name: vg-mood-effect-restrained-name
+  description: vg-mood-effect-restrained-desc
+  category: VGMoodRestraint
+  moodChange: -5
+
+- type: vgMoodEffect
+  id: VGMoodOnFire
+  name: vg-mood-effect-on-fire-name
+  description: vg-mood-effect-on-fire-desc
+  category: VGMoodFire
+  moodChange: -10
+
+- type: vgMoodEffect
+  id: VGMoodSuffocating
+  name: vg-mood-effect-suffocating-name
+  description: vg-mood-effect-suffocating-desc
+  category: VGMoodSuffocation
+  moodChange: -10
+  timeout: 15
+
+- type: vgMoodEffect
+  id: VGMoodSlipped
+  name: vg-mood-effect-slipped-name
+  description: vg-mood-effect-slipped-desc
+  category: VGMoodSlip
+  moodChange: -2
+  timeout: 120
