@@ -15,11 +15,7 @@ public sealed class MiningShopBuyButton : Button
 
     public MiningShopBuyButton()
     {
-        StyleBoxOverride = new StyleBoxFlat
-        {
-            BackgroundColor = Color.Transparent,
-            BorderColor = Color.Transparent,
-        };
+        StyleBoxOverride = new StyleBoxEmpty();
     }
 
     protected override void DrawModeChanged()

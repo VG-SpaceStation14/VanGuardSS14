@@ -7,23 +7,21 @@
     SetSize="640 600">
     <BoxContainer Orientation="Vertical" HorizontalExpand="True" VerticalExpand="True">
         <!-- Balance header -->
-        <PanelContainer MinHeight="38">
-            <PanelContainer.PanelOverride>
-                <gfx:StyleBoxFlat BackgroundColor="#10161C" BorderColor="#2E3B45" BorderThickness="0 0 0 1" />
-            </PanelContainer.PanelOverride>
+        <PanelContainer MinHeight="38" StyleClasses="vg-panel">
             <BoxContainer Orientation="Horizontal" Margin="12 0" SeparationOverride="6" VerticalAlignment="Center">
                 <Label Text="{Loc 'vending-machine-ui-balance-title'}" StyleClasses="LabelSubText" VerticalAlignment="Center" />
                 <Control HorizontalExpand="True" />
-                <Label Name="BalanceLabel" StyleClasses="LabelSubText" VerticalAlignment="Center" FontColorOverride="#9FD3C7" />
+                <Label Name="BalanceLabel" StyleClasses="LabelSubText Highlight" VerticalAlignment="Center" />
             </BoxContainer>
         </PanelContainer>
+        <PanelContainer StyleClasses="vg-accent-line" MinHeight="2" />
 
         <!-- Search -->
         <LineEdit Name="SearchBar" PlaceHolder="{Loc 'vending-machine-component-search-filter'}" Margin="6 6 6 2" />
 
         <!-- Category tabs -->
-        <PanelContainer Name="CategoryPanel" Visible="False" Margin="6 2 6 2" MinHeight="64">
-            <ScrollContainer HScrollEnabled="True" VScrollEnabled="False">
+        <PanelContainer Name="CategoryPanel" Visible="False" Margin="6 2 6 2" MinHeight="64" StyleClasses="vg-panel">
+            <ScrollContainer HScrollEnabled="True" VScrollEnabled="False" Margin="4">
                 <controls:TabBar Name="CategoryTabs" StyleClasses="VendingCategoryTabBar" Orientation="Horizontal" SeparationOverride="2" />
             </ScrollContainer>
         </PanelContainer>
@@ -37,10 +35,6 @@
         <Label Name="EmptyLabel" Visible="False" StyleClasses="LabelSubText" HorizontalAlignment="Center" Margin="6 10 6 6" />
 
         <!-- Scan-line footer -->
-        <PanelContainer MinHeight="3" Margin="12 4 12 10">
-            <PanelContainer.PanelOverride>
-                <gfx:StyleBoxFlat BackgroundColor="#57B3A0" />
-            </PanelContainer.PanelOverride>
-        </PanelContainer>
+        <PanelContainer StyleClasses="vg-accent-line" MinHeight="3" Margin="12 4 12 10" />
     </BoxContainer>
 </controls:FancyWindow>

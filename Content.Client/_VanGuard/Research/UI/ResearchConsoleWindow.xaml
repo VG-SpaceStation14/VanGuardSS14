@@ -9,12 +9,7 @@
                   HorizontalExpand="True"
                   VerticalExpand="True">
         <!-- Field terminal header: console icon + title + research info -->
-        <PanelContainer MinHeight="64">
-            <PanelContainer.PanelOverride>
-                <gfx:StyleBoxFlat BackgroundColor="#10161C"
-                                  BorderColor="#4ad9ff"
-                                  BorderThickness="0 0 0 2"/>
-            </PanelContainer.PanelOverride>
+        <PanelContainer MinHeight="64" StyleClasses="vg-panel">
             <BoxContainer Orientation="Horizontal" Margin="10" HorizontalExpand="True">
                 <LayoutContainer Name="ConsoleIcon"
                                  MinSize="64 64"
@@ -47,6 +42,7 @@
                 </BoxContainer>
             </BoxContainer>
         </PanelContainer>
+        <PanelContainer StyleClasses="vg-accent-line" MinHeight="2" />
 
         <!-- Research discipline (branch) tabs -->
         <controls:StripeBack MinSize="52 52">
@@ -65,33 +61,22 @@
             <PanelContainer VerticalExpand="True"
                             HorizontalExpand="True"
                             SizeFlagsStretchRatio="5"
-                            Margin="0 0 5 0">
-                <PanelContainer.PanelOverride>
-                    <gfx:StyleBoxFlat BackgroundColor="#0A0E12"
-                                      BorderColor="#2E3B45"
-                                      BorderThickness="4"
-                                      ContentMarginTopOverride="4"
-                                      ContentMarginBottomOverride="4"
-                                      ContentMarginLeftOverride="4"
-                                      ContentMarginRightOverride="4"/>
-                </PanelContainer.PanelOverride>
+                            Margin="0 0 5 0"
+                            StyleClasses="vg-panel">
                 <vanguard:ResearchTreeCanvas Name="TreeCanvas"
                                              HorizontalExpand="True"
                                              VerticalExpand="True"
                                              InheritChildMeasure="False"
                                              RectClipContent="True"
-                                             MouseFilter="Pass"/>
+                                             MouseFilter="Pass"
+                                             Margin="4"/>
             </PanelContainer>
             <PanelContainer VerticalExpand="True"
                             SizeFlagsStretchRatio="2"
                             HorizontalExpand="True"
                             MinWidth="300"
-                            Margin="5 0 0 0">
-                <PanelContainer.PanelOverride>
-                    <gfx:StyleBoxFlat BackgroundColor="#121920"
-                                      BorderColor="#2E3B45"
-                                      BorderThickness="2"/>
-                </PanelContainer.PanelOverride>
+                            Margin="5 0 0 0"
+                            StyleClasses="vg-panel-raised">
                 <ScrollContainer HorizontalExpand="True"
                                  VerticalExpand="True"
                                  HScrollEnabled="False">
@@ -105,10 +90,6 @@
         </BoxContainer>
 
         <!-- Scan-line footer -->
-        <PanelContainer MinHeight="3" Margin="12 10 12 12">
-            <PanelContainer.PanelOverride>
-                <gfx:StyleBoxFlat BackgroundColor="#4ad9ff"/>
-            </PanelContainer.PanelOverride>
-        </PanelContainer>
+        <PanelContainer StyleClasses="vg-accent-line" MinHeight="3" Margin="12 10 12 12" />
     </BoxContainer>
 </controls:FancyWindow>

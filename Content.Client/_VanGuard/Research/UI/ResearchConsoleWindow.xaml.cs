@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Client.Research;
 using Content.Client.UserInterface.Controls;
+using Content.Client._VanGuard.Styling;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
 using Content.Shared.Lathe;
@@ -244,9 +245,6 @@ public sealed partial class ResearchConsoleWindow : FancyWindow
         {
             var selected = discipline.ID == _currentDiscipline;
 
-            // Color the standard button itself with the discipline color; the
-            // text stays neutral so branch names remain readable.
-            var background = selected ? Darken(discipline.Color, 0.1f) : Darken(discipline.Color, 0.4f);
             var tab = new Button
             {
                 Text = Loc.GetString(discipline.Name),
@@ -256,13 +254,9 @@ public sealed partial class ResearchConsoleWindow : FancyWindow
                 HorizontalExpand = true,
                 VerticalExpand = true,
                 Margin = new Thickness(5),
-                ModulateSelfOverride = background,
             };
-
-            // White text with a subtle shadow, readable on any branch color.
-            tab.Label.FontColorOverride = Color.White;
-            tab.Label.ShadowOffsetYOverride = 1;
-            tab.Label.FontColorShadowOverride = new Color(0, 0, 0, 200);
+            if (selected)
+                tab.AddStyleClass(VgStyleClass.PrimaryButton);
 
             var disciplineId = discipline.ID;
             tab.OnPressed += _ => SelectDiscipline(disciplineId);
@@ -727,12 +721,7 @@ public sealed partial class ResearchConsoleWindow : FancyWindow
             var iconSlot = new PanelContainer
             {
                 MinSize = new Vector2(64, 64),
-                PanelOverride = new StyleBoxFlat
-                {
-                    BackgroundColor = new Color(18, 18, 22, 255),
-                    BorderColor = new Color(58, 58, 66, 255),
-                    BorderThickness = new Thickness(2),
-                },
+                StyleClasses = { VgStyleClass.PanelInset },
                 Children =
                 {
                     new TextureRect
@@ -1090,24 +1079,10 @@ public sealed partial class ResearchConsoleWindow : FancyWindow
 
     private static Color StateBorderColor(TechState state) => state switch
     {
-        TechState.Unlocked => Color.FromHex("#2FAE56"),
-        TechState.Available => Color.FromHex("#3B7DD8"),
-        _ => Color.FromHex("#4E4E55"),
+        TechState.Unlocked => VgPalette.SuccessText,
+        TechState.Available => VgPalette.Accent,
+        _ => VgPalette.BorderStrong,
     };
-    /// <summary>
-    /// Mixes <paramref name="amount"/> of black into the color (0-1), for a
-    /// darker variant that keeps the original hue.
-    /// </summary>
-    private static Color Darken(Color color, float amount)
-    {
-        return new Color(
-            color.R * (1 - amount),
-            color.G * (1 - amount),
-            color.B * (1 - amount),
-            color.A);
-    }
-
-
 
     private enum TechState
     {

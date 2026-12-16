@@ -6,12 +6,7 @@
                       SetSize="860 560">
     <BoxContainer Orientation="Vertical" HorizontalExpand="True" VerticalExpand="True">
         <!-- Field terminal header: scanner icon + title + server link -->
-        <PanelContainer MinHeight="64">
-            <PanelContainer.PanelOverride>
-                <gfx:StyleBoxFlat BackgroundColor="#10161C"
-                                  BorderColor="#4ad9ff"
-                                  BorderThickness="0 0 0 2"/>
-            </PanelContainer.PanelOverride>
+        <PanelContainer MinHeight="64" StyleClasses="vg-panel">
             <BoxContainer Orientation="Horizontal" Margin="10" HorizontalExpand="True">
                 <TextureRect Name="ScannerIcon"
                              TextureScale="2 2"
@@ -25,34 +20,17 @@
                 <Button Name="ServerButton" Text="{Loc 'experiment-scanner-select-server'}" MinWidth="140"/>
             </BoxContainer>
         </PanelContainer>
+        <PanelContainer StyleClasses="vg-accent-line" MinHeight="2" />
 
         <!-- Orders: available list tab + active order tab -->
         <TabContainer Name="MainTabs" HorizontalExpand="True" VerticalExpand="True" Margin="10 10 10 0">
-            <PanelContainer HorizontalExpand="True" VerticalExpand="True" Margin="4 6 4 4">
-                <PanelContainer.PanelOverride>
-                    <gfx:StyleBoxFlat BackgroundColor="#0A0E12"
-                                      BorderColor="#2E3B45"
-                                      BorderThickness="2"
-                                      ContentMarginLeftOverride="6"
-                                      ContentMarginRightOverride="6"
-                                      ContentMarginTopOverride="6"
-                                      ContentMarginBottomOverride="6"/>
-                </PanelContainer.PanelOverride>
-                <ScrollContainer HorizontalExpand="True" VerticalExpand="True" HScrollEnabled="False">
+            <PanelContainer HorizontalExpand="True" VerticalExpand="True" Margin="4 6 4 4" StyleClasses="vg-panel">
+                <ScrollContainer HorizontalExpand="True" VerticalExpand="True" HScrollEnabled="False" Margin="6">
                     <BoxContainer Name="AvailableContainer" Orientation="Vertical" HorizontalExpand="True"/>
                 </ScrollContainer>
             </PanelContainer>
-            <PanelContainer HorizontalExpand="True" VerticalExpand="True" Margin="4 6 4 4">
-                <PanelContainer.PanelOverride>
-                    <gfx:StyleBoxFlat BackgroundColor="#0A0E12"
-                                      BorderColor="#2E3B45"
-                                      BorderThickness="2"
-                                      ContentMarginLeftOverride="6"
-                                      ContentMarginRightOverride="6"
-                                      ContentMarginTopOverride="6"
-                                      ContentMarginBottomOverride="6"/>
-                </PanelContainer.PanelOverride>
-                <ScrollContainer HorizontalExpand="True" VerticalExpand="True" HScrollEnabled="False">
+            <PanelContainer HorizontalExpand="True" VerticalExpand="True" Margin="4 6 4 4" StyleClasses="vg-panel">
+                <ScrollContainer HorizontalExpand="True" VerticalExpand="True" HScrollEnabled="False" Margin="6">
                     <BoxContainer Orientation="Vertical" HorizontalExpand="True" VerticalExpand="True">
                         <Label Name="NoActiveLabel" Text="{Loc 'experiment-scanner-no-active'}" StyleClasses="LabelHeading"/>
                         <BoxContainer Name="ActiveContainer" Orientation="Vertical" HorizontalExpand="True" VerticalExpand="True">
@@ -71,11 +49,7 @@
         </TabContainer>
 
         <!-- Scan-line footer + usage hint -->
-        <PanelContainer MinHeight="3" Margin="12 10 12 4">
-            <PanelContainer.PanelOverride>
-                <gfx:StyleBoxFlat BackgroundColor="#4ad9ff"/>
-            </PanelContainer.PanelOverride>
-        </PanelContainer>
+        <PanelContainer StyleClasses="vg-accent-line" MinHeight="3" Margin="12 10 12 4" />
         <Label Name="HintLabel" HorizontalExpand="True" Margin="12 4 12 10" StyleClasses="LabelSubText"/>
     </BoxContainer>
 </controls:FancyWindow>
