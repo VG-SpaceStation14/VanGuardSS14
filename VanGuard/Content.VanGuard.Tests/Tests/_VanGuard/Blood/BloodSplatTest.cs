@@ -21,10 +21,13 @@ using Content.Shared.FixedPoint;
 using Content.Shared.Weapons.Melee.Events;
 using Content.IntegrationTests.Fixtures;
 using NUnit.Framework;
+using Robust.Client.ResourceManagement;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Graphics.RSI;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Blood;
 
@@ -266,6 +269,70 @@ public sealed class BloodSplatTest : GameTest
             var rotation = SEntMan.GetComponent<TransformComponent>(splat!.Value).LocalRotation;
             Assert.That(rotation.Theta, Is.EqualTo(Math.PI / 2).Within(0.1),
                 "an eastward hit must use the east-facing splatter frame");
+        });
+    }
+
+    [Test]
+    public async Task BloodSplatArtSupportsContinuousRotation()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var rsi = Client.Resolve<IResourceCache>().GetResource<RSIResource>(
+                new ResPath("/Textures/_VanGuard/Effects/blood_splats.rsi"));
+
+            foreach (var state in new[]
+                     {
+                         "splatter1",
+                         "splatter2",
+                         "splatter3",
+                         "impact1",
+                         "impact2",
+                         "impact3",
+                     })
+            {
+                Assert.That(rsi.RSI.TryGetState(state, out var data), Is.True,
+                    $"the blood splat RSI is missing the {state} state");
+                Assert.That(data!.RsiDirections, Is.EqualTo(RsiDirectionType.Dir1),
+                    $"{state} must be single-direction so it can rotate to the exact flight angle");
+            }
+        });
+    }
+
+    [Test]
+    public async Task FloorSplatRotatesToTheExactDiagonalFlightAngle()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid attacker = default;
+        EntityUid victim = default;
+        EntityUid knife = default;
+
+        await Server.WaitPost(() =>
+        {
+            attacker = SSpawnAtPosition("MobHuman", map.GridCoords);
+            victim = SSpawnAtPosition("MobHuman", map.GridCoords);
+            knife = SSpawnAtPosition("CombatKnife", map.GridCoords);
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitPost(() =>
+        {
+            var damage = new DamageSpecifier(SProtoMan.Index(SlashDamage), FixedPoint2.New(25));
+            var ev = new MeleeHitEvent(new HashSet<EntityUid> { victim }, attacker, knife, damage,
+                new Vector2(1f, 1f));
+            SEntMan.EventBus.RaiseLocalEvent(knife, ev);
+        });
+
+        await RunSeconds(1f);
+
+        await Server.WaitAssertion(() =>
+        {
+            var splat = FindFloorSplat(victim);
+            Assert.That(splat, Is.Not.Null);
+
+            var rotation = SEntMan.GetComponent<TransformComponent>(splat!.Value).LocalRotation;
+            Assert.That(rotation.Theta, Is.EqualTo(Math.PI * 3d / 4d).Within(0.1),
+                "a diagonal hit must rotate the splat to that exact angle instead of snapping to a cardinal direction");
         });
     }
 
