@@ -133,6 +133,56 @@ public sealed class ShowerTest : GameTest
     }
 
     [Test]
+    public async Task ShowerWaterFollowsTheFixturesRotation()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid shower = default;
+
+        await Server.WaitPost(() =>
+        {
+            // Spawn the shower already rotated: MapInit creates the water child while the fixture
+            // is facing east, which used to leave the water at world rotation zero.
+            shower = SEntMan.SpawnAttachedTo("VGShower", map.GridCoords, rotation: Angle.FromDegrees(90));
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            var water = FindServerWater(shower);
+            Assert.That(water, Is.Not.Null, "the shower must have a separate water entity");
+
+            var transforms = SEntMan.System<SharedTransformSystem>();
+            var showerRotation = transforms.GetWorldRotation(SEntMan.GetComponent<TransformComponent>(shower));
+            var waterRotation = transforms.GetWorldRotation(SEntMan.GetComponent<TransformComponent>(water!.Value));
+
+            Assert.That(showerRotation.Theta, Is.EqualTo(Math.PI / 2).Within(0.001));
+            Assert.That(waterRotation.Theta, Is.EqualTo(showerRotation.Theta).Within(0.001),
+                "the water sprite must face the same direction as its shower");
+        });
+
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<SharedTransformSystem>().SetLocalRotation(shower, Angle.FromDegrees(180));
+        });
+
+        await RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            var water = FindServerWater(shower);
+            Assert.That(water, Is.Not.Null);
+
+            var transforms = SEntMan.System<SharedTransformSystem>();
+            var showerRotation = transforms.GetWorldRotation(SEntMan.GetComponent<TransformComponent>(shower));
+            var waterRotation = transforms.GetWorldRotation(SEntMan.GetComponent<TransformComponent>(water!.Value));
+
+            Assert.That(waterRotation.Theta, Is.EqualTo(showerRotation.Theta).Within(0.001),
+                "rotating the shower must rotate the water with it");
+        });
+    }
+
+    [Test]
     public async Task ShowerMountedOnAWallCanBeReachedAndTurnedOn()
     {
         var map = await Pair.CreateTestMap();
@@ -191,6 +241,22 @@ public sealed class ShowerTest : GameTest
         {
             Assert.That(WaterLayerVisible(shower), Is.False, "the water layer must disappear when the shower is off");
         });
+    }
+
+    private EntityUid? FindServerWater(EntityUid shower)
+    {
+        var children = SEntMan.GetComponent<TransformComponent>(shower).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (!SEntMan.HasComponent<ShowerWaterComponent>(child))
+                continue;
+
+            children.Dispose();
+            return child;
+        }
+
+        children.Dispose();
+        return null;
     }
 
     private EntityUid? FindClientWater(EntityUid shower)
