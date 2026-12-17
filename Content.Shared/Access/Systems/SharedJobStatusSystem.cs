@@ -38,24 +38,16 @@ public abstract partial class SharedJobStatusSystem : EntitySystem
 
         if (_accessReader.FindAccessItemsInventory(ent.Owner, out var items))
         {
+            // VG-Tweak Start: resolve IDs through generic holders.
             foreach (var item in items)
             {
-                // ID Card
-                if (TryComp<IdCardComponent>(item, out var id))
+                if (_idCard.TryGetIdCard(item, out var id))
                 {
-                    iconId = id.JobIcon;
-                    break;
-                }
-
-                // PDA
-                if (TryComp<PdaComponent>(item, out var pda)
-                    && pda.ContainedId != null
-                    && TryComp(pda.ContainedId, out id))
-                {
-                    iconId = id.JobIcon;
+                    iconId = id.Comp.JobIcon;
                     break;
                 }
             }
+            // VG-Tweak End
         }
 
         ent.Comp.JobStatusIcon = iconId;

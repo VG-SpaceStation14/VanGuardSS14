@@ -2,6 +2,9 @@ using Content.Server.Hands.Systems;
 using Content.Server.Preferences.Managers;
 using Content.Server.Storage.EntitySystems;
 using Content.Shared.Access.Components;
+// VG-Tweak Start: resolve IDs through generic holders.
+using Content.Shared.Access.Systems;
+// VG-Tweak End
 using Content.Shared.Clothing;
 using Content.Shared.Hands.Components;
 using Content.Shared.Humanoid;
@@ -25,6 +28,9 @@ public sealed partial class OutfitSystem : EntitySystem
     [Dependency] private HandsSystem _handSystem = default!;
     [Dependency] private InventorySystem _invSystem = default!;
     [Dependency] private StationSpawningSystem _spawningSystem = default!;
+    // VG-Tweak Start: resolve IDs through generic holders.
+    [Dependency] private SharedIdCardSystem _idCard = default!;
+    // VG-Tweak End
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
     [Dependency] private StorageSystem _storageSystem = default!;
 
@@ -57,12 +63,13 @@ public sealed partial class OutfitSystem : EntitySystem
                     continue;
 
                 var equipmentEntity = Spawn(gearStr, Comp<TransformComponent>(target).Coordinates);
+                // VG-Tweak Start: resolve IDs through generic holders.
                 if (slot.Name == "id" &&
-                    TryComp(equipmentEntity, out PdaComponent? pdaComponent) &&
-                    TryComp<IdCardComponent>(pdaComponent.ContainedId, out var id))
+                    _idCard.TryGetIdCard(equipmentEntity, out var idCard))
                 {
-                    id.FullName = Comp<MetaDataComponent>(target).EntityName;
+                    idCard.Comp.FullName = Comp<MetaDataComponent>(target).EntityName;
                 }
+                // VG-Tweak End
 
                 _invSystem.TryEquip(target, equipmentEntity, slot.Name, silent: true, force: true, inventory: inventoryComponent);
                 if (unremovable)

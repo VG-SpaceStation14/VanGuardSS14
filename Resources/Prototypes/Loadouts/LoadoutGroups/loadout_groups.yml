@@ -15,6 +15,9 @@
   maxLimit: 3
   loadouts:
   - SpaceLaw # Corvax-HyperLink
+  # VG-Tweak Start: optional wallet, created by the round-start identity finalizer.
+  - Wallet
+  # VG-Tweak End
   - FlowerWreath
   - Hairflower
   - Headphones

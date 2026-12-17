@@ -121,10 +121,22 @@ public sealed class PenLoadoutTest : GameTest
     private (EntityUid Mob, EntityUid? Pda) SpawnWithJob(EntityCoordinates coords, string job, HumanoidCharacterProfile? profile = null)
     {
         var mob = SEntMan.System<StationSpawningSystem>().SpawnPlayerMob(coords, job, profile ?? CreateProfile(), null);
+        return (mob, FindPda(mob));
+    }
 
-        var inventory = SEntMan.System<InventorySystem>();
-        inventory.TryGetSlotEntity(mob, "id", out var pda);
-        return (mob, pda);
+    private EntityUid? FindPda(EntityUid mob)
+    {
+        var children = SEntMan.GetComponent<TransformComponent>(mob).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (SEntMan.HasComponent<PdaComponent>(child))
+                return child;
+
+            if (FindPda(child) is { } nested)
+                return nested;
+        }
+
+        return null;
     }
 
     private string? GetPen(EntityUid pda)
@@ -417,6 +429,13 @@ public sealed class PenLoadoutTest : GameTest
             var (mob, pda) = SpawnWithJob(new EntityCoordinates(map.Grid, 0, 0), "Passenger");
             Assert.That(pda, Is.Not.Null);
 
+            // The round-start finalizer moves the PDA out of the ID slot. The pen loadout targets
+            // the ID-slot item, so put the PDA back there to exercise the pre-finalizer loadout
+            // path with an empty pen slot.
+            var inventory = SEntMan.System<InventorySystem>();
+            Assert.That(inventory.TryUnequip(mob, "id", out _), Is.True);
+            Assert.That(inventory.TryEquip(mob, pda!.Value, "id", silent: true, force: true), Is.True);
+
             // Free the pen slot so the loadout has to use an empty slot.
             var itemSlots = SEntMan.System<ItemSlotsSystem>();
             var slots = SEntMan.GetComponent<ItemSlotsComponent>(pda!.Value);
@@ -456,7 +475,7 @@ public sealed class PenLoadoutTest : GameTest
                 "The chosen pen should exist exactly once");
 
             var pdaComp = SEntMan.GetComponent<PdaComponent>(pda!.Value);
-            Assert.That(pdaComp.IdSlot.HasItem, Is.True, "The ID card should stay in its own slot");
+            Assert.That(pdaComp.IdSlot.HasItem, Is.False, "The round-start ID card should have moved out of the PDA");
             Assert.That(pdaComp.PaiSlot.HasItem, Is.False, "The pen must not land in the PAI slot");
         });
     }

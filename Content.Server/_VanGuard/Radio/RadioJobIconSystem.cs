@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._VanGuard.Radio;
 using Content.Shared.Access.Components;
+using Content.Shared.Access.Systems;
 using Content.Shared.Inventory;
-using Content.Shared.PDA;
 using Content.Shared.StatusIcon;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
@@ -21,6 +21,7 @@ public sealed partial class RadioJobIconSystem : EntitySystem
     private static readonly ProtoId<JobIconPrototype> NoIdIcon = "JobIconNoId";
 
     [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private SharedIdCardSystem _idCard = default!;
 
     /// <summary>
     ///     Builds the markup for the speaker's job icon.
@@ -62,12 +63,10 @@ public sealed partial class RadioJobIconSystem : EntitySystem
         if (!_inventory.TryGetSlotEntity(speaker, "id", out var item) || item == null)
             return false;
 
-        if (TryComp<PdaComponent>(item, out var pda))
-            item = pda.ContainedId;
-
-        if (item == null)
+        if (!_idCard.TryGetIdCard(item.Value, out var card))
             return false;
 
-        return TryComp<IdCardComponent>(item, out idCard);
+        idCard = card.Comp;
+        return true;
     }
 }

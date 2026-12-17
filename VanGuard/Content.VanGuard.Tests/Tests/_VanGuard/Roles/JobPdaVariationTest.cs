@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.Server.Access.Systems;
 using Content.Shared.Access.Components;
 using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Prototypes;
@@ -132,22 +133,34 @@ public sealed class JobPdaVariationTest : GameTest
     /// <summary>
     ///     Spawns a character with the given job and returns the mob together with its ID slot item.
     /// </summary>
-    private (EntityUid Mob, EntityUid? IdSlotItem) SpawnWithJob(EntityCoordinates coords,
+    private (EntityUid Mob, EntityUid? Pda) SpawnWithJob(EntityCoordinates coords,
         ProtoId<JobPrototype> job,
         HumanoidCharacterProfile? profile = null)
     {
         var mob = SEntMan.System<StationSpawningSystem>().SpawnPlayerMob(coords, job, profile ?? CreateProfile(), null);
-
-        var inventory = SEntMan.System<InventorySystem>();
-        inventory.TryGetSlotEntity(mob, "id", out var idSlotItem);
-        return (mob, idSlotItem);
+        return (mob, FindPda(mob));
     }
 
-    private EntityUid GetCard(EntityUid pda)
+    private EntityUid? FindPda(EntityUid mob)
     {
-        var containedId = SEntMan.GetComponent<PdaComponent>(pda).ContainedId;
-        Assert.That(containedId, Is.Not.Null, "The PDA should contain an ID card");
-        return containedId!.Value;
+        var children = SEntMan.GetComponent<TransformComponent>(mob).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (SEntMan.HasComponent<PdaComponent>(child))
+                return child;
+
+            if (FindPda(child) is { } nested)
+                return nested;
+        }
+
+        return null;
+    }
+
+    private EntityUid GetCard(EntityUid mob)
+    {
+        Assert.That(SEntMan.System<IdCardSystem>().TryFindIdCard(mob, out var card), Is.True,
+            "The mob should have an ID card");
+        return card.Owner;
     }
 
     private string GetPdaPrototype(EntityUid pda) =>
@@ -164,6 +177,8 @@ public sealed class JobPdaVariationTest : GameTest
         {
             if (SEntMan.HasComponent<PdaComponent>(child))
                 count++;
+
+            count += CountPdAs(child);
         }
 
         return count;
@@ -235,7 +250,7 @@ public sealed class JobPdaVariationTest : GameTest
                 Assert.That(CountPdAs(mob), Is.EqualTo(1),
                     $"{group.Job} should only get its default PDA");
 
-                var card = GetCard(pda.Value);
+                var card = GetCard(mob);
                 Assert.That(SEntMan.GetComponent<IdCardComponent>(card).LocalizedJobTitle,
                     Is.EqualTo(ProtoMan.Index(group.Job).LocalizedName),
                     $"{group.Job} default card should show the job's own title");
@@ -255,11 +270,11 @@ public sealed class JobPdaVariationTest : GameTest
             foreach (var group in groups)
             {
                 // Reference spawn with the default PDA, to compare the job data with.
-                var (_, defaultPda) = SpawnWithJob(new EntityCoordinates(map.Grid, x, 0), group.Job);
+                var (defaultMob, defaultPda) = SpawnWithJob(new EntityCoordinates(map.Grid, x, 0), group.Job);
                 x += 2;
 
                 Assert.That(defaultPda, Is.Not.Null);
-                var defaultCard = GetCard(defaultPda!.Value);
+                var defaultCard = GetCard(defaultMob);
                 var defaultAccess = SEntMan.GetComponent<AccessComponent>(defaultCard).Tags;
                 var defaultDepartments = SEntMan.GetComponent<IdCardComponent>(defaultCard).JobDepartments;
 
@@ -276,7 +291,7 @@ public sealed class JobPdaVariationTest : GameTest
                     Assert.That(CountPdAs(mob), Is.EqualTo(1),
                         $"{loadoutId} must not hand out the default PDA as well");
 
-                    var card = GetCard(pda.Value);
+                    var card = GetCard(mob);
                     var idCard = SEntMan.GetComponent<IdCardComponent>(card);
 
                     Assert.That(idCard.JobTitleOverride, Is.Not.Null);

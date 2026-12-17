@@ -15,6 +15,9 @@ public sealed partial class BindableLockSystem : EntitySystem
 {
     [Dependency] private PopupSystem _popup = default!;
     [Dependency] private AccessReaderSystem _accessReader = default!;
+    // VG-Tweak Start: resolve IDs through generic holders.
+    [Dependency] private SharedIdCardSystem _idCard = default!;
+    // VG-Tweak End
 
     private static readonly ProtoId<AccessLevelPrototype> PersonalLockerTag = "PersonalLocker";
 
@@ -39,9 +42,9 @@ public sealed partial class BindableLockSystem : EntitySystem
         {
             key = keyStorage.Key;
         }
-        else if (TryComp<PdaComponent>(used, out var pda) && pda.ContainedId is { Valid: true } id)
+        else if (_idCard.TryGetIdCard(used, out var card))
         {
-            if (TryComp<StationRecordKeyStorageComponent>(id, out var pdaKeyStorage) && pdaKeyStorage.Key != null)
+            if (TryComp<StationRecordKeyStorageComponent>(card.Owner, out var pdaKeyStorage) && pdaKeyStorage.Key != null)
                 key = pdaKeyStorage.Key;
         }
 

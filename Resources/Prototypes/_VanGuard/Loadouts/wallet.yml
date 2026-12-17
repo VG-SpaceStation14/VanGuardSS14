@@ -1,0 +1,6 @@
+- type: loadout
+  id: Wallet
+  dummyEntity: ClothingWallet
+  effects:
+  - !type:WalletLoadoutEffect
+    wallet: ClothingWallet

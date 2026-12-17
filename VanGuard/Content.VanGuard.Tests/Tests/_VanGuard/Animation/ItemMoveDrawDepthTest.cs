@@ -574,6 +574,16 @@ public sealed class ItemMoveDrawDepthTest : GameTest
             if (!inventory.TryGetSlotEntity(player, "belt", out var beltUid)
                 || !SEntMan.HasComponent<StorageComponent>(beltUid))
             {
+                var containerSystem = SEntMan.System<SharedContainerSystem>();
+                if (beltUid is { } oldBelt)
+                {
+                    // The round-start finalizer may have placed the PDA in the belt. Remove it
+                    // without the inventory UI extraction path so it cannot leave an animation
+                    // copy behind before the test starts.
+                    Assert.That(containerSystem.TryGetContainingContainer((oldBelt, null), out var oldBeltContainer), Is.True);
+                    Assert.That(containerSystem.Remove(oldBelt, oldBeltContainer!, reparent: true), Is.True);
+                }
+
                 belt = SSpawnAtPosition("ClothingBeltUtility", coords);
                 Assert.That(inventory.TryEquip(player, belt, "belt", silent: true, force: true), Is.True,
                     "the test belt could not be equipped");

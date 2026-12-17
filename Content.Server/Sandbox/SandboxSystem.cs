@@ -3,6 +3,9 @@ using Content.Server.GameTicking;
 using Content.Shared.Access;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
+// VG-Tweak Start: resolve IDs through generic holders.
+using Content.Shared._VanGuard.Access.Components;
+// VG-Tweak End
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.GameTicking;
 using Content.Shared.Hands.Components;
@@ -28,6 +31,9 @@ namespace Content.Server.Sandbox
         [Dependency] private IServerConsoleHost _host = default!;
         [Dependency] private SharedAccessSystem _access = default!;
         [Dependency] private InventorySystem _inventory = default!;
+        // VG-Tweak Start: resolve IDs through generic holders.
+        [Dependency] private SharedIdCardSystem _idCard = default!;
+        // VG-Tweak End
         [Dependency] private ItemSlotsSystem _slots = default!;
         [Dependency] private ServerGameTicker _ticker = default!;
         [Dependency] private SharedHandsSystem _handsSystem = default!;
@@ -133,6 +139,17 @@ namespace Content.Server.Sandbox
                 {
                     UpgradeId(slotEntity.Value);
                 }
+                // VG-Tweak Start: resolve IDs through generic holders, including wallets.
+                else if (_idCard.TryGetIdCard(slotEntity.Value, out var card))
+                {
+                    UpgradeId(card.Owner);
+                }
+                else if (TryComp<IdCardHolderComponent>(slotEntity, out var holder))
+                {
+                    var newID = CreateFreshId();
+                    _slots.TryInsert(slotEntity.Value, holder.SlotId, newID, null);
+                }
+                // VG-Tweak End
                 else if (TryComp<PdaComponent>(slotEntity, out var pda))
                 {
                     if (pda.ContainedId is null)
