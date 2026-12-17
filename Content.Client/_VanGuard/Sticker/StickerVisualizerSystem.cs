@@ -5,7 +5,7 @@ using Robust.Client.GameObjects;
 
 namespace Content.Client._VanGuard.Sticker;
 
-public sealed class StickerVisualizerSystem : VisualizerSystem<IdCardComponent>
+public sealed partial class StickerVisualizerSystem : VisualizerSystem<IdCardComponent>
 {
     [Dependency] private SharedItemSystem _itemSystem = default!;
 
