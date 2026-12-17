@@ -429,6 +429,13 @@ public sealed class PenLoadoutTest : GameTest
             var (mob, pda) = SpawnWithJob(new EntityCoordinates(map.Grid, 0, 0), "Passenger");
             Assert.That(pda, Is.Not.Null);
 
+            // The round-start finalizer moves the PDA out of the ID slot. The pen loadout targets
+            // the ID-slot item, so put the PDA back there to exercise the pre-finalizer loadout
+            // path with an empty pen slot.
+            var inventory = SEntMan.System<InventorySystem>();
+            Assert.That(inventory.TryUnequip(mob, "id", out _), Is.True);
+            Assert.That(inventory.TryEquip(mob, pda!.Value, "id", silent: true, force: true), Is.True);
+
             // Free the pen slot so the loadout has to use an empty slot.
             var itemSlots = SEntMan.System<ItemSlotsSystem>();
             var slots = SEntMan.GetComponent<ItemSlotsComponent>(pda!.Value);
