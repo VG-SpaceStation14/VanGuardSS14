@@ -36,6 +36,10 @@ public sealed partial class ShowerSystem : EntitySystem
         var water = Spawn("ShowerWater", Transform(ent).Coordinates);
         _transform.SetParent(water, ent.Owner);
         _transform.SetLocalPosition(water, Vector2.Zero);
+        // SetParent keeps the spawned water entity's world rotation, so a shower that was already
+        // rotated on the map would leave the water facing south forever. Attach it in local space
+        // so it rotates together with the fixture, just like the fixture's own sprite layers.
+        _transform.SetLocalRotation(water, Angle.Zero);
     }
 
     public override void Update(float frameTime)
