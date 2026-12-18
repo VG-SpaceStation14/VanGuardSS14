@@ -349,7 +349,7 @@ public sealed class AnatomyMedicineTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            var targeting = SEntMan.GetComponent<Content.Shared._VanGuard.Medicine.Targeting.TargetingComponent>(mob);
+            var targeting = SEntMan.EnsureComponent<Content.Shared._VanGuard.Medicine.Targeting.TargetingComponent>(mob);
             targeting.Selected = "ArmLeft";
             SEntMan.Dirty(mob, targeting);
 
@@ -379,7 +379,7 @@ public sealed class AnatomyMedicineTest : GameTest
             Assert.That(_damage.TryChangePartDamage(mob, "ArmLeft", damage), Is.True);
             Assert.That(_damage.TryChangePartDamage(mob, "LegLeft", damage), Is.True);
 
-            var targeting = SEntMan.GetComponent<Content.Shared._VanGuard.Medicine.Targeting.TargetingComponent>(mob);
+            var targeting = SEntMan.EnsureComponent<Content.Shared._VanGuard.Medicine.Targeting.TargetingComponent>(mob);
             targeting.Selected = "ArmLeft";
             SEntMan.Dirty(mob, targeting);
 
