@@ -1,7 +1,6 @@
 using System.Linq;
 using System.Numerics;
 using Content.Shared._VanGuard.Medicine.Anatomy;
-using Content.Shared._VanGuard.Medicine.Targeting;
 using Content.Shared._VanGuard.Medicine.Surgery;
 using Content.Shared.Body;
 using Content.Shared.Movement.Components;
@@ -298,7 +297,6 @@ public sealed partial class AnatomySystem : EntitySystem
 
         SeedUnattributed(body, anatomy, profile);
 
-        EnsureComp<TargetingComponent>(body);
         _bloodType.EnsureType(body);
         EnsureSurgeryUi(body);
         Dirty(body, anatomy);

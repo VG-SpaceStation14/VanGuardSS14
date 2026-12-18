@@ -2,9 +2,8 @@ using System.Linq;
 using Content.Client.UserInterface.Systems.Chat;
 using Content.Shared.Chat;
 using Robust.Client.Graphics;
-using Content.Client.UserInterface.Systems.Alerts.Widgets;
-using System.Numerics;
 using Content.Client.Gameplay;
+using System.Numerics;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Medicine.Targeting;
 using Content.Shared.Body;
@@ -32,28 +31,61 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
     private TargetingControl? _targeting;
     private float _accumulator;
     private bool _ownsDoll;
+    private bool _ownsTargeting;
+    private bool _gameplayActive;
 
     public void OnStateEntered(GameplayState state)
     {
+        _gameplayActive = true;
+        UIManager.OnScreenChanged += OnScreenChanged;
+        BindWidgets();
+        _accumulator = 0f;
+        Refresh();
+    }
+
+    public void OnStateExited(GameplayState state)
+    {
+        _gameplayActive = false;
+        UIManager.OnScreenChanged -= OnScreenChanged;
+        UnbindWidgets();
+    }
+
+    private void OnScreenChanged((UIScreen? Old, UIScreen? New) screens)
+    {
+        if (!_gameplayActive)
+            return;
+
+        BindWidgets();
+        _accumulator = 0f;
+        Refresh();
+    }
+
+    private void BindWidgets()
+    {
+        UnbindWidgets();
+
+        var screen = UIManager.ActiveScreen;
+        if (screen == null)
+            return;
+
         _targeting = UIManager.GetActiveUIWidgetOrNull<TargetingControl>();
-        if (_targeting != null)
+        _ownsTargeting = _targeting == null;
+        if (_targeting == null)
         {
-            LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
-                LayoutContainer.LayoutPresetMode.MinSize, margin: 5);
-            _targeting.PartSelected += OnPartSelected;
+            _targeting = new TargetingControl();
+            screen.AddChild(_targeting);
         }
+
+        LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
+            LayoutContainer.LayoutPresetMode.MinSize, margin: 5);
+        _targeting.PartSelected += OnPartSelected;
 
         // The doll is declared in AlertsUI.xaml as a sibling of the alert list. It must never be
         // added to AlertContainer: AlertsUI casts every child of that container to AlertControl.
         _doll = UIManager.GetActiveUIWidgetOrNull<HealthDollGui>();
         _ownsDoll = _doll == null;
-
         if (_doll == null)
         {
-            var screen = UIManager.ActiveScreen;
-            if (screen == null)
-                return;
-
             _doll = new HealthDollGui();
             screen.AddChild(_doll);
             LayoutContainer.SetAnchorAndMarginPreset(_doll, LayoutContainer.LayoutPreset.TopRight,
@@ -61,20 +93,28 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         }
 
         _doll.ReportRequested += PrintLimbReport;
+    }
 
-        // Fallback for screens that do not declare the targeting widget.
-        if (_targeting == null)
+    private void UnbindWidgets()
+    {
+        if (_targeting != null)
         {
-            var screen = UIManager.ActiveScreen;
-            if (screen == null)
-                return;
-
-            _targeting = new TargetingControl();
-            _targeting.PartSelected += OnPartSelected;
-            screen.AddChild(_targeting);
-            LayoutContainer.SetAnchorAndMarginPreset(_targeting, LayoutContainer.LayoutPreset.BottomRight,
-                LayoutContainer.LayoutPresetMode.MinSize, margin: 5);
+            _targeting.PartSelected -= OnPartSelected;
+            if (_ownsTargeting)
+                _targeting.Dispose();
         }
+
+        if (_doll != null)
+        {
+            _doll.ReportRequested -= PrintLimbReport;
+            if (_ownsDoll)
+                _doll.Dispose();
+        }
+
+        _targeting = null;
+        _doll = null;
+        _ownsTargeting = false;
+        _ownsDoll = false;
     }
 
     private void PrintLimbReport()
@@ -146,21 +186,6 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         _net.SendSystemNetworkMessage(new SelectTargetPartEvent(part));
     }
 
-    public void OnStateExited(GameplayState state)
-    {
-        if (_targeting != null)
-            _targeting.PartSelected -= OnPartSelected;
-
-        if (_doll != null)
-            _doll.ReportRequested -= PrintLimbReport;
-
-        if (_ownsDoll)
-            _doll?.Dispose();
-
-        _doll = null;
-        _targeting = null;
-    }
-
     public override void FrameUpdate(FrameEventArgs args)
     {
         base.FrameUpdate(args);
@@ -175,16 +200,27 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
 
     private void Refresh()
     {
+        if (!_gameplayActive)
+            return;
+
+        EnsureWidgetsBoundToActiveScreen();
+
         if (_doll == null || _targeting == null)
             return;
 
         var body = _player.LocalEntity;
-        if (body is not { } mob || !EntityManager.TryGetComponent<BodyComponent>(mob, out var bodyComp)
-            || bodyComp.Organs == null)
+        BodyComponent? bodyComp = null;
+        var show = body is { } local
+                   && EntityManager.HasComponent<TargetingComponent>(local)
+                   && EntityManager.TryGetComponent<BodyComponent>(local, out bodyComp)
+                   && bodyComp.Organs != null;
+
+        _targeting.Visible = show;
+        _doll.Visible = show;
+
+        if (!show || body is not { } mob || bodyComp is null || bodyComp.Organs == null)
         {
-            _doll.Layers = new();
-            _targeting.Layers = new();
-            _targeting.Zones = new();
+            ClearAnatomyWidgets();
             return;
         }
 
@@ -265,6 +301,40 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
         // Smaller zones (hands, feet, head) win over larger ones when hit boxes overlap.
         zones.Sort((a, b) => (a.Box.Width * a.Box.Height).CompareTo(b.Box.Width * b.Box.Height));
         _targeting.Zones = zones;
+    }
+
+    /// <summary>
+    ///     The active game screen is the owner of both HUD widgets. Besides the screen-change event,
+    ///     validate that the cached references still point into that screen each refresh. This makes
+    ///     the HUD recover even if another screen replacement path does not raise the event.
+    /// </summary>
+    private void EnsureWidgetsBoundToActiveScreen()
+    {
+        var screen = UIManager.ActiveScreen;
+        if (screen == null)
+        {
+            if (_doll != null || _targeting != null)
+                UnbindWidgets();
+
+            return;
+        }
+
+        var activeTargeting = UIManager.GetActiveUIWidgetOrNull<TargetingControl>();
+        var activeDoll = UIManager.GetActiveUIWidgetOrNull<HealthDollGui>();
+        var targetBound = _targeting != null
+                          && (_targeting == activeTargeting || _targeting.Parent == screen);
+        var dollBound = _doll != null && (_doll == activeDoll || _doll.Parent == screen);
+
+        if (!targetBound || !dollBound)
+            BindWidgets();
+    }
+
+    private void ClearAnatomyWidgets()
+    {
+        _doll!.Layers = new();
+        _targeting!.Layers = new();
+        _targeting.Zones = new();
+        _targeting.Selected = null;
     }
 
     private static string? ResolveDollState(AnatomyPartPrototype part, ProtoId<SpeciesPrototype>? species)

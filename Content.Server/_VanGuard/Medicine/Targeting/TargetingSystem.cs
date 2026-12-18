@@ -1,5 +1,8 @@
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Medicine.Targeting;
+using Content.Shared.CombatMode;
+using Content.Shared.Ghost.Components;
+using Content.Shared.Mind.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 
@@ -17,7 +20,28 @@ public sealed partial class TargetingSystem : EntitySystem
         base.Initialize();
 
         SubscribeNetworkEvent<SelectTargetPartEvent>(OnSelectTarget);
+        SubscribeLocalEvent<CombatModeComponent, MindAddedMessage>(OnMindAdded);
+        SubscribeLocalEvent<CombatModeComponent, MindRemovedMessage>(OnMindRemoved);
         _anatomy.PartSevered += OnPartSevered;
+    }
+
+    /// <summary>
+    ///     The targeting widget is only meaningful for a mind-controlled combat-capable mob.
+    ///     A body without a mind (or an observer) has nothing to aim; giving every anatomy body
+    ///     the component also made the HUD target/damage doll appear for ghosts.
+    /// </summary>
+    private void OnMindAdded(Entity<CombatModeComponent> ent, ref MindAddedMessage args)
+    {
+        if (HasComp<GhostComponent>(ent.Owner))
+            return;
+
+        EnsureComp<TargetingComponent>(ent.Owner);
+    }
+
+    private void OnMindRemoved(Entity<CombatModeComponent> ent, ref MindRemovedMessage args)
+    {
+        if (HasComp<TargetingComponent>(ent.Owner))
+            RemComp<TargetingComponent>(ent.Owner);
     }
 
     private void OnSelectTarget(SelectTargetPartEvent msg, EntitySessionEventArgs args)

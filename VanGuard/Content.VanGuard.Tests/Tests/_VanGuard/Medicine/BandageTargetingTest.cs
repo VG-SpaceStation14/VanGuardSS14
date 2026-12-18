@@ -47,7 +47,7 @@ public sealed class BandageTargetingTest : GameTest
 
     private void SelectPart(EntityUid body, string? part)
     {
-        var targeting = SEntMan.GetComponent<TargetingComponent>(body);
+        var targeting = SEntMan.EnsureComponent<TargetingComponent>(body);
         targeting.Selected = part;
         targeting.Body = part == null ? null : SEntMan.GetNetEntity(body);
         SEntMan.Dirty(body, targeting);
