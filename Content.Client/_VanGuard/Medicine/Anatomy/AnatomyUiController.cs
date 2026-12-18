@@ -2,7 +2,7 @@ using System.Linq;
 using Content.Client.UserInterface.Systems.Chat;
 using Content.Shared.Chat;
 using Robust.Client.Graphics;
-using Content.Client.UserInterface.Systems.Gameplay;
+using Content.Client.Gameplay;
 using System.Numerics;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Medicine.Targeting;
@@ -21,7 +21,7 @@ namespace Content.Client._VanGuard.Medicine.Anatomy;
 /// <summary>
 ///     Owns both anatomical widgets: the sprite damage doll and the interactive targeting doll.
 /// </summary>
-public sealed partial class AnatomyUiController : UIController
+public sealed partial class AnatomyUiController : UIController, IOnStateChanged<GameplayState>
 {
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IPrototypeManager _proto = default!;
@@ -32,28 +32,32 @@ public sealed partial class AnatomyUiController : UIController
     private float _accumulator;
     private bool _ownsDoll;
     private bool _ownsTargeting;
+    private bool _gameplayActive;
 
-    public override void Initialize()
+    public void OnStateEntered(GameplayState state)
     {
-        base.Initialize();
-
-        // Both HUD widgets live on the game screen, and the screen is recreated when the UI layout
-        // changes. Bind to each active screen through the same hooks the other HUD controllers use.
-        var gameplayStateLoad = UIManager.GetUIController<GameplayStateLoadController>();
-        gameplayStateLoad.OnScreenLoad += OnScreenLoad;
-        gameplayStateLoad.OnScreenUnload += OnScreenUnload;
-    }
-
-    private void OnScreenLoad()
-    {
+        _gameplayActive = true;
+        UIManager.OnScreenChanged += OnScreenChanged;
         BindWidgets();
         _accumulator = 0f;
         Refresh();
     }
 
-    private void OnScreenUnload()
+    public void OnStateExited(GameplayState state)
     {
+        _gameplayActive = false;
+        UIManager.OnScreenChanged -= OnScreenChanged;
         UnbindWidgets();
+    }
+
+    private void OnScreenChanged((UIScreen? Old, UIScreen? New) screens)
+    {
+        if (!_gameplayActive)
+            return;
+
+        BindWidgets();
+        _accumulator = 0f;
+        Refresh();
     }
 
     private void BindWidgets()
@@ -96,7 +100,6 @@ public sealed partial class AnatomyUiController : UIController
         if (_targeting != null)
         {
             _targeting.PartSelected -= OnPartSelected;
-            _targeting.Visible = false;
             if (_ownsTargeting)
                 _targeting.Dispose();
         }
@@ -104,7 +107,6 @@ public sealed partial class AnatomyUiController : UIController
         if (_doll != null)
         {
             _doll.ReportRequested -= PrintLimbReport;
-            _doll.Visible = false;
             if (_ownsDoll)
                 _doll.Dispose();
         }
@@ -198,6 +200,11 @@ public sealed partial class AnatomyUiController : UIController
 
     private void Refresh()
     {
+        if (!_gameplayActive)
+            return;
+
+        EnsureWidgetsBoundToActiveScreen();
+
         if (_doll == null || _targeting == null)
             return;
 
@@ -294,6 +301,32 @@ public sealed partial class AnatomyUiController : UIController
         // Smaller zones (hands, feet, head) win over larger ones when hit boxes overlap.
         zones.Sort((a, b) => (a.Box.Width * a.Box.Height).CompareTo(b.Box.Width * b.Box.Height));
         _targeting.Zones = zones;
+    }
+
+    /// <summary>
+    ///     The active game screen is the owner of both HUD widgets. Besides the screen-change event,
+    ///     validate that the cached references still point into that screen each refresh. This makes
+    ///     the HUD recover even if another screen replacement path does not raise the event.
+    /// </summary>
+    private void EnsureWidgetsBoundToActiveScreen()
+    {
+        var screen = UIManager.ActiveScreen;
+        if (screen == null)
+        {
+            if (_doll != null || _targeting != null)
+                UnbindWidgets();
+
+            return;
+        }
+
+        var activeTargeting = UIManager.GetActiveUIWidgetOrNull<TargetingControl>();
+        var activeDoll = UIManager.GetActiveUIWidgetOrNull<HealthDollGui>();
+        var targetBound = _targeting != null
+                          && (_targeting == activeTargeting || _targeting.Parent == screen);
+        var dollBound = _doll != null && (_doll == activeDoll || _doll.Parent == screen);
+
+        if (!targetBound || !dollBound)
+            BindWidgets();
     }
 
     private void ClearAnatomyWidgets()

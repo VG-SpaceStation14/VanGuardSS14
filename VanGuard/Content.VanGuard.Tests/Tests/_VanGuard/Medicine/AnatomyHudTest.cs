@@ -44,10 +44,7 @@ public sealed class AnatomyHudTest : GameTest
         {
             Assert.That(_cUi.ActiveScreen, Is.TypeOf<DefaultGameScreen>());
             firstTarget = GetTargeting();
-            Assert.That(firstTarget.Visible, Is.True);
-            Assert.That(firstTarget.Zones, Is.Not.Empty, "the targeting zones must be built for the active player");
-            Assert.That(GetDoll().Visible, Is.True);
-            Assert.That(GetDoll().Layers, Is.Not.Empty);
+            AssertHudShown();
         });
 
         await SetLayout(nameof(ScreenType.Separated));
@@ -56,10 +53,7 @@ public sealed class AnatomyHudTest : GameTest
             Assert.That(_cUi.ActiveScreen, Is.TypeOf<SeparatedChatGameScreen>());
             var target = GetTargeting();
             Assert.That(target, Is.Not.SameAs(firstTarget), "the screen switch must create new widgets");
-            Assert.That(target.Visible, Is.True);
-            Assert.That(target.Zones, Is.Not.Empty, "the fresh screen's targeting zones must be populated");
-            Assert.That(GetDoll().Visible, Is.True);
-            Assert.That(GetDoll().Layers, Is.Not.Empty);
+            AssertHudShown();
             firstTarget = target;
         });
 
@@ -69,11 +63,19 @@ public sealed class AnatomyHudTest : GameTest
             Assert.That(_cUi.ActiveScreen, Is.TypeOf<DefaultGameScreen>());
             var target = GetTargeting();
             Assert.That(target, Is.Not.SameAs(firstTarget));
-            Assert.That(target.Visible, Is.True);
-            Assert.That(target.Zones, Is.Not.Empty);
-            Assert.That(GetDoll().Visible, Is.True);
-            Assert.That(GetDoll().Layers, Is.Not.Empty);
+            AssertHudShown();
         });
+
+        // Repeated layout toggles must keep rebinding: the screen instances are cached, but each
+        // load still produces a fresh active screen and the controller must unhide/populate it.
+        for (var i = 0; i < 4; i++)
+        {
+            await SetLayout(i % 2 == 0 ? nameof(ScreenType.Separated) : nameof(ScreenType.Default));
+            await Client.WaitAssertion(() =>
+            {
+                AssertHudShown();
+            });
+        }
 
         EntityUid ghost = default;
         await Server.WaitPost(() => ghost = SSpawn("MobObserver"));
@@ -110,14 +112,24 @@ public sealed class AnatomyHudTest : GameTest
             Assert.That(SEntMan.HasComponent<TargetingComponent>(player), Is.True,
                 "returning to the body must restore the targeting component");
         });
-        await Client.WaitAssertion(() =>
-        {
-            var target = GetTargeting();
-            Assert.That(target.Visible, Is.True);
-            Assert.That(target.Zones, Is.Not.Empty);
-            Assert.That(GetDoll().Visible, Is.True);
-            Assert.That(GetDoll().Layers, Is.Not.Empty);
-        });
+        await Client.WaitAssertion(AssertHudShown);
+    }
+
+    private void AssertHudShown()
+    {
+        var target = GetTargeting();
+        Assert.That(target.Visible, Is.True, "the targeting selector must be visible");
+        Assert.That(target.VisibleInTree, Is.True, "the targeting selector must be in the visible control tree");
+        Assert.That(target.IsInsideTree, Is.True);
+        Assert.That(target.Parent, Is.Not.Null);
+        Assert.That(target.Size.X, Is.GreaterThan(0f), "the targeting selector must have layout width");
+        Assert.That(target.Size.Y, Is.GreaterThan(0f), "the targeting selector must have layout height");
+        Assert.That(target.Zones, Is.Not.Empty, "the targeting zones must be built for the active player");
+
+        var doll = GetDoll();
+        Assert.That(doll.Visible, Is.True, "the health doll must be visible");
+        Assert.That(doll.VisibleInTree, Is.True, "the health doll must be in the visible control tree");
+        Assert.That(doll.Layers, Is.Not.Empty, "the health doll must be populated");
     }
 
     private async Task SetLayout(string layout)
