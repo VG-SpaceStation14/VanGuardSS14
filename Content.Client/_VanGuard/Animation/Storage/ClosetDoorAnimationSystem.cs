@@ -1,10 +1,13 @@
 using System.Numerics;
+using Content.Client.Lock.Visualizers;
 using Content.Client.Storage.Visualizers;
 using Content.Shared._VanGuard.Animation.Storage;
+using Content.Shared.Lock;
 using Content.Shared.Storage;
 using Content.Shared.Storage.Components;
 using Robust.Client.ComponentTrees;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
@@ -191,6 +194,12 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
             animation.LastAngle = float.NaN;
             animation.LastState = null;
 
+            // The storage visualizer may have just set the new target visibility for the static lock layer.
+            // Capture it before hiding the static lock so Finish can put the layer back the way the visualizer
+            // wants it.
+            if (animation.LockSourceLayer != null)
+                animation.LockTargetVisible = animation.LockSourceLayer.Visible;
+
             HideStaticDoor(uid, closetSprite, animation);
             Apply(animation, door, closetSprite, fromAngle);
             return;
@@ -220,6 +229,18 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         if (!rsi.TryGetState(visuals.StateDoorClosed, out _))
             return;
 
+        // Lockers have an additional lock indicator layer on the front of the door. Mirror it on the overlay
+        // so it swings with the door instead of staying at its resting position.
+        SpriteComponent.Layer? lockLayer = null;
+        RSI? lockRsi = null;
+        if (_sprite.TryGetLayer((uid, closetSprite), LockVisualLayers.Lock, out var foundLock, false)
+            && TryComp<LockComponent>(uid, out _))
+        {
+            lockRsi = foundLock.RSI ?? closetSprite.BaseRSI;
+            if (lockRsi != null && lockRsi.TryGetState(foundLock.State, out _))
+                lockLayer = foundLock;
+        }
+
         var overlay = Spawn(OverlayPrototype, Transform(uid).Coordinates);
         EnsureComp<ClosetDoorOverlayComponent>(overlay);
         _transform.SetParent(overlay, uid);
@@ -241,6 +262,21 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         _sprite.SetColor((overlay, overlaySprite), closetSprite.Color);
         overlaySprite.NoRotation = closetSprite.NoRotation;
 
+        SpriteComponent.Layer? overlayLockLayer = null;
+        if (lockLayer != null && lockRsi != null)
+        {
+            _sprite.AddLayer((overlay, overlaySprite), new SpriteSpecifier.Rsi(lockRsi.Path, lockLayer.State.Name!));
+            if (_sprite.TryGetLayer((overlay, overlaySprite), 1, out var addedLock, false))
+            {
+                overlayLockLayer = addedLock;
+                _sprite.LayerSetColor(addedLock, lockLayer.Color);
+
+                // The lock indicator is unshaded in the closet sprite; keep that on the overlay too.
+                if (lockLayer.ShaderPrototype is { } shaderPrototype)
+                    overlaySprite.LayerSetShader(1, shaderPrototype.Id);
+            }
+        }
+
         animation = new DoorAnimation
         {
             Overlay = overlay,
@@ -255,6 +291,10 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
             HiddenDoorColor = doorLayer.Color.WithAlpha(0f),
             LastAngle = float.NaN,
             LastState = null,
+            LockSourceLayer = lockLayer,
+            LockOverlayLayer = overlayLockLayer,
+            LockTargetVisible = lockLayer?.Visible ?? false,
+            LockOffset = lockLayer != null ? lockLayer.Offset - doorLayer.Offset : Vector2.Zero,
         };
         _animations[uid] = animation;
 
@@ -285,31 +325,52 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         sprite.RenderOrder = closetSprite.RenderOrder;
 
         var state = angle >= 90f ? animation.BackState : animation.FrontState;
-        if (animation.LastAngle.Equals(angle) && animation.LastState == state)
-            return true;
+        var matrix = BuildMatrix(door, angle);
 
-        animation.LastAngle = angle;
-        animation.LastState = state;
+        if (!animation.LastAngle.Equals(angle) || animation.LastState != state)
+        {
+            animation.LastAngle = angle;
+            animation.LastState = state;
 
-        _sprite.LayerSetRsiState(layer, state);
+            _sprite.LayerSetRsiState(layer, state);
+            layer.LocalMatrix = matrix;
+        }
 
+        if (animation.LockOverlayLayer != null)
+        {
+            var lockSource = animation.LockSourceLayer;
+            if (lockSource != null && animation.LockOverlayLayer.State != lockSource.State)
+                _sprite.LayerSetRsiState(animation.LockOverlayLayer, lockSource.State);
+
+            // The lock indicator is only on the front face of the door. It swings with the same hinge/shear
+            // as the door while the front is visible and is hidden once the back of the door is shown.
+            _sprite.LayerSetVisible(animation.LockOverlayLayer, angle < 90f);
+            animation.LockOverlayLayer.LocalMatrix = Matrix3x2.CreateTranslation(animation.LockOffset) * matrix;
+        }
+
+        return true;
+    }
+
+    private static Matrix3x2 BuildMatrix(ClosetDoorAnimationComponent door, float angle)
+    {
         var hinge = door.HingeX / PixelsPerMeter;
         var radians = angle * MathF.PI / 180f;
         var cos = MathF.Cos(radians);
         var sin = MathF.Sin(radians);
 
         var shear = new Matrix3x2(cos, -sin * door.Squish, 0f, 1f, 0f, 0f);
-        layer.LocalMatrix = Matrix3x2.CreateTranslation(-hinge, 0f)
-                            * shear
-                            * Matrix3x2.CreateTranslation(hinge, 0f);
-
-        return true;
+        return Matrix3x2.CreateTranslation(-hinge, 0f)
+               * shear
+               * Matrix3x2.CreateTranslation(hinge, 0f);
     }
 
     private void HideStaticDoor(EntityUid uid, SpriteComponent sprite, DoorAnimation animation)
     {
         _sprite.LayerSetVisible((uid, sprite), StorageVisualLayers.Door, false);
         _sprite.LayerSetColor((uid, sprite), StorageVisualLayers.Door, animation.HiddenDoorColor);
+
+        if (animation.LockSourceLayer != null)
+            _sprite.LayerSetVisible((uid, sprite), LockVisualLayers.Lock, false);
     }
 
     private void Finish(EntityUid uid)
@@ -338,6 +399,9 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
 
         _sprite.LayerSetVisible((uid, sprite), StorageVisualLayers.Door, visible);
         _sprite.LayerSetColor((uid, sprite), StorageVisualLayers.Door, animation.OriginalDoorColor);
+
+        if (animation.LockSourceLayer != null)
+            _sprite.LayerSetVisible((uid, sprite), LockVisualLayers.Lock, animation.LockTargetVisible);
     }
 
     private void OnShutdown(EntityUid uid, ClosetDoorAnimationComponent component, ComponentShutdown args)
@@ -360,5 +424,9 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         public Color HiddenDoorColor;
         public float LastAngle = float.NaN;
         public string? LastState;
+        public SpriteComponent.Layer? LockSourceLayer;
+        public SpriteComponent.Layer? LockOverlayLayer;
+        public bool LockTargetVisible;
+        public Vector2 LockOffset;
     }
 }

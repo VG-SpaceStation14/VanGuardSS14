@@ -1,6 +1,7 @@
 #nullable enable
 using System.Numerics;
 using Content.Client._VanGuard.Animation.Storage;
+using Content.Client.Lock.Visualizers;
 using Content.Client.Storage.Visualizers;
 using Content.Server.Storage.EntitySystems;
 using Content.Shared._VanGuard.Animation.Storage;
@@ -258,7 +259,129 @@ public sealed class ClosetDoorAnimationLifecycleTest : GameTest
         });
     }
 
-    private async Task<EntityUid> SpawnCloset()
+    [Test]
+    public async Task LockOverlayFollowsDoorFrontOnly()
+    {
+        var closet = await SpawnCloset("LockerMedical");
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientCloset = ToClientUid(closet);
+            var sprite = CComp<SpriteComponent>(clientCloset);
+            Assert.That(CEntMan.System<SpriteSystem>().TryGetLayer(
+                (clientCloset, sprite), LockVisualLayers.Lock, out var lockLayer, false), Is.True,
+                "the locker should have a lock layer");
+            Assert.That(lockLayer!.Visible, Is.True, "the lock layer should start visible on the closed locker");
+        });
+
+        await Server.WaitPost(() => OpenStorage(closet));
+        await AssertLockFollowsSwing(closet);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientCloset = ToClientUid(closet);
+            var sprite = CComp<SpriteComponent>(clientCloset);
+            Assert.That(CEntMan.System<SpriteSystem>().TryGetLayer(
+                (clientCloset, sprite), LockVisualLayers.Lock, out var staticLock, false), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(staticLock!.Visible, Is.False,
+                    "the static lock should be hidden while the locker is open");
+                Assert.That(FindOverlay(out _), Is.False, "the overlay should be gone after the swing");
+            });
+        });
+
+        await Server.WaitPost(() => CloseStorage(closet));
+        await AssertLockFollowsSwing(closet);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientCloset = ToClientUid(closet);
+            var sprite = CComp<SpriteComponent>(clientCloset);
+            Assert.That(CEntMan.System<SpriteSystem>().TryGetLayer(
+                (clientCloset, sprite), LockVisualLayers.Lock, out var staticLock, false), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(staticLock!.Visible, Is.True,
+                    "the static lock should be visible again when the locker is closed");
+                Assert.That(FindOverlay(out _), Is.False, "the overlay should be gone after the swing");
+            });
+        });
+    }
+
+    private async Task AssertLockFollowsSwing(EntityUid closet)
+    {
+        var sawOverlay = false;
+        var sawFront = false;
+        var sawBack = false;
+
+        for (var i = 0; i < 20; i++)
+        {
+            await RunTicksSync(1);
+            var hasOverlay = false;
+
+            await Client.WaitAssertion(() =>
+            {
+                hasOverlay = FindOverlay(out var overlay);
+                if (!hasOverlay)
+                    return;
+
+                var clientCloset = ToClientUid(closet);
+                var sprite = CComp<SpriteComponent>(clientCloset);
+                var visuals = CComp<EntityStorageVisualsComponent>(clientCloset);
+                var spriteSystem = CEntMan.System<SpriteSystem>();
+                var overlaySprite = CComp<SpriteComponent>(overlay);
+
+                Assert.That(spriteSystem.TryGetLayer(
+                    (clientCloset, sprite), LockVisualLayers.Lock, out var staticLock, false), Is.True);
+                Assert.That(spriteSystem.TryGetLayer(
+                    (overlay, overlaySprite), 0, out var doorLayer, false), Is.True);
+                Assert.That(spriteSystem.TryGetLayer(
+                    (overlay, overlaySprite), 1, out var lockLayer, false), Is.True,
+                    "the overlay should have a lock layer");
+
+                var front = doorLayer!.State.Name == visuals.StateDoorClosed;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(staticLock!.Visible, Is.False,
+                        "the static lock layer must be hidden while the overlay animates");
+                    Assert.That(lockLayer!.Visible, Is.EqualTo(front),
+                        "the lock overlay must be visible only while the door's front is shown");
+                    Assert.That(lockLayer.State.Name, Is.EqualTo(staticLock.State.Name),
+                        "the lock overlay must use the locker's current lock state");
+                    Assert.That(lockLayer.ShaderPrototype, Is.EqualTo(staticLock.ShaderPrototype),
+                        "the lock overlay must keep the lock's unshaded shader");
+                    Assert.That(lockLayer.Color, Is.EqualTo(staticLock.Color));
+                    Assert.That(lockLayer.LocalMatrix.M11, Is.EqualTo(doorLayer.LocalMatrix.M11).Within(0.001f));
+                    Assert.That(lockLayer.LocalMatrix.M12, Is.EqualTo(doorLayer.LocalMatrix.M12).Within(0.001f));
+                    Assert.That(lockLayer.LocalMatrix.M21, Is.EqualTo(doorLayer.LocalMatrix.M21).Within(0.001f));
+                    Assert.That(lockLayer.LocalMatrix.M22, Is.EqualTo(doorLayer.LocalMatrix.M22).Within(0.001f));
+                    Assert.That(lockLayer.LocalMatrix.M31, Is.EqualTo(doorLayer.LocalMatrix.M31).Within(0.001f));
+                    Assert.That(lockLayer.LocalMatrix.M32, Is.EqualTo(doorLayer.LocalMatrix.M32).Within(0.001f));
+                });
+
+                if (front)
+                    sawFront = true;
+                else
+                    sawBack = true;
+            });
+
+            if (hasOverlay)
+                sawOverlay = true;
+            else if (sawOverlay)
+                break;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sawOverlay, Is.True, "the door overlay did not appear");
+            Assert.That(sawFront, Is.True, "the swing never showed the front of the door");
+            Assert.That(sawBack, Is.True, "the swing never showed the back of the door");
+        });
+    }
+
+    private async Task<EntityUid> SpawnCloset(string prototype = "ClosetEmergency")
     {
         await CreateTestMap();
 
@@ -267,7 +390,7 @@ public sealed class ClosetDoorAnimationLifecycleTest : GameTest
         {
             var player = ServerSession!.AttachedEntity!.Value;
             closet = SSpawnAtPosition(
-                "ClosetEmergency",
+                prototype,
                 SComp<TransformComponent>(player).Coordinates.Offset(new Vector2(1f, 0f)));
         });
 

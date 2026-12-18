@@ -79,6 +79,9 @@ public sealed class ClosetDoorAnimationTest : GameTest
                     "the overlay must use the static door's sprite/layer offset");
                 Assert.That(CEntMan.System<SpriteSystem>().TryGetLayer(
                     (overlay, overlaySprite), 0, out var overlayLayer, false), Is.True);
+                Assert.That(CEntMan.System<SpriteSystem>().TryGetLayer(
+                    (overlay, overlaySprite), 1, out _, false), Is.False,
+                    "closets without a lock layer should not get a lock overlay");
                 Assert.That(overlayLayer!.LocalMatrix.M22, Is.EqualTo(1f).Within(0.001f),
                     "the door must keep its full height while X is squashed");
                 Assert.That(overlayLayer.LocalMatrix.M21, Is.EqualTo(0f).Within(0.001f),
