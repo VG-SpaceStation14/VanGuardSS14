@@ -18,10 +18,9 @@ namespace Content.IntegrationTests.Tests._VanGuard.Weapons;
 [TestFixture]
 public sealed class RailgunPiercingTest : GameTest
 {
-    // These tests spawn living mobs on the shared test map. A fast-recycled pair can still carry
-    // deferred work from a previous test, which then surfaces during our teardown. Dirty = true
-    // forces the full recycle (FlushEntities + RestartRound) between tests, which removes that
-    // deferred work; a brand-new pair per test is not needed for this.
+    // These tests spawn living mobs on the shared test map, so use the full recycle (FlushEntities +
+    // RestartRound) between tests instead of a fast one to keep state from other fixtures out of
+    // their spawn/cleanup cycle.
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     [Test]
@@ -81,17 +80,22 @@ public sealed class RailgunPiercingTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
+            // The test map is a vacuum, so the mobs can take environmental blunt damage from barotrauma
+            // on a global timer that is not reset between tests. Compare against the off-path control
+            // rather than assuming the creatures start at zero damage.
+            var controlDamage = GetKineticDamage(control);
+
             Assert.That(SEntMan.EntityExists(bolt), Is.True,
                 "The bolt should still be flying right after the first hit");
 
             Assert.That(SEntMan.GetComponent<ProjectileComponent>(bolt).ProjectileSpent, Is.True,
                 "The bolt should be spent after hitting a creature");
 
-            Assert.That(GetKineticDamage(first), Is.GreaterThan(FixedPoint2.Zero),
+            Assert.That(GetKineticDamage(first), Is.GreaterThan(controlDamage),
                 "The first creature should be damaged by the railgun");
 
-            Assert.That(GetKineticDamage(second), Is.EqualTo(FixedPoint2.Zero),
-                "The second creature should not be damaged: the bolt does not penetrate creatures");
+            Assert.That(GetKineticDamage(second), Is.EqualTo(controlDamage),
+                "The second creature should only have the environmental damage of an untouched creature: the bolt does not penetrate creatures");
         });
 
         // Let the bolt fly out the rest of its lifetime: the spent bolt must not damage the second creature.
