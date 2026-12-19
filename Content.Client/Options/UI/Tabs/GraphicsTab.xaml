@@ -25,6 +25,9 @@
                 <CheckBox Name="ParallaxLowQualityCheckBox" Text="{Loc 'ui-options-parallax-low-quality'}" />
                 <CheckBox Name="AmbientOcclusionCheckBox" Text="{Loc 'ui-options-ambient-occlusion'}" />
                 <ui:OptionSlider Name="SharpnessSlider" Title="{Loc 'ui-options-sharpness'}" />
+                <!-- VG-Tweak Start: VanGuard bloom toggle. -->
+                <CheckBox Name="BloomEnabledCheckBox" Text="{Loc 'ui-options-bloom'}" />
+                <!-- VG-Tweak End -->
 
                 <!-- Interface -->
                 <Label Text="{Loc 'ui-options-interface-label'}" StyleClasses="LabelKeyText"/>
