@@ -1,3 +1,4 @@
+using Content.Shared.FixedPoint;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._VanGuard.Contamination;
@@ -27,18 +28,6 @@ public enum ContaminationPattern : byte
     Splash = 0,
     Smear,
     Soak,
-}
-
-/// <summary>
-/// Broad visual and gameplay stage of a stain, derived from its level.
-/// </summary>
-public enum ContaminationPhase : byte
-{
-    Clean = 0,
-    Spotted,
-    Patched,
-    Heavy,
-    Covered,
 }
 
 /// <summary>
@@ -123,5 +112,15 @@ public static class ContaminationRules
             <= 16 => 0.60f,
             _ => 0.45f,
         };
+    }
+
+    /// <summary>
+    /// Converts a contamination solution volume into the visual contamination level. This is the
+    /// inverse of the scaling used when reagents are written into the solution, so the visual
+    /// level and the actual reagent quantities never drift apart.
+    /// </summary>
+    public static float GetLevelForVolume(FixedPoint2 volume)
+    {
+        return Math.Clamp(volume.Float() / ContaminationComponent.VolumeToLevel, 0f, ContaminationComponent.MaxLevel);
     }
 }
