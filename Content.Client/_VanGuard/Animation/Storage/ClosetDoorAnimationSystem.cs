@@ -18,27 +18,33 @@ namespace Content.Client._VanGuard.Animation.Storage;
 /// Swinging door overlay for full-size closets, replacing their whole-sprite pulse.
 /// </summary>
 /// <remarks>
-/// State changes are handled in <see cref="FrameUpdate"/> after <see cref="AppearanceSystem"/> so the storage
-/// visualizer has already applied the new static door state before we hide it. That makes the hand-off from the
-/// static door to the overlay happen inside a single frame, without a frame where both (or the wrong one) are seen.
+/// Swings are started by <see cref="ClosetDoorSwingEvent"/>, which the server broadcasts to every client in PVS
+/// and which a predicting client handles locally (the same pattern as the item move animations). The static
+/// door state itself is still replicated by the storage appearance; we keep the static door hidden while the
+/// overlay is alive and restore it on finish. Running after <see cref="AppearanceSystem"/> lets us hide the static
+/// door after the visualizer has shown the new state, still before the frame is rendered.
 /// The swing is advanced once per rendered frame from absolute game time, so it is smooth at any frame rate and
 /// dropped frames do not accumulate error.
 /// </remarks>
-public sealed partial class ClosetDoorAnimationSystem : EntitySystem
+public sealed partial class ClosetDoorAnimationSystem : SharedClosetDoorAnimationSystem
 {
     private const string OverlayPrototype = "ClientsideClone";
     private const string FallbackBackState = "generic_back";
     private const float PixelsPerMeter = 32f;
 
-    [Dependency] private SharedAppearanceSystem _appearance = default!;
+    private static readonly TimeSpan DedupeWindow = TimeSpan.FromSeconds(1);
+
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SpriteTreeSystem _spriteTree = default!;
     [Dependency] private IGameTiming _timing = default!;
 
-    private readonly Dictionary<EntityUid, bool> _lastOpen = new();
     private readonly Dictionary<EntityUid, DoorAnimation> _animations = new();
+    private readonly Dictionary<EntityUid, DedupeState> _recent = new();
+    private readonly List<(EntityUid Closet, bool Opening)> _pendingSwings = new();
     private readonly List<EntityUid> _finished = new();
+    private readonly List<EntityUid> _recentCleanup = new();
+    private float _recentCleanupAccumulator;
 
     public override void Initialize()
     {
@@ -49,6 +55,7 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         // the frame is rendered.
         UpdatesAfter.Add(typeof(AppearanceSystem));
 
+        SubscribeNetworkEvent<ClosetDoorSwingEvent>(OnSwing);
         SubscribeLocalEvent<ClosetDoorAnimationComponent, ComponentShutdown>(OnShutdown);
     }
 
@@ -56,18 +63,48 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
     {
         base.FrameUpdate(frameTime);
 
-        var closets = EntityQueryEnumerator<ClosetDoorAnimationComponent, AppearanceComponent>();
-        while (closets.MoveNext(out var uid, out var door, out var appearance))
+        if (_recent.Count > 0)
         {
-            if (!door.Enabled)
-                continue;
+            _recentCleanupAccumulator += frameTime;
+            if (_recentCleanupAccumulator >= 1f)
+            {
+                _recentCleanupAccumulator = 0f;
+                _recentCleanup.Clear();
+                var cutoff = _timing.RealTime - DedupeWindow;
+                foreach (var (uid, state) in _recent)
+                {
+                    if (state.Time < cutoff)
+                        _recentCleanup.Add(uid);
+                }
 
-            if (!_lastOpen.ContainsKey(uid) && TryComp<EntityStorageComponent>(uid, out var storage))
-                _lastOpen[uid] = storage.Open;
-
-            if (_appearance.TryGetData(uid, StorageVisuals.Open, out bool open, appearance))
-                OnState(uid, open);
+                foreach (var uid in _recentCleanup)
+                    _recent.Remove(uid);
+            }
         }
+
+        // Swings queued by network events or local prediction start here. Starting in FrameUpdate gives the
+        // first rendered frame t = 0 (the closed/open end pose) instead of a fraction of a tick already advanced.
+        foreach (var (closet, opening) in _pendingSwings)
+        {
+            if (!Exists(closet) || !TryComp<ClosetDoorAnimationComponent>(closet, out var door)
+                || !door.Enabled || door.Duration <= 0f)
+            {
+                Finish(closet);
+                continue;
+            }
+
+            if (!TryComp<EntityStorageVisualsComponent>(closet, out var visuals)
+                || !TryComp<SpriteComponent>(closet, out var closetSprite))
+            {
+                continue;
+            }
+
+            var current = opening ? 0f : door.OpenAngle;
+            var target = opening ? door.OpenAngle : 0f;
+            StartAnimation(closet, visuals, closetSprite, door, current, target);
+        }
+
+        _pendingSwings.Clear();
 
         _finished.Clear();
         foreach (var (uid, animation) in _animations)
@@ -141,37 +178,60 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         return MathHelper.Lerp(fromAngle, toAngle, ComputeProgress(duration, startTime, now));
     }
 
-    private void OnState(EntityUid uid, bool open)
+    /// <summary>
+    /// Local prediction: the client's storage system just opened or closed the door, so play the swing now.
+    /// </summary>
+    protected override void Send(ClosetDoorSwingEvent ev)
     {
-        if (!_lastOpen.TryGetValue(uid, out var previous))
+        if (!_timing.IsFirstTimePredicted)
+            return;
+
+        HandleSwing(ev, predicted: true);
+    }
+
+    private void OnSwing(ClosetDoorSwingEvent ev)
+    {
+        if (!_timing.IsFirstTimePredicted)
+            return;
+
+        HandleSwing(ev, predicted: false);
+    }
+
+    private void HandleSwing(ClosetDoorSwingEvent ev, bool predicted)
+    {
+        if (!TryGetEntity(ev.Closet, out var closetEntity) || closetEntity == null)
+            return;
+
+        var closet = closetEntity.Value;
+        if (!Exists(closet) || TerminatingOrDeleted(closet) || IsPaused(closet))
+            return;
+
+        if (!TryComp<ClosetDoorAnimationComponent>(closet, out var door) || !door.Enabled || door.Duration <= 0f)
         {
-            _lastOpen[uid] = open;
+            Finish(closet);
             return;
         }
 
-        if (previous == open)
-            return;
-
-        _lastOpen[uid] = open;
-
-        if (!TryComp<ClosetDoorAnimationComponent>(uid, out var door) || !door.Enabled || door.Duration <= 0f)
+        if (!predicted && IsDuplicate(closet, ev.Opening))
         {
-            Finish(uid);
+            // Server echo of the local prediction that already played.
+            _recent.Remove(closet);
             return;
         }
 
-        if (!TryComp<EntityStorageVisualsComponent>(uid, out var visuals)
-            || !TryComp<SpriteComponent>(uid, out var closetSprite))
-        {
-            return;
-        }
+        _pendingSwings.Add((closet, ev.Opening));
 
-        // Match the source animation: opening always starts from the closed pose,
-        // closing always starts from the fully open pose.
-        var current = open ? 0f : door.OpenAngle;
-        var target = open ? door.OpenAngle : 0f;
+        // Only local predictions need an entry to suppress their server echo. Server-authoritative swings
+        // (including another player's action) have no local copy and must always animate.
+        if (predicted)
+            _recent[closet] = new DedupeState(ev.Opening, _timing.RealTime);
+    }
 
-        StartAnimation(uid, visuals, closetSprite, door, current, target);
+    private bool IsDuplicate(EntityUid closet, bool opening)
+    {
+        return _recent.TryGetValue(closet, out var previous)
+               && previous.Opening == opening
+               && _timing.RealTime - previous.Time < DedupeWindow;
     }
 
     private void StartAnimation(
@@ -401,14 +461,25 @@ public sealed partial class ClosetDoorAnimationSystem : EntitySystem
         _sprite.LayerSetColor((uid, sprite), StorageVisualLayers.Door, animation.OriginalDoorColor);
 
         if (animation.LockSourceLayer != null)
-            _sprite.LayerSetVisible((uid, sprite), LockVisualLayers.Lock, animation.LockTargetVisible);
+        {
+            // The lock layer target follows the storage open state. Read it at finish time instead of
+            // relying on the target captured when the swing began: with the swing event the appearance
+            // update (which is what the lock visualizer reacts to) can be processed after the event.
+            var lockVisible = animation.LockTargetVisible;
+            if (TryComp<EntityStorageComponent>(uid, out var storage))
+                lockVisible = !storage.Open;
+
+            _sprite.LayerSetVisible((uid, sprite), LockVisualLayers.Lock, lockVisible);
+        }
     }
 
     private void OnShutdown(EntityUid uid, ClosetDoorAnimationComponent component, ComponentShutdown args)
     {
         Finish(uid);
-        _lastOpen.Remove(uid);
+        _recent.Remove(uid);
     }
+
+    private readonly record struct DedupeState(bool Opening, TimeSpan Time);
 
     private sealed class DoorAnimation
     {

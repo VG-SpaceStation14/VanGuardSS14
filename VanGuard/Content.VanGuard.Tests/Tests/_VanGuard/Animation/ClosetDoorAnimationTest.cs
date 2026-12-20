@@ -7,6 +7,7 @@ using Content.Shared.Storage;
 using Content.Shared.Storage.Components;
 using Content.IntegrationTests.Fixtures;
 using Robust.Client.GameObjects;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using ContentDrawDepth = Content.Shared.DrawDepth.DrawDepth;
 
@@ -293,6 +294,50 @@ public sealed class ClosetDoorAnimationTest : GameTest
         }
 
         Assert.That(sawOverlay, Is.True, $"opening animation missing for {prototype}");
+    }
+
+    [Test]
+    public async Task OpenSoundIsBroadcastThroughPredictedAudio()
+    {
+        await CreateTestMap();
+
+        EntityUid closet = default;
+        EntityUid opener = default;
+
+        await Server.WaitPost(() =>
+        {
+            var player = ServerSession!.AttachedEntity!.Value;
+            var coords = SComp<TransformComponent>(player).Coordinates;
+            closet = SSpawnAtPosition("ClosetTool", coords.Offset(new Vector2(1f, 0f)));
+            opener = SSpawnAtPosition("IntegrationTestMarker", coords.Offset(new Vector2(-1f, 0f)));
+        });
+
+        await RunTicksSync(5);
+
+        await Server.WaitPost(() =>
+        {
+            var storage = SComp<EntityStorageComponent>(closet);
+            SEntMan.System<EntityStorageSystem>().OpenStorage((closet, storage), opener);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var found = false;
+            var query = SEntMan.EntityQueryEnumerator<AudioComponent>();
+            while (query.MoveNext(out _, out var audio))
+            {
+                if (audio.ExcludedEntity != opener)
+                    continue;
+
+                found = true;
+                break;
+            }
+
+            Assert.That(found, Is.True,
+                "the open sound must go through the predicted-audio broadcast so other clients hear it");
+        });
+
+        await RunTicksSync(30);
     }
 
     private bool FindOverlay(out EntityUid overlay)
