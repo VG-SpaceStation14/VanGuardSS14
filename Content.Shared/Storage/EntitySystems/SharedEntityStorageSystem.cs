@@ -16,6 +16,7 @@ using Content.Shared.Wall;
 using Content.Shared.Whitelist;
 // VG-Tweak Start
 using Content.Shared._VanGuard.Animation.ItemMove;
+using Content.Shared._VanGuard.Animation.Storage;
 // VG-Tweak End
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
@@ -46,6 +47,7 @@ public abstract partial class SharedEntityStorageSystem : EntitySystem
     [Dependency] private ActionBlockerSystem _actionBlocker = default!;
     // VG-Tweak Start
     [Dependency] private SharedItemMoveAnimationSystem _itemAnimations = default!;
+    [Dependency] private SharedClosetDoorAnimationSystem _closetDoorAnimations = default!;
     // VG-Tweak End
 
     public const string ContainerName = "entity_storage";
@@ -243,7 +245,8 @@ public abstract partial class SharedEntityStorageSystem : EntitySystem
         Dirty(target);
         EmptyContents(target, target.Comp);
         ModifyComponents(target, target.Comp);
-        _audio.PlayLocal(target.Comp.OpenSound, target, user);
+        _audio.PlayPredicted(target.Comp.OpenSound, target, user);
+        _closetDoorAnimations.Play(target.Owner, opening: true);
         ReleaseGas(target, target.Comp);
         var afterev = new StorageAfterOpenEvent(user);
         RaiseLocalEvent(target, ref afterev);
@@ -295,7 +298,8 @@ public abstract partial class SharedEntityStorageSystem : EntitySystem
             TakeGas(target, target.Comp);
 
         ModifyComponents(target, target.Comp);
-        _audio.PlayLocal(target.Comp.CloseSound, target, user);
+        _audio.PlayPredicted(target.Comp.CloseSound, target, user);
+        _closetDoorAnimations.Play(target.Owner, opening: false);
 
         var afterev = new StorageAfterCloseEvent(user);
         RaiseLocalEvent(target, ref afterev);
