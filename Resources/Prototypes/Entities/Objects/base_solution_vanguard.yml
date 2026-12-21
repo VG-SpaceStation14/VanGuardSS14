@@ -1,0 +1,13 @@
+- type: entity
+  parent: Solution
+  id: SolutionContamination # The chemistry of a stain sitting on an item, a garment or a body.
+  categories: [ HideSpawnMenu ]
+  name: solution
+  components:
+  - type: Solution
+    id: contamination
+    solution:
+      # A fully stained surface holds 50 units of reagent (see ContaminationComponent.VolumeToLevel),
+      # so the headroom above that lets a wash mix in the cleaning reagent without overflowing.
+      maxVol: 800
+      canReact: true

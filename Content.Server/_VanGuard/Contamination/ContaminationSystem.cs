@@ -1,18 +1,25 @@
 using System.Linq;
 using Content.Shared._VanGuard.Contamination;
-using Content.Shared.Chemistry.Components;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Chemistry.Components.SolutionManager;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage;
-using Content.Shared.Weapons.Melee.Events;
+using Content.Shared.FixedPoint;
+using Content.Shared.Forensics;
+using Content.Shared.Forensics.Components;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory;
 using Content.Shared.Item;
+using Content.Shared.Popups;
+using Content.Shared.StepTrigger.Systems;
+using Content.Shared.Weapons.Melee.Events;
+using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -20,15 +27,17 @@ namespace Content.Server._VanGuard.Contamination;
 
 /// <summary>
 /// Applies grime from the world: splashes of non-water reagents, contact with dirty objects and the
-/// entity's own bleeding.
+/// entity's own bleeding. All chemistry work goes through the standard
+/// <see cref="SharedSolutionContainerSystem"/> so the contamination reacts like a real solution.
 /// </summary>
-/// <remarks>
-/// The handler is anchored on <see cref="ContaminationComponent"/> rather than on
-/// <see cref="ReactiveComponent"/>: the reactive event already has an owner in the shared effects
-/// system, and an entity may only have a single subscription per component and event.
-/// </remarks>
 public sealed partial class ContaminationSystem : SharedContaminationSystem
 {
+    /// <summary>
+    /// The prototype of the solution that holds the chemistry of a stain. It carries the
+    /// <c>contamination</c> id, the capacity and the reaction flag.
+    /// </summary>
+    public static readonly EntProtoId ContaminationSolutionPrototype = "SolutionContamination";
+
     /// <summary>
     /// Reagents that clean instead of staining. Everything else leaves a stain.
     /// </summary>
@@ -59,6 +68,7 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private IGameTiming _timing = default!;
 
     public override void Initialize()
@@ -68,18 +78,19 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
         SubscribeLocalEvent<ContaminationComponent, ReactionEntityEvent>(OnReaction);
         SubscribeLocalEvent<ItemComponent, ReactionEntityEvent>(OnItemReaction);
         SubscribeLocalEvent<ContaminationComponent, ContactInteractionEvent>(OnContact);
-        SubscribeLocalEvent<ContaminationComponent, SolutionChangedEvent>(OnBloodChanged);
+        SubscribeLocalEvent<ContaminationComponent, SolutionChangedEvent>(OnSolutionChanged);
         SubscribeLocalEvent<ItemComponent, MeleeHitEvent>(OnWeaponMeleeHit);
         SubscribeLocalEvent<ContaminationComponent, MeleeHitEvent>(OnBodyMeleeHit);
     }
 
     /// <summary>
     /// Being splashed with something that is not water stains the entity, its clothing and whatever it
-    /// is holding.
+    /// is holding. Items are handled by <see cref="OnItemReaction"/> because they may not have a
+    /// <see cref="ContaminationComponent"/> until the splash gives them one.
     /// </summary>
     private void OnReaction(Entity<ContaminationComponent> ent, ref ReactionEntityEvent args)
     {
-        // Items are handled through ItemComponent below, so an already stained item is not stained twice.
+        // Items are handled by OnItemReaction, so an already stained item is not stained twice.
         if (HasComp<ItemComponent>(ent.Owner))
             return;
 
@@ -97,22 +108,39 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
 
     private void ApplySplash(EntityUid target, ref ReactionEntityEvent args)
     {
-        if (args.Method != ReactionMethod.Touch || CleanReagents.Contains(args.Reagent.ID))
+        if (args.Method != ReactionMethod.Touch)
             return;
+
+        var amount = args.ReagentQuantity.Quantity.Float();
+
+        // Water and other clean agents wash a stain instead of adding one. The cleaner is mixed
+        // into the contamination solution and the standard chemistry pipeline runs over the mix,
+        // so any chemical on the stain reacts with the cleaner exactly as its reaction prototype
+        // describes.
+        if (CleanReagents.Contains(args.Reagent.ID))
+        {
+            if (HasComp<ContaminationComponent>(target) && amount > 0f)
+                TryWashWithReagent(
+                    (target, (ContaminationComponent?) null),
+                    amount * 0.04f,
+                    args.Reagent.ID,
+                    args.ReagentQuantity.Quantity);
+            return;
+        }
 
         var color = args.Reagent.SubstanceColor;
         if (color.A <= 0f || !CanBeContaminated(target))
             return;
 
         var contamination = EnsureComp<ContaminationComponent>(target);
-        var amount = MathF.Min(
-            args.ReagentQuantity.Quantity.Float() * contamination.ContaminationPerUnit,
+        var stainAmount = MathF.Min(
+            amount * contamination.ContaminationPerUnit,
             contamination.MaxPickupPerContact);
 
         var dna = GetDna(args.ReagentQuantity);
-        Stain(target, amount, color, args.Reagent.ID, dna, ContaminationPattern.Splash);
-        StainEquipment(target, amount * 0.6f, color, args.Reagent.ID, dna, ContaminationPattern.Splash);
-        StainHeld(target, amount * 0.5f, color, args.Reagent.ID, dna, ContaminationPattern.Splash);
+        Stain(target, stainAmount, color, args.Reagent.ID, dna, ContaminationPattern.Splash);
+        StainEquipment(target, stainAmount * 0.6f, color, args.Reagent.ID, dna, ContaminationPattern.Splash);
+        StainHeld(target, stainAmount * 0.5f, color, args.Reagent.ID, dna, ContaminationPattern.Splash);
     }
 
     /// <summary>
@@ -164,13 +192,46 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     }
 
     /// <summary>
+    /// Mirrors the underlying solution back into the visual state whenever the chemistry system
+    /// mutates it. Reactions such as potassium + water change the reagent set, so the broadcast
+    /// <see cref="Reagents"/> list has to stay in sync.
+    /// </summary>
+    /// <remarks>
+    /// The event fires on the entity that owns the solution, and an entity can own more than one:
+    /// the contamination solution as well as the bloodstream. The id of the solution tells them
+    /// apart.
+    /// </remarks>
+    private void OnSolutionChanged(Entity<ContaminationComponent> ent, ref SolutionChangedEvent args)
+    {
+        // The contamination solution itself changed: mirror it into the visual state.
+        if (args.Solution.Comp.Id == ContaminationComponent.SolutionId)
+        {
+            SyncLevelFromSolution(ent, args.Solution.Comp.Solution.Volume);
+            SyncReagentsFromSolution(ent);
+
+            if (args.Solution.Comp.Solution.Volume <= FixedPoint2.Zero)
+                ent.Comp.Phase = ContaminationPhase.Clean;
+
+            Dirty(ent.Owner, ent.Comp);
+            return;
+        }
+
+        // The bloodstream changed: a bleeding wearer slowly soaks their clothing in blood. The
+        // trigger is the temporary blood solution, which is where the bloodstream puts new blood.
+        if (args.Solution.Comp.Id == BloodstreamComponent.DefaultBloodTemporarySolutionName)
+            ApplyBleedStain(ent);
+    }
+
+    /// <summary>
     /// Bleeding slowly soaks the wearer's clothing in blood.
     /// </summary>
-    private void OnBloodChanged(Entity<ContaminationComponent> ent, ref SolutionChangedEvent args)
+    /// <remarks>
+    /// The trigger is the temporary blood solution changing: that is the solution the bloodstream
+    /// pushes new blood into, so every time it changes the wearer has bled a little. The blood that
+    /// actually ends up on the clothing comes from the main blood solution.
+    /// </remarks>
+    private void ApplyBleedStain(Entity<ContaminationComponent> ent)
     {
-        if (args.Solution.Comp.Id != BloodstreamComponent.DefaultBloodTemporarySolutionName)
-            return;
-
         if (!TryComp<BloodstreamComponent>(ent.Owner, out var blood) || blood.BleedAmount <= 0f)
             return;
 
@@ -313,6 +374,155 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
 
         var contamination = EnsureComp<ContaminationComponent>(target);
         TryExposeContamination((target, contamination), amount, color, reagent, dna, pattern);
+    }
+
+    /// <summary>
+    /// Routes a reagent addition through the standard chemistry system. The contamination solution
+    /// is created on demand on the entity (no separate child entity, no
+    /// <see cref="SolutionManagerComponent"/> overhead), so adding it triggers
+    /// <see cref="SharedSolutionContainerSystem.UpdateChemicals"/> and the standard reaction
+    /// pipeline runs automatically.
+    /// </summary>
+    protected override void AddReagentToSolution(
+        EntityUid uid,
+        ProtoId<ReagentPrototype> reagent,
+        float amount,
+        IReadOnlyCollection<string>? dna = null)
+    {
+        // Translate the visual contamination amount into the actual reagent units that go into the
+        // underlying solution. The ratio is set so a freshly stained item can show the chemistry
+        // pipeline in action without flooding the solution beyond <see cref="ContaminationComponent.MaxLevel"/>.
+        var reagentAmount = FixedPoint2.New(amount * ContaminationComponent.VolumeToLevel);
+        if (reagentAmount <= FixedPoint2.Zero)
+            return;
+
+        var solution = EnsureContaminationSolution(uid);
+        if (solution == null)
+            return;
+
+        // Remember the child solution entity so other systems (and our own event handlers) can
+        // reach the chemistry bookkeeping without re-resolving it.
+        if (TryComp<ContaminationComponent>(uid, out var contamination))
+            contamination.Solution = solution;
+
+        var add = new Solution();
+        if (dna is { Count: > 0 })
+        {
+            // Only the first DNA strand is encoded so a stain from a single source keeps its
+            // evidence. Multiple strands on the same reagent would collide, and the visual stain
+            // already aggregates DNA in <see cref="ContaminationComponent.Dna"/>.
+            var strand = dna.First();
+            add.AddReagent(
+                new ReagentId(reagent, new List<ReagentData> { new DnaData { DNA = strand } }),
+                reagentAmount);
+        }
+        else
+        {
+            add.AddReagent(reagent, reagentAmount);
+        }
+
+        _solutions.AddSolution(solution.Value, add);
+    }
+
+    /// <summary>
+    /// Creates the contamination solution on the entity if it does not already have one. Returns
+    /// null when the entity is no longer alive.
+    /// </summary>
+    /// <remarks>
+    /// The solution lives on a child entity inside the entity's solution container, the same way
+    /// the bloodstream, a towel's soak or a backpack's contents do. It is spawned from the
+    /// <c>SolutionContamination</c> prototype, which already carries the <c>contamination</c> id, the
+    /// capacity and the reaction flag, so nothing about it has to be patched up at runtime.
+    /// </remarks>
+    private Entity<SolutionComponent>? EnsureContaminationSolution(EntityUid uid)
+    {
+        if (!Exists(uid) || TerminatingOrDeleted(uid))
+            return null;
+
+        // Already there? Then nothing to do.
+        Entity<SolutionComponent>? solution = null;
+        if (TryComp<SolutionManagerComponent>(uid, out var manager)
+            && _solutions.TryGetSolution((uid, manager), ContaminationComponent.SolutionId, out var existing, out _))
+        {
+            solution = existing;
+        }
+        else
+        {
+            EnsureComp<SolutionManagerComponent>(uid);
+
+            var container = _container.EnsureContainer<Container>(
+                uid,
+                SolutionManagerComponent.DefaultContainerId,
+                out _);
+
+            // Spawning from the prototype gives the solution its id, capacity and reaction flag
+            // without touching them afterwards.
+            solution = _solutions.CreateSolution(ContaminationSolutionPrototype, container);
+        }
+
+        return solution;
+    }
+
+    /// <summary>
+    /// Mirrors the reagent list and DNA from the underlying solution back onto the component. The
+    /// reaction pipeline can swap reagents in and out (for example potassium becomes potassium
+    /// hydroxide and hydrogen), so the broadcast reagent list has to be rebuilt from the actual
+    /// solution contents rather than from the add-side bookkeeping.
+    /// </summary>
+    private void SyncReagentsFromSolution(Entity<ContaminationComponent> ent)
+    {
+        Solution? solution = null;
+        if (ent.Comp.Solution is { } child)
+        {
+            solution = child.Comp.Solution;
+        }
+        else if (TryComp<SolutionComponent>(ent.Owner, out var direct)
+                 && direct.Id == ContaminationComponent.SolutionId)
+        {
+            solution = direct.Solution;
+        }
+
+        if (solution == null)
+        {
+            ent.Comp.Reagents.Clear();
+            return;
+        }
+
+        var previousDna = new HashSet<string>(ent.Comp.Dna);
+        ent.Comp.Reagents.Clear();
+        ent.Comp.Dna.Clear();
+
+        foreach (var quantity in solution.Contents)
+        {
+            ent.Comp.Reagents.Add(quantity.Reagent.Prototype);
+
+            if (quantity.Reagent.Data is not { } data)
+                continue;
+
+            foreach (var reagentData in data)
+            {
+                if (reagentData is not DnaData dnaData || string.IsNullOrEmpty(dnaData.DNA))
+                    continue;
+
+                ent.Comp.Dna.Add(dnaData.DNA);
+            }
+        }
+
+        // DNA may have been washed off, in which case the forensic mirror needs to forget it.
+        if (previousDna.Count != ent.Comp.Dna.Count || !previousDna.SetEquals(ent.Comp.Dna))
+        {
+            if (TryComp<ForensicsComponent>(ent.Owner, out var forensics))
+            {
+                var changed = false;
+                foreach (var strand in previousDna)
+                {
+                    if (!ent.Comp.Dna.Contains(strand) && forensics.DNAs.Remove(strand))
+                        changed = true;
+                }
+                if (changed)
+                    Dirty(ent.Owner, forensics);
+            }
+        }
     }
 
     private static List<string>? GetDna(ReagentQuantity quantity)

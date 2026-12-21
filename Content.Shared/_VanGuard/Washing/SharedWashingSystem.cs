@@ -3,7 +3,10 @@ using Content.Shared._VanGuard.Footprints;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Reagent;
+using Content.Shared.FixedPoint;
 using Robust.Shared.Containers;
+using Robust.Shared.Prototypes;
 using Content.Shared.Inventory;
 
 namespace Content.Shared._VanGuard.Washing;
@@ -18,6 +21,11 @@ namespace Content.Shared._VanGuard.Washing;
 /// </remarks>
 public abstract partial class SharedWashingSystem : EntitySystem
 {
+    /// <summary>
+    /// The reagent the washing stations and showers work with.
+    /// </summary>
+    private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
+
     /// <summary>
     /// Slots that get washed together with the wearer. This includes carried gear such as a backpack
     /// or belt, because those surfaces are stained by the same dirty environment.
@@ -38,6 +46,12 @@ public abstract partial class SharedWashingSystem : EntitySystem
     /// <param name="wetness">Wetness to add.</param>
     /// <param name="contamination">Contamination to rinse off.</param>
     /// <param name="washEquipment">Whether worn clothing is washed as well.</param>
+    /// <remarks>
+    /// A shower and a washing machine both work with water, so the water is put into the
+    /// contamination solution and the standard chemistry pipeline runs over it. That way a reagent
+    /// on the stain reacts with the water exactly as its reaction prototype describes, instead of
+    /// simply vanishing.
+    /// </remarks>
     public void Wash(EntityUid target, float wetness, float contamination, bool washEquipment = true)
     {
         if (wetness > 0f)
@@ -45,7 +59,7 @@ public abstract partial class SharedWashingSystem : EntitySystem
 
         if (contamination > 0f)
         {
-            _contamination.TryWash((target, (ContaminationComponent?) null), contamination);
+            WashWithWater(target, contamination);
             WashFeet(target, contamination);
             WashHands(target, contamination);
 
@@ -59,6 +73,18 @@ public abstract partial class SharedWashingSystem : EntitySystem
         // footprint emitter lives on the wearer, not on the item, so its reservoir is cleared here.
         if (_container.TryGetContainingContainer(target, out var container) && container.Owner != target)
             ClearFootprintLiquids(container.Owner);
+    }
+
+    /// <summary>
+    /// Rinses contamination off the entity with water.
+    /// </summary>
+    private void WashWithWater(EntityUid target, float contamination)
+    {
+        _contamination.TryWashWithReagent(
+            (target, (ContaminationComponent?) null),
+            contamination,
+            WaterReagent,
+            FixedPoint2.New(contamination * ContaminationComponent.VolumeToLevel));
     }
 
     /// <summary>
@@ -94,7 +120,11 @@ public abstract partial class SharedWashingSystem : EntitySystem
             if (!_inventory.TryGetSlotEntity(wearer, slot, out var item))
                 continue;
 
-            _contamination.TryWash((item.Value, (ContaminationComponent?) null), amount);
+            _contamination.TryWashWithReagent(
+                (item.Value, (ContaminationComponent?) null),
+                amount,
+                WaterReagent,
+                FixedPoint2.New(amount * ContaminationComponent.VolumeToLevel));
         }
     }
 
