@@ -19,6 +19,7 @@ using Content.Shared.Item;
 using Content.Shared.Popups;
 using Content.Shared.StepTrigger.Systems;
 using Content.Shared.Weapons.Melee.Events;
+using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -31,6 +32,12 @@ namespace Content.Server._VanGuard.Contamination;
 /// </summary>
 public sealed partial class ContaminationSystem : SharedContaminationSystem
 {
+    /// <summary>
+    /// The prototype of the solution that holds the chemistry of a stain. It carries the
+    /// <c>contamination</c> id, the capacity and the reaction flag.
+    /// </summary>
+    public static readonly EntProtoId ContaminationSolutionPrototype = "SolutionContamination";
+
     /// <summary>
     /// Reagents that clean instead of staining. Everything else leaves a stain.
     /// </summary>
@@ -61,6 +68,7 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private SharedSolutionContainerSystem _solutions = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private IGameTiming _timing = default!;
 
     public override void Initialize()
@@ -70,8 +78,7 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
         SubscribeLocalEvent<ContaminationComponent, ReactionEntityEvent>(OnReaction);
         SubscribeLocalEvent<ItemComponent, ReactionEntityEvent>(OnItemReaction);
         SubscribeLocalEvent<ContaminationComponent, ContactInteractionEvent>(OnContact);
-        SubscribeLocalEvent<ContaminationComponent, SolutionChangedEvent>(OnParentSolutionChanged);
-        SubscribeLocalEvent<ContaminationComponent, StepTriggeredOffEvent>(OnSteppedOut);
+        SubscribeLocalEvent<ContaminationComponent, SolutionChangedEvent>(OnSolutionChanged);
         SubscribeLocalEvent<ItemComponent, MeleeHitEvent>(OnWeaponMeleeHit);
         SubscribeLocalEvent<ContaminationComponent, MeleeHitEvent>(OnBodyMeleeHit);
     }
@@ -106,13 +113,18 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
 
         var amount = args.ReagentQuantity.Quantity.Float();
 
-        // Water and other clean agents wash a stain instead of adding one. The wash goes through
-        // the standard chemistry path so any chemical present on the entity reacts with the water
-        // before the diluted residue is split off.
+        // Water and other clean agents wash a stain instead of adding one. The cleaner is mixed
+        // into the contamination solution and the standard chemistry pipeline runs over the mix,
+        // so any chemical on the stain reacts with the cleaner exactly as its reaction prototype
+        // describes.
         if (CleanReagents.Contains(args.Reagent.ID))
         {
             if (HasComp<ContaminationComponent>(target) && amount > 0f)
-                TryWash((target, (ContaminationComponent?) null), amount * 0.04f);
+                TryWashWithReagent(
+                    (target, (ContaminationComponent?) null),
+                    amount * 0.04f,
+                    args.Reagent.ID,
+                    args.ReagentQuantity.Quantity);
             return;
         }
 
@@ -185,36 +197,63 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     /// <see cref="Reagents"/> list has to stay in sync.
     /// </summary>
     /// <remarks>
-    /// The contamination solution lives on a child entity managed by
-    /// <see cref="SolutionManagerComponent"/>. The <see cref="SolutionChangedEvent"/> therefore fires
-    /// on the child, not the contaminated item itself. We use
-    /// <see cref="ContainedSolutionComponent"/> to subscribe to events on the child and walk back to
-    /// the contaminated item.
+    /// The event fires on the entity that owns the solution, and an entity can own more than one:
+    /// the contamination solution as well as the bloodstream. The id of the solution tells them
+    /// apart.
     /// </remarks>
-    private void OnParentSolutionChanged(Entity<ContaminationComponent> ent, ref SolutionChangedEvent args)
+    private void OnSolutionChanged(Entity<ContaminationComponent> ent, ref SolutionChangedEvent args)
     {
-        if (args.Solution.Comp.Id != ContaminationComponent.SolutionId)
+        // The contamination solution itself changed: mirror it into the visual state.
+        if (args.Solution.Comp.Id == ContaminationComponent.SolutionId)
+        {
+            SyncLevelFromSolution(ent, args.Solution.Comp.Solution.Volume);
+            SyncReagentsFromSolution(ent);
+
+            if (args.Solution.Comp.Solution.Volume <= FixedPoint2.Zero)
+                ent.Comp.Phase = ContaminationPhase.Clean;
+
+            Dirty(ent.Owner, ent.Comp);
             return;
+        }
 
-        SyncLevelFromSolution(ent, args.Solution.Comp.Solution.Volume);
-        SyncReagentsFromSolution(ent);
-
-        if (args.Solution.Comp.Solution.Volume <= FixedPoint2.Zero)
-            ent.Comp.Phase = ContaminationPhase.Clean;
-
-        Dirty(ent.Owner, ent.Comp);
+        // The bloodstream changed: a bleeding wearer slowly soaks their clothing in blood. The
+        // trigger is the temporary blood solution, which is where the bloodstream puts new blood.
+        if (args.Solution.Comp.Id == BloodstreamComponent.DefaultBloodTemporarySolutionName)
+            ApplyBleedStain(ent);
     }
 
     /// <summary>
-    /// Stepping out of a puddle does not by itself stain the wearer — the puddle contact system
-    /// already handles that — but a player who has a chemical in their contamination solution must
-    /// still smear it back onto the puddle when they leave. This is the contact path for the
-    /// carrier solution.
+    /// Bleeding slowly soaks the wearer's clothing in blood.
     /// </summary>
-    private void OnSteppedOut(Entity<ContaminationComponent> ent, ref StepTriggeredOffEvent args)
+    /// <remarks>
+    /// The trigger is the temporary blood solution changing: that is the solution the bloodstream
+    /// pushes new blood into, so every time it changes the wearer has bled a little. The blood that
+    /// actually ends up on the clothing comes from the main blood solution.
+    /// </remarks>
+    private void ApplyBleedStain(Entity<ContaminationComponent> ent)
     {
-        // The standard puddle system already drips the carrier solution back onto the floor when
-        // the entity walks. We only need to make sure the contamination system is aware of it.
+        if (!TryComp<BloodstreamComponent>(ent.Owner, out var blood) || blood.BleedAmount <= 0f)
+            return;
+
+        var now = _timing.CurTime;
+        if (now < ent.Comp.NextBleedStain)
+            return;
+
+        ent.Comp.NextBleedStain = now + BleedStainInterval;
+
+        if (!_solutions.ResolveSolution(ent.Owner, blood.BloodSolutionName, ref blood.BloodSolution, out var solution))
+            return;
+
+        if (solution.Contents.Count == 0)
+            return;
+
+        var color = solution.GetColor(ProtoMan);
+        var reagent = solution.Contents[0].Reagent.Prototype;
+        var dna = GetSolutionDna(solution);
+
+        // A slight bleed leaves a little blood; a serious one soaks through much faster.
+        var amount = MathF.Min(0.03f + blood.BleedAmount * 0.015f, 0.12f);
+        StainEquipment(ent.Owner, amount, color, reagent, dna, ContaminationPattern.Soak);
     }
 
     /// <summary>
@@ -389,41 +428,36 @@ public sealed partial class ContaminationSystem : SharedContaminationSystem
     /// Creates the contamination solution on the entity if it does not already have one. Returns
     /// null when the entity is no longer alive.
     /// </summary>
+    /// <remarks>
+    /// The solution lives on a child entity inside the entity's solution container, the same way
+    /// the bloodstream, a towel's soak or a backpack's contents do. It is spawned from the
+    /// <c>SolutionContamination</c> prototype, which already carries the <c>contamination</c> id, the
+    /// capacity and the reaction flag, so nothing about it has to be patched up at runtime.
+    /// </remarks>
     private Entity<SolutionComponent>? EnsureContaminationSolution(EntityUid uid)
     {
         if (!Exists(uid) || TerminatingOrDeleted(uid))
             return null;
 
-        // EnsureSolution returns true when the entity already has a solution with this id; false
-        // when it had to create one. Either way the out parameter is filled, and we configure the
-        // capacity and reaction flag on a freshly-created solution.
-        //
-        // The string-based lookup is the only way to address a solution by name through the
-        // standard API, so the obsolete attribute is suppressed here on purpose. The alternative
-        // would be a bespoke solution entity of our own, which is exactly the parallel storage
-        // this change is meant to get rid of.
-#pragma warning disable CS0618
-        var existed = _solutions.EnsureSolution(uid, ContaminationComponent.SolutionId, out var solution);
-#pragma warning restore CS0618
-
-        if (!existed)
+        // Already there? Then nothing to do.
+        Entity<SolutionComponent>? solution = null;
+        if (TryComp<SolutionManagerComponent>(uid, out var manager)
+            && _solutions.TryGetSolution((uid, manager), ContaminationComponent.SolutionId, out var existing, out _))
         {
-            // The solution lives on a child entity managed by a SolutionManagerComponent (the same
-            // pattern towels and bloodstream use). The capacity is set generously above the
-            // per-level mapping so a wash can mix in enough water for reactions to run and still
-            // have headroom for a second splash before the solution is forced to overflow.
+            solution = existing;
+        }
+        else
+        {
             EnsureComp<SolutionManagerComponent>(uid);
 
-            solution.Comp.Solution.MaxVolume = FixedPoint2.New(ContaminationComponent.VolumeToLevel * 16);
-            solution.Comp.Solution.CanReact = true;
-            _solutions.UpdateChemicals(solution);
-        }
-        else if (!solution.Comp.Solution.CanReact)
-        {
-            solution.Comp.Solution.CanReact = true;
-            solution.Comp.Solution.MaxVolume = FixedPoint2.Max(
-                solution.Comp.Solution.MaxVolume,
-                FixedPoint2.New(ContaminationComponent.VolumeToLevel * 16));
+            var container = _container.EnsureContainer<Container>(
+                uid,
+                SolutionManagerComponent.DefaultContainerId,
+                out _);
+
+            // Spawning from the prototype gives the solution its id, capacity and reaction flag
+            // without touching them afterwards.
+            solution = _solutions.CreateSolution(ContaminationSolutionPrototype, container);
         }
 
         return solution;
