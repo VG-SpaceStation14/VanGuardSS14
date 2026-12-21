@@ -49,20 +49,20 @@ public sealed partial class ContaminationComponent : Component
     /// Surface material of the entity. Determines how readily the entity soaks up a stain, how
     /// easily it gives it off and how fast it washes.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public ContaminationSurfaceKind Surface = ContaminationSurfaceKind.Unknown;
 
     /// <summary>
     /// How the most recent stain was applied. Drives the shader and the way the stain fades.
     /// </summary>
-    [DataField]
-    public ContaminationPattern Pattern = ContaminationPattern.Splash;
+    [DataField, AutoNetworkedField]
+    public ContaminationPattern Pattern = ContaminationPattern.Soak;
 
     /// <summary>
     /// Stable random seed used by the visual stain shader. Set on first contact so a piece of
     /// clothing that has been wiped down several times does not show the same pattern every time.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public int PatternSeed = -1;
 
     /// <summary>
@@ -122,9 +122,13 @@ public sealed partial class ContaminationComponent : Component
     /// <remarks>
     /// Purely cosmetic. The actual colour reactions of the chemistry system live in the
     /// underlying <see cref="Solution"/>.
+    /// <para>
+    /// Networked because the client renders the stain from it. Without the network field the
+    /// client would keep the default colour and every stain would look the same.
+    /// </para>
     /// </remarks>
-    [DataField]
-    public Color StainColor = Color.Black;
+    [DataField, AutoNetworkedField]
+    public Color StainColor = Color.Gray;
 
     /// <summary>
     /// Colour sampled on the palms. Cosmetic.
@@ -193,7 +197,7 @@ public sealed partial class ContaminationComponent : Component
     /// that triggered the effect into the contamination units the wash API expects.
     /// </summary>
     [DataField]
-    public float WashPerUnit = 0.04f;
+    public float WashPerUnit = 0.05f;
 }
 
 /// <summary>
