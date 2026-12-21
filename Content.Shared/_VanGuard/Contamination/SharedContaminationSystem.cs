@@ -113,12 +113,6 @@ public abstract partial class SharedContaminationSystem : EntitySystem
     /// </summary>
     public const float VolumeToLevel = ContaminationComponent.VolumeToLevel;
 
-    /// <summary>
-    /// The reagent used for cleaning. Water is what the wash systems supply, and it is also the
-    /// reagent that drives the most common reactions on a stained surface.
-    /// </summary>
-    public static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
-
     public override void Initialize()
     {
         base.Initialize();
@@ -619,14 +613,18 @@ public abstract partial class SharedContaminationSystem : EntitySystem
     }
 
     /// <summary>
-    /// Washes contamination off an entity. <paramref name="amount"/> is in contamination units.
+    /// Removes contamination from an entity without introducing any reagent.
+    /// <paramref name="amount"/> is in contamination units.
     /// </summary>
     /// <remarks>
-    /// The wash process is modelled as diluting the underlying solution with water: the
-    /// contamination volume is mixed into a wash-water solution at the wash source (or, when the
-    /// caller did not provide one, into the contamination solution itself), and the standard SS14
-    /// chemistry pipeline runs <see cref="ChemicalReactionSystem.FullyReactSolution"/>. Potassium in
-    /// particular burns through the water; whatever survives is the new stain.
+    /// This is the "dirt rubs off / gets worn away" operation. It deliberately does <b>not</b> add a
+    /// reagent, because a caller that has no cleaning liquid at hand must not conjure one: doing
+    /// so would let the chemistry pipeline fire reactions that the reaction prototypes never
+    /// authorised. Footsteps wearing a stain down and grime transferring between surfaces both go
+    /// through here.
+    ///
+    /// To actually clean something, use <see cref="TryWashWithReagent"/>, which mixes in the
+    /// cleaning reagent that is really present and lets the standard chemistry run on it.
     /// </remarks>
     public bool TryWash(Entity<ContaminationComponent?> ent, float amount)
     {
@@ -638,92 +636,137 @@ public abstract partial class SharedContaminationSystem : EntitySystem
 
         var washSpeed = ContaminationRules.GetProfile(comp.Surface).WashSpeed;
         var newLevel = Math.Max(0f, comp.Level - amount * washSpeed);
-        var oldLevel = comp.Level;
 
-        // Flush a proportional amount of the underlying solution, but only after mixing it with
-        // water so the chemistry system can react. Water is added directly to the contamination
-        // Flush a proportional amount of the underlying solution. To make sure the standard
-        // chemistry pipeline can run on the dirt during the wash, we mix the dirt with wash
-        // water inside the contamination solution and let
-        // <see cref="ChemicalReactionSystem.FullyReactSolution"/> run on it. The reaction
-        // products stay on the entity — they are the residue the wash leaves behind.
+        // Flush a proportional amount of the underlying solution. No reagent is added, so no
+        // reaction can be triggered here — the reagents simply leave with the dirt.
         if (_solutions.ResolveSolution(ent.Owner, ContaminationComponent.SolutionId, ref ent.Comp.Solution, out var existingSol)
             && existingSol != null
             && existingSol.Volume > FixedPoint2.Zero)
         {
-            var volumeBefore = existingSol.Volume;
-            var dirt = FixedPoint2.New(amount * ContaminationComponent.VolumeToLevel);
-            var dirtRemoved = FixedPoint2.Min(dirt, volumeBefore);
-            // The amount of wash water we need so the dirt can react fully. Equal to the dirt
-            // amount: the reactions consume equal parts of the dirt and the water, so matching
-            // amounts let the chemistry pipeline run to completion.
-            var washWaterAmount = dirtRemoved;
+            // The amount that leaves is scaled by the surface's wash speed, so a soft surface
+            // keeps its stain longer than a hard one, exactly as the level field says.
+            var dirt = FixedPoint2.New(amount * washSpeed * ContaminationComponent.VolumeToLevel);
+            var toRemove = FixedPoint2.Min(dirt, existingSol.Volume);
+            if (toRemove > FixedPoint2.Zero)
+                existingSol.SplitSolution(toRemove);
 
-            if (dirtRemoved > FixedPoint2.Zero)
-            {
-                // Snapshot the reagents that make up the dirt. Whatever the wash turns them into
-                // through a reaction is the residue that stays behind; the dirt itself is what the
-                // wash removes.
-                var dirtReagents = new Dictionary<string, FixedPoint2>();
-                foreach (var (id, quantity) in existingSol.Contents)
-                {
-                    dirtReagents[id.Prototype] = dirtReagents.GetValueOrDefault(id.Prototype) + quantity;
-                }
-
-                var washWater = new Solution();
-                washWater.AddReagent(WaterReagent, washWaterAmount);
-
-                // Mix the wash water with the contamination directly. <see cref="Solution.AddSolution"/>
-                // does not fire <see cref="SolutionChangedEvent"/>, so we control exactly when
-                // reactions run and when the level mirror fires.
-                existingSol.AddSolution(washWater, ProtoMan);
-
-                // Trigger the standard reaction pipeline so any reactions between the dirt and the
-                // wash water (potassium + water, etc.) run to completion.
-                _solutions.UpdateChemicals(ent.Comp.Solution!.Value);
-
-                // The used-up wash water goes down the drain.
-                var water = existingSol.GetTotalPrototypeQuantity("Water");
-                if (water > FixedPoint2.Zero)
-                {
-                    existingSol.RemoveReagent("Water", water);
-                }
-
-                // Remove the dirt that was washed off. Only the reagents that were on the item
-                // before the wash are removed, so a reaction product (for example the potassium
-                // hydroxide potassium turns into) stays behind as the new residue.
-                var budget = dirtRemoved;
-                foreach (var (reagent, quantity) in dirtReagents)
-                {
-                    if (budget <= FixedPoint2.Zero)
-                        break;
-
-                    var toRemove = FixedPoint2.Min(budget, quantity);
-                    if (toRemove <= FixedPoint2.Zero)
-                        continue;
-
-                    // The reagent data (for example the DNA strand carried by blood) is not part
-                    // of the identity of the reagent here, so it is ignored when matching.
-                    existingSol.RemoveReagent(reagent, toRemove, ignoreReagentData: true);
-                    budget -= toRemove;
-                }
-
-                _solutions.UpdateChemicals(ent.Comp.Solution!.Value);
-
-                // <see cref="Solution.RemoveReagent"/> and <see cref="Solution.SplitSolution"/> do not
-                // raise <see cref="SolutionChangedEvent"/> on their own, so the level mirror does
-                // not run. Push the authoritative post-wash value through explicitly.
-                comp.Level = ContaminationRules.GetLevelForVolume(existingSol.Volume);
-                comp.Phase = ContaminationRules.GetPhase(comp.Level);
-            }
+            // <see cref="Solution.SplitSolution"/> does not raise
+            // <see cref="SolutionChangedEvent"/>, so the level mirror does not run on its own.
+            comp.Level = ContaminationRules.GetLevelForVolume(existingSol.Volume);
+        }
+        else
+        {
+            comp.Level = newLevel;
         }
 
-        // Apply the level change. When the contamination has a real solution the level was already
-        // recomputed from the remaining solution volume above, which is the authoritative number
-        // because the reaction products are part of the residue. Only a purely cosmetic stain
-        // (no solution) falls back to the arithmetic target.
-        if (!HasContaminationSolution(ent.Owner))
-            comp.Level = newLevel;
+        comp.Phase = ContaminationRules.GetPhase(comp.Level);
+
+        if (comp.Level <= 0f)
+        {
+            RemoveForensicDna(ent.Owner, comp.Dna);
+            comp.Dna.Clear();
+            comp.Reagents.Clear();
+            comp.Phase = ContaminationPhase.Clean;
+        }
+
+        Dirty(ent.Owner, comp);
+        return true;
+    }
+
+    /// <summary>
+    /// Cleans contamination off an entity using a cleaning reagent that is really present.
+    /// </summary>
+    /// <param name="ent">The contaminated entity.</param>
+    /// <param name="amount">Contamination units to remove.</param>
+    /// <param name="reagent">The cleaning reagent, for example water.</param>
+    /// <param name="reagentAmount">How much of the cleaning reagent is available, in reagent units.</param>
+    /// <remarks>
+    /// The cleaning reagent is mixed into the contamination solution and the standard chemistry
+    /// pipeline runs over the mixture, so a reagent on the stain reacts with the cleaner exactly
+    /// as its <see cref="ReactionPrototype"/> describes. The cleaner itself is removed afterwards,
+    /// while the reaction products stay behind as the residue the wash leaves on the item.
+    /// </remarks>
+    public bool TryWashWithReagent(
+        Entity<ContaminationComponent?> ent,
+        float amount,
+        ProtoId<ReagentPrototype> reagent,
+        FixedPoint2 reagentAmount)
+    {
+        if (!Resolve(ent, ref ent.Comp, false) || amount <= 0f || ent.Comp.Level <= 0f)
+            return false;
+
+        var comp = ent.Comp;
+        EnsureMetadata(ent.Owner, comp);
+
+        if (reagentAmount <= FixedPoint2.Zero)
+            return TryWash(ent, amount);
+
+        // The amount of dirt the wash takes off is scaled by the surface's wash speed, so a soft
+        // surface keeps its stain longer than a hard one.
+        var washSpeed = ContaminationRules.GetProfile(comp.Surface).WashSpeed;
+        var dirtBudget = FixedPoint2.New(amount * washSpeed * ContaminationComponent.VolumeToLevel);
+
+        // Snapshot the reagents that make up the dirt. Whatever the wash turns them into through a
+        // reaction is the residue that stays behind; the dirt itself is what the wash removes.
+        Dictionary<string, FixedPoint2> dirtReagents = new();
+        if (_solutions.ResolveSolution(ent.Owner, ContaminationComponent.SolutionId, ref ent.Comp.Solution, out var existingSol)
+            && existingSol != null)
+        {
+            foreach (var (id, quantity) in existingSol.Contents)
+                dirtReagents[id.Prototype] = dirtReagents.GetValueOrDefault(id.Prototype) + quantity;
+        }
+
+        var cleaner = new Solution();
+        cleaner.AddReagent(reagent, reagentAmount);
+
+        if (existingSol != null)
+        {
+            // Mix the cleaner into the contamination solution.
+            // <see cref="Solution.AddSolution"/> does not raise
+            // <see cref="SolutionChangedEvent"/>, so we control exactly when the reactions run.
+            existingSol.AddSolution(cleaner, ProtoMan);
+
+            // Trigger the standard reaction pipeline so any reactions between the dirt and the
+            // cleaner (potassium and water, for example) run to completion.
+            _solutions.UpdateChemicals(ent.Comp.Solution!.Value);
+
+            // The used-up cleaner goes down the drain.
+            var leftover = existingSol.GetTotalPrototypeQuantity(reagent);
+            if (leftover > FixedPoint2.Zero)
+                existingSol.RemoveReagent(reagent, leftover, ignoreReagentData: true);
+        }
+
+        // Remove the dirt that was washed off. Only the reagents that were on the item before the
+        // wash are removed, so a reaction product stays behind as the new residue.
+        var budget = dirtBudget;
+        if (existingSol != null)
+        {
+            foreach (var (dirtReagent, quantity) in dirtReagents)
+            {
+                if (budget <= FixedPoint2.Zero)
+                    break;
+
+                var toRemove = FixedPoint2.Min(budget, quantity);
+                if (toRemove <= FixedPoint2.Zero)
+                    continue;
+
+                // The reagent data (for example the DNA strand carried by blood) is not part of
+                // the identity of the reagent here, so it is ignored when matching.
+                existingSol.RemoveReagent(dirtReagent, toRemove, ignoreReagentData: true);
+                budget -= toRemove;
+            }
+
+            _solutions.UpdateChemicals(ent.Comp.Solution!.Value);
+
+            // <see cref="Solution.RemoveReagent"/> does not raise
+            // <see cref="SolutionChangedEvent"/>, so the level mirror does not run on its own.
+            comp.Level = ContaminationRules.GetLevelForVolume(existingSol.Volume);
+        }
+        else
+        {
+            // No solution to clean: fall back to the plain level arithmetic.
+            comp.Level = Math.Max(0f, comp.Level - amount * washSpeed);
+        }
 
         comp.Phase = ContaminationRules.GetPhase(comp.Level);
 
@@ -822,16 +865,6 @@ public abstract partial class SharedContaminationSystem : EntitySystem
             return null;
 
         return solution;
-    }
-
-    /// <summary>
-    /// Whether the entity currently carries a chemistry solution for its contamination. Used to
-    /// decide whether the visual level can be derived from the solution volume or has to be tracked
-    /// on its own.
-    /// </summary>
-    public bool HasContaminationSolution(EntityUid uid)
-    {
-        return GetContaminationSolution(uid) != null;
     }
 
     private void AddForensicDna(EntityUid uid, string dna)
