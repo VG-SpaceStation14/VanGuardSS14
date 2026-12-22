@@ -28,6 +28,7 @@ namespace Content.Client.Lobby.UI
 
         private float _updateTimer;
         private LobbyGuiState _currentState = LobbyGuiState.Default;
+        private bool _rightPanelCollapsed;
         private static readonly Color ColorNonSponsor = VgPalette.SurfaceRaised; // VG-Tweak
 
         public LobbyGui()
@@ -52,6 +53,9 @@ namespace Content.Client.Lobby.UI
                 else
                     SwitchState(LobbyGuiState.ScreenSaver);
             };
+
+            CollapseButton.OnPressed += _ => TogglePanel(false);
+            ExpandButton.OnPressed += _ => TogglePanel(true);
 
             CharacterSetup.OnPressed += _ =>
             {
@@ -166,18 +170,16 @@ namespace Content.Client.Lobby.UI
 
         private void ApplyFinalState()
         {
-            DefaultState.Visible = false;
             CharacterSetupState.Visible = false;
             MainContainer.Visible = true;
+            LobbyContent.Visible = true;
+            AttributionBar.Visible = true;
 
             switch (_currentState)
             {
                 case LobbyGuiState.Default:
-                    DefaultState.Visible = true;
-                    RightSide.Visible = true;
-                    MenuControls.Visible = true;
-                    ChatContainer.Visible = true;
-                    MusicContainer.Visible = true;
+                    RightSide.Visible = !_rightPanelCollapsed;
+                    ExpandPanel.Visible = _rightPanelCollapsed;
                     break;
 
                 case LobbyGuiState.CharacterSetup:
@@ -187,15 +189,21 @@ namespace Content.Client.Lobby.UI
                     break;
 
                 case LobbyGuiState.ScreenSaver:
-                    MenuControls.Visible = false;
-                    ChatContainer.Visible = false;
-                    MusicContainer.Visible = false;
+                    LobbyContent.Visible = false;
+                    AttributionBar.Visible = false;
                     break;
             }
 
             HideInterface.ToolTip = Loc.GetString(_currentState == LobbyGuiState.ScreenSaver
                 ? "ui-lobby-show-interface"
                 : "ui-lobby-hide-interface");
+        }
+
+        private void TogglePanel(bool expanded)
+        {
+            _rightPanelCollapsed = !expanded;
+            RightSide.Visible = expanded;
+            ExpandPanel.Visible = !expanded;
         }
 
         public enum LobbyGuiState : byte
