@@ -77,11 +77,16 @@ jobs:
           echo "::error::No VG map files found under Resources/Maps/_VanGuard" >&2
           exit 1
         fi
+        # Emit the file list as a JSON array. Downstream steps parse
+        # it with jq, so we don't depend on bash word-splitting of
+        # embedded newlines (which used to interpret each path after
+        # the first as a separate command, e.g. 'Permission denied').
+        json_files="$(printf '%s\n' "${map_files[@]}" | jq -R . | jq -s '.')"
         {
           echo "count=${#map_files[@]}"
-          printf 'files<<EOF\n'
-          printf '%s\n' "${map_files[@]}"
-          printf 'EOF\n'
+          echo "json<<JSON_EOF"
+          echo "$json_files"
+          echo "JSON_EOF"
         } >> "$GITHUB_OUTPUT"
         echo "Found ${#map_files[@]} VG map files:"
         printf ' - %s\n' "${map_files[@]}"
@@ -97,11 +102,13 @@ jobs:
 
         # Build --files argument. Pass absolute paths so the renderer can
         # find them regardless of its working directory (it runs from
-        # bin/Content.MapRenderer/).
+        # bin/Content.MapRenderer/). The list comes from the JSON
+        # multiline output of the previous step, parsed with jq so we
+        # don't depend on bash word-splitting of newlines.
         map_args=(--files)
         while IFS= read -r f; do
           map_args+=("$workdir/$f")
-        done < <(printf '%s\n' ${{ steps.collect.outputs.files }})
+        done < <(printf '%s\n' ${{ steps.collect.outputs.json }} | jq -r '.[]')
 
         dotnet run --project Content.MapRenderer --configuration Release --no-build \
           -- \
@@ -143,21 +150,34 @@ jobs:
           exit 1
         fi
 
-        # Write the index file used by VanGuardSite.
-        {
-          echo '{'
-          echo '  "generatedAt": "'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'",'
-          echo '  "maps": ['
-          first=1
-          for f in "${found[@]}"; do
-            short="${f%-0.png}"
-            if [ $first -eq 1 ]; then first=0; else echo ','; fi
-            printf '    { "id": "%s", "file": "%s", "name": "%s" }' "$short" "$f" "$short"
-          done
-          echo
-          echo '  ]'
-          echo '}'
-        } > "$RENDERS_DIR/index.json"
+        # Write the index file used by VanGuardSite. The `name` field
+        # is the display label for the site: VG-style prefixes
+        # ("VG_", "vg_", "VG-", "vg-") and trailing separators ("_",
+        # "-") are stripped, internal separators become spaces and the
+        # leading letter is capitalised, leaving e.g. vg_cluster ->
+        # Cluster and VG-Packed-Silly -> Packed Silly. `id` and `file`
+        # are kept verbatim so the published PNG paths never change.
+        jq -n \
+          --arg generatedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+          --argjson raw "$(printf '%s\n' "${found[@]}" | jq -R . | jq -s '.')" '
+          def labelise:
+            sub("^(?i)vg[_-]"; "")
+            | sub("^_+"; "") | sub("^-+"; "")
+            | sub("[_-]+"; " ")
+            | (.[0:1] | ascii_upcase) + .[1:];
+          {
+            generatedAt: $generatedAt,
+            maps: ($raw | map(
+              . as $f
+              | ($f | sub("-0\\.png$"; "")) as $short
+              | {
+                  id: $short,
+                  file: $f,
+                  name: ($short | labelise)
+                }
+            ))
+          }
+        ' > "$RENDERS_DIR/index.json"
 
         echo "Produced ${#found[@]} renders"
         printf ' - %s\n' "${found[@]}"
