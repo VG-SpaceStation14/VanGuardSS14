@@ -24,11 +24,6 @@
                                  SetSize="28 28"
                                  Stretch="KeepAspectCentered"
                                  VerticalAlignment="Center" />
-                    <Label Name="ServerName"
-                           Access="Public"
-                           StyleClasses="LabelHeading"
-                           VerticalAlignment="Center" />
-                    <Control HorizontalExpand="True" />
                     <Button Name="HideInterface"
                             Access="Public"
                             Text="Ø"
@@ -39,6 +34,11 @@
                             Access="Public"
                             Text="{Loc 'ui-lobby-ahelp-button'}"
                             MinHeight="30" />
+                    <Label Name="ServerName"
+                           Access="Public"
+                           StyleClasses="LabelHeading"
+                           VerticalAlignment="Center" />
+                    <Control HorizontalExpand="True" />
                     <info:LinkBanner Name="LinkBanner" Access="Public" VerticalAlignment="Center" />
                 </BoxContainer>
             </PanelContainer>
@@ -82,7 +82,7 @@
                                     Text="{Loc 'lobby-state-ready-button-ready-up-state'}"
                                     HorizontalExpand="True"
                                     MinHeight="40"
-                                    StyleClasses="ButtonBig vg-primary" />
+                                    StyleClasses="ButtonBig" />
                             <cc:UICommandButton Command="observe"
                                                 Name="ObserveButton"
                                                 Access="Public"

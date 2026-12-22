@@ -443,17 +443,6 @@ public sealed partial class HumanoidProfileEditor
                 iconControl.AddChild(guideButton);
             }
 
-            var check = new Label
-            {
-                Text = "✓",
-                StyleClasses = { StyleClass.Highlight },
-                HorizontalAlignment = HAlignment.Right,
-                VerticalAlignment = VAlignment.Top,
-                Margin = new Thickness(0, 2, 4, 0),
-                MouseFilter = Control.MouseFilterMode.Ignore,
-            };
-            iconControl.AddChild(check);
-
             content.AddChild(iconControl);
 
             var nameLabel = new Label
@@ -495,12 +484,9 @@ public sealed partial class HumanoidProfileEditor
                 if (GetIcon(antag.ID, isAvailable, enabledNow) is { } icon)
                     iconTexture.Texture = icon;
 
-                check.Visible = isAvailable && enabledNow;
                 statusLabel.Text = !isAvailable
                     ? Loc.GetString("humanoid-profile-editor-antag-status-unavailable")
-                    : enabledNow
-                        ? Loc.GetString("humanoid-profile-editor-antag-status-selected")
-                        : string.Empty;
+                    : string.Empty;
                 statusLabel.Visible = statusLabel.Text.Length > 0;
             }
 
