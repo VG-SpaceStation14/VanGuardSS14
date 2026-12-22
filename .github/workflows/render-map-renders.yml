@@ -1,16 +1,28 @@
 name: Render & Publish Map Renders (VGMapPull)
 
-# This workflow is intentionally manual-only: it renders all maps from the
-# VGMapPull (gameMapPrototype IDs starting with VG_) using the existing
-# Content.MapRenderer tool, then publishes the resulting images to a separate
-# branch in VanGuardSite and opens a PR. It never commits renders directly
-# to VanGuardSS14 master.
+# This workflow renders the VGMapPull (gameMapPrototype IDs starting with
+# VG_) using the existing Content.MapRenderer tool and publishes the
+# resulting -0.png renders straight into VanGuardSite's main branch.
+#
+# Triggers:
+#   - workflow_dispatch: forced manual re-render and publish.
+#   - push to master (incl. squash/merge merges) when any of the
+#     VG map files, their prototypes or the renderer tool change.
 
 on:
   workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'Resources/Maps/_VanGuard/**'
+      - 'Resources/Prototypes/_VanGuard/Maps/**'
+      - 'Content.MapRenderer/**'
 
 concurrency:
-  group: render-map-renders-${{ github.ref }}
+  # Serialize runs that may touch the same site branch. Both the
+  # workflow_dispatch and the auto push on master must not run
+  # concurrently against VanGuardSite main.
+  group: render-map-renders-${{ github.event.repository.name }}-${{ github.event_name == 'push' && github.ref || 'manual' }}
   cancel-in-progress: false
 
 permissions:
@@ -18,7 +30,7 @@ permissions:
 
 jobs:
   render:
-    name: Render maps and open site PR
+    name: Render maps and publish to VanGuardSite
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -151,13 +163,6 @@ jobs:
         printf ' - %s\n' "${found[@]}"
         echo "count=${#found[@]}" >> "$GITHUB_OUTPUT"
 
-    - name: Prepare publish payload
-      run: |
-        set -euo pipefail
-        # We only want to commit the renders directory.
-        git config user.name "github-actions[bot]"
-        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
     - name: Apply renders to site repo
       id: site
       env:
@@ -175,15 +180,17 @@ jobs:
         rm -rf "$site_dir"
         mkdir -p "$site_dir"
 
-        # Clone the site repo, create a fresh branch.
-        branch="automation/map-renders-$(date -u +%Y%m%d%H%M%S)"
-        git -c protocol.version=2 clone --depth 1 --branch main \
+        # Clone the site repo directly on main.
+        git -c protocol.version=2 clone --depth 1 --branch main --single-branch \
           "https://x-access-token:${SITE_TOKEN}@github.com/${SITE_REPO}.git" "$site_dir"
 
         cd "$site_dir"
-        git checkout -b "$branch"
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
         # Replace the entire published renders directory inside assets/maps.
+        # Only files in $RENDERS_DIR are copied so other site files stay
+        # untouched.
         pub_dir="assets/maps"
         mkdir -p "$pub_dir"
         rm -rf "$pub_dir"/*
@@ -191,49 +198,17 @@ jobs:
 
         git add "$pub_dir"
         if git diff --cached --quiet; then
-          echo "::notice::No changes to publish."
-          echo "branch=" >> "$GITHUB_OUTPUT"
+          echo "::notice::No changes to publish; site is already up to date."
           echo "skip=true" >> "$GITHUB_OUTPUT"
           exit 0
         fi
 
-        git -c user.name="github-actions[bot]" \
-            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "Update Map Renders"
+        git commit -m "Update Map Renders"
 
-        git -c protocol.version=2 push -u \
+        # Push directly to VanGuardSite main. Concurrency group above
+        # prevents two runs from racing against the same branch tip.
+        git push \
           "https://x-access-token:${SITE_TOKEN}@github.com/${SITE_REPO}.git" \
-          "$branch"
+          HEAD:main
 
-        echo "branch=$branch" >> "$GITHUB_OUTPUT"
         echo "skip=false" >> "$GITHUB_OUTPUT"
-
-    - name: Open site PR
-      if: steps.site.outputs.skip != 'true'
-      env:
-        SITE_REPO: ${{ vars.VANGUARD_SITE_REPO || 'VG-SpaceStation14/VanGuardSite' }}
-        SITE_TOKEN: ${{ secrets.VANGUARD_SITE_TOKEN }}
-      run: |
-        set -euo pipefail
-        branch="${{ steps.site.outputs.branch }}"
-
-        body="$(cat <<'EOF'
-        Automated update of map renders.
-
-        - Renders produced by `Content.MapRenderer` from the VGMapPull (`Resources/Maps/_VanGuard/vg_*.yml`).
-        - `index.json` regenerated to reflect the current set.
-        EOF
-        )"
-
-        body_path="$(mktemp)"
-        printf '%s' "$body" > "$body_path"
-
-        existing="$(gh pr list --repo "${SITE_REPO}" --head "${branch}" --state open --json number --jq '.[0].number // empty')"
-        if [ -n "$existing" ]; then
-          echo "Reusing existing PR #${existing}"
-          gh pr edit "${existing}" --repo "${SITE_REPO}" --title "Update Map Renders" --body-file "${body_path}"
-        else
-          gh pr create --repo "${SITE_REPO}" \
-            --base main --head "${branch}" \
-            --title "Update Map Renders" --body-file "${body_path}"
-        fi
