@@ -100,6 +100,15 @@ public sealed class VgStyleSheetlet<T> : Sheetlet<T>
                 .Panel(VgStyleBoxes.TranslucentPanel()),
 
             E<PanelContainer>()
+                .Class(VgStyleClass.EditorPanel)
+                .Panel(VgStyleBoxes.CreatePanel(
+                    VgPalette.SurfaceRaised,
+                    VgPalette.Border,
+                    cutSize: 6f,
+                    borderThickness: 1f,
+                    contentMargin: 10f)),
+
+            E<PanelContainer>()
                 .Class(VgStyleClass.AccentLine)
                 .Panel(VgStyleBoxes.AccentLine()),
 

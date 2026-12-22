@@ -1,3 +1,4 @@
+using Content.Client.Resources;
 using Content.Client.Stylesheets.SheetletConfigs;
 using Content.Client.Stylesheets.Stylesheets;
 using Robust.Client.UserInterface;
@@ -11,10 +12,10 @@ public sealed class CheckboxSheetlet<T> : Sheetlet<T> where T : PalettedStyleshe
 {
     public override StyleRule[] GetRules(T sheet, object config)
     {
-        ICheckboxConfig checkboxCfg = sheet;
-
-        var uncheckedTex = sheet.GetTextureOr(checkboxCfg.CheckboxUncheckedPath, NanotrasenStylesheet.TextureRoot);
-        var checkedTex = sheet.GetTextureOr(checkboxCfg.CheckboxCheckedPath, NanotrasenStylesheet.TextureRoot);
+        // VG-Tweak Start: Vanguard checkbox artwork instead of the upstream blue/gold textures.
+        var uncheckedTex = ResCache.GetTexture("/Textures/_VanGuard/Interface/Checkbox/checkbox_unchecked.png");
+        var checkedTex = ResCache.GetTexture("/Textures/_VanGuard/Interface/Checkbox/checkbox_checked.png");
+        // VG-Tweak End
 
         return
         [
