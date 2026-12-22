@@ -7,6 +7,7 @@ using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.XAML;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Maths; // VG-Tweak
+using Content.Client._VanGuard.Styling; // VG-Tweak
 using Content.Shared._VanGuard.Sponsors; // VG-Tweak: Sponsors
 
 namespace Content.Client.Administration.UI.Tabs.PlayerTab;
@@ -109,7 +110,7 @@ public sealed partial class PlayerTabEntry : PanelContainer
         else
         {
             SponsorLabel.Text = "—";
-            SponsorLabel.FontColorOverride = Color.Gray;
+            SponsorLabel.FontColorOverride = VgPalette.TextMuted;
         }
         // VG-Tweak End
 

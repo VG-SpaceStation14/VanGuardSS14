@@ -14,8 +14,10 @@ public sealed class MonotoneCheckBoxSheetlet<T> : Sheetlet<T> where T : Paletted
     {
         IButtonConfig buttonCfg = sheet;
 
-        var monotoneCheckBoxTextureChecked = ResCache.GetTexture("/Textures/Interface/Nano/Monotone/monotone_checkbox_checked.svg.96dpi.png");
-        var monotoneCheckBoxTextureUnchecked = ResCache.GetTexture("/Textures/Interface/Nano/Monotone/monotone_checkbox_unchecked.svg.96dpi.png");
+        // VG-Tweak Start: Vanguard monotone checkbox artwork.
+        var monotoneCheckBoxTextureChecked = ResCache.GetTexture("/Textures/_VanGuard/Interface/Checkbox/monotone_checkbox_checked.png");
+        var monotoneCheckBoxTextureUnchecked = ResCache.GetTexture("/Textures/_VanGuard/Interface/Checkbox/monotone_checkbox_unchecked.png");
+        // VG-Tweak End
 
         return [
             E<TextureRect>()

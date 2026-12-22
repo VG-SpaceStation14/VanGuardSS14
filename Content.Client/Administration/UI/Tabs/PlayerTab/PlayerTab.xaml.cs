@@ -1,5 +1,8 @@
 using System.Linq;
 using Content.Client.Administration.Systems;
+// VG-Tweak Start: shared Vanguard table colours
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using Content.Client.UserInterface.Controls;
 using Content.Shared.Administration;
 using Content.Shared.CCVar;
@@ -25,8 +28,10 @@ public sealed partial class PlayerTab : Control
 
     private const string ArrowUp = "↑";
     private const string ArrowDown = "↓";
-    private readonly Color _altColor = Color.FromHex("#292B38");
-    private readonly Color _defaultColor = Color.FromHex("#2F2F3B");
+    // VG-Tweak Start: shared Vanguard table colours
+    private readonly Color _altColor = VgPalette.Surface;
+    private readonly Color _defaultColor = VgPalette.SurfaceInset;
+    // VG-Tweak End
     private readonly AdminSystem _adminSystem;
     private IReadOnlyList<PlayerInfo> _players = new List<PlayerInfo>();
 
