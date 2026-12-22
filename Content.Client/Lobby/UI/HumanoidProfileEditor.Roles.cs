@@ -389,10 +389,11 @@ public sealed partial class HumanoidProfileEditor
                 isEnabled = false;
             }
 
-            var card = new PanelContainer
+            var card = new ContainerButton
             {
                 MinWidth = 148,
                 MaxWidth = 148,
+                Disabled = !isAvailable,
                 ToolTip = !isAvailable
                     ? reason?.ToString() ?? Loc.GetString("role-timer-locked")
                     : Loc.GetString(antag.Objective),
@@ -410,15 +411,17 @@ public sealed partial class HumanoidProfileEditor
             {
                 SetSize = new Vector2(104, 104),
                 HorizontalAlignment = HAlignment.Center,
+                MouseFilter = Control.MouseFilterMode.Ignore,
             };
 
-            var button = new TextureButton
+            var iconTexture = new TextureRect
             {
                 HorizontalAlignment = HAlignment.Stretch,
                 VerticalAlignment = VAlignment.Stretch,
-                Disabled = !isAvailable,
+                Stretch = TextureRect.StretchMode.KeepAspectCentered,
+                MouseFilter = Control.MouseFilterMode.Ignore,
             };
-            iconControl.AddChild(button);
+            iconControl.AddChild(iconTexture);
 
             if (antag.Guides is { Count: > 0 })
             {
@@ -457,9 +460,10 @@ public sealed partial class HumanoidProfileEditor
             {
                 Text = Loc.GetString(antag.Name),
                 HorizontalAlignment = HAlignment.Center,
+                HorizontalExpand = true,
                 MaxWidth = 132,
-                ClipText = true,
                 ToolTip = Loc.GetString(antag.Name),
+                MouseFilter = Control.MouseFilterMode.Ignore,
             };
             if (!isAvailable)
                 nameLabel.AddStyleClass(StyleClass.LabelWeak);
@@ -469,8 +473,9 @@ public sealed partial class HumanoidProfileEditor
             {
                 StyleClasses = { StyleClass.LabelSubText },
                 HorizontalAlignment = HAlignment.Center,
+                HorizontalExpand = true,
                 MaxWidth = 132,
-                ClipText = true,
+                MouseFilter = Control.MouseFilterMode.Ignore,
             };
             content.AddChild(statusLabel);
 
@@ -488,7 +493,7 @@ public sealed partial class HumanoidProfileEditor
                         : VgStyleClass.Panel);
 
                 if (GetIcon(antag.ID, isAvailable, enabledNow) is { } icon)
-                    button.TextureNormal = icon;
+                    iconTexture.Texture = icon;
 
                 check.Visible = isAvailable && enabledNow;
                 statusLabel.Text = !isAvailable
@@ -499,7 +504,7 @@ public sealed partial class HumanoidProfileEditor
                 statusLabel.Visible = statusLabel.Text.Length > 0;
             }
 
-            button.OnPressed += _ =>
+            card.OnPressed += _ =>
             {
                 if (!isAvailable)
                     return;

@@ -15,3 +15,4 @@ ui-lobby-message-window-title = Lobby message
 ui-lobby-message-window-label = Enter message text (up to 100 characters):
 ui-lobby-message-send = Send
 ui-lobby-message-cancel = Cancel
+ui-lobby-round-in-progress = Round in progress

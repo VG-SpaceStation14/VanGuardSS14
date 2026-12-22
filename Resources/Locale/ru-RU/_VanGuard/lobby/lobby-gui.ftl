@@ -15,3 +15,4 @@ ui-lobby-message-window-title = Сообщение в лобби
 ui-lobby-message-window-label = Введите текст сообщения (до 100 символов):
 ui-lobby-message-send = Вывести
 ui-lobby-message-cancel = Отмена
+ui-lobby-round-in-progress = Раунд уже в процессе

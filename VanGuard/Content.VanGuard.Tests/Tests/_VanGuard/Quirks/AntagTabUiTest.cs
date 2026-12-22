@@ -59,13 +59,23 @@ public sealed class AntagTabUiTest : GameTest
             Assert.That(grid, Is.Not.Null, "the antagonist tab has no wrapping grid");
             Assert.That(grid!.LayoutAxis, Is.EqualTo(Axis.Horizontal));
 
-            var cards = grid.Children.OfType<PanelContainer>().ToList();
+            var cards = grid.Children.OfType<ContainerButton>().ToList();
             Assert.That(cards, Is.Not.Empty, "no antagonist cards were built");
-            Assert.That(grid.Children.All(child => child is PanelContainer), Is.True,
+            Assert.That(grid.Children.All(child => child is ContainerButton), Is.True,
                 "antagonist cards must not be grouped into fixed-width row BoxContainers");
 
+            // The whole square is the button, and the name lives inside that square.
+            Assert.That(cards.All(card => card.Disabled || card.Children
+                    .OfType<BoxContainer>()
+                    .Single()
+                    .Children
+                    .OfType<Label>()
+                    .Any(label => !string.IsNullOrWhiteSpace(label.Text))),
+                Is.True,
+                "an available antagonist card has no visible name inside it");
+
             editor!.RefreshAntags();
-            Assert.That(grid.Children.OfType<PanelContainer>().Count(), Is.EqualTo(cards.Count),
+            Assert.That(grid.Children.OfType<ContainerButton>().Count(), Is.EqualTo(cards.Count),
                 "rebuilding the antagonist tab changed the number of cards");
         });
 

@@ -72,4 +72,17 @@ public static class VgStyleBoxes
             borderThickness: 1f,
             contentMargin: 6f);
     }
+
+    /// <summary>
+    ///     Lobby/editor panels keep the background artwork visible like the old
+    ///     translucent lobby did, without reintroducing inline Modulate hacks.
+    /// </summary>
+    public static StyleBoxCutCorner TranslucentPanel()
+    {
+        return CreatePanel(
+            VgPalette.Surface.WithAlpha(0.82f),
+            VgPalette.Border.WithAlpha(0.80f),
+            cutSize: 6f,
+            borderThickness: 1f);
+    }
 }

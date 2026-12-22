@@ -96,12 +96,61 @@ public sealed class VgStyleSheetlet<T> : Sheetlet<T>
                     borderThickness: 1f)),
 
             E<PanelContainer>()
+                .Class(VgStyleClass.PanelTranslucent)
+                .Panel(VgStyleBoxes.TranslucentPanel()),
+
+            E<PanelContainer>()
                 .Class(VgStyleClass.AccentLine)
                 .Panel(VgStyleBoxes.AccentLine()),
 
             E<PanelContainer>()
                 .Class(VgStyleClass.ColorSwatch)
                 .Panel(new StyleBoxFlat(Color.White)),
+
+            // Antagonist cards are ContainerButtons: the whole square is the
+            // interactive element, including the name inside it.
+            E<ContainerButton>()
+                .Class(VgStyleClass.Panel)
+                .Pseudo(ContainerButton.StylePseudoClassNormal)
+                .Box(VgStyleBoxes.CreatePanel(VgPalette.Surface, VgPalette.Border, 6f, 1f)),
+            E<ContainerButton>()
+                .Class(VgStyleClass.Panel)
+                .Pseudo(ContainerButton.StylePseudoClassHover)
+                .Box(VgStyleBoxes.CreatePanel(VgPalette.SurfaceRaised, VgPalette.Accent, 6f, 1f)),
+            E<ContainerButton>()
+                .Class(VgStyleClass.Panel)
+                .Pseudo(ContainerButton.StylePseudoClassPressed)
+                .Box(VgStyleBoxes.CreatePanel(VgPalette.SurfacePressed, VgPalette.AccentPressed, 6f, 1f)),
+            E<ContainerButton>()
+                .Class(VgStyleClass.Panel)
+                .Pseudo(ContainerButton.StylePseudoClassDisabled)
+                .Box(VgStyleBoxes.CreatePanel(VgPalette.SurfaceInset, VgPalette.BorderSubtle, 6f, 1f)),
+
+            E<ContainerButton>()
+                .Class(VgStyleClass.PanelAccent)
+                .Pseudo(ContainerButton.StylePseudoClassNormal)
+                .Box(VgStyleBoxes.CreatePanel(VgPalette.Surface, VgPalette.Accent, 6f, 1f)),
+            E<ContainerButton>()
+                .Class(VgStyleClass.PanelAccent)
+                .Pseudo(ContainerButton.StylePseudoClassHover)
+                .Box(VgStyleBoxes.CreatePanel(VgPalette.SurfaceRaised, VgPalette.AccentHover, 6f, 1f)),
+            E<ContainerButton>()
+                .Class(VgStyleClass.PanelAccent)
+                .Pseudo(ContainerButton.StylePseudoClassPressed)
+                .Box(VgStyleBoxes.CreatePanel(VgPalette.SurfacePressed, VgPalette.AccentPressed, 6f, 1f)),
+            E<ContainerButton>()
+                .Class(VgStyleClass.PanelAccent)
+                .Pseudo(ContainerButton.StylePseudoClassDisabled)
+                .Box(VgStyleBoxes.CreatePanel(VgPalette.SurfaceInset, VgPalette.BorderSubtle, 6f, 1f)),
+
+            E<ContainerButton>()
+                .Class(VgStyleClass.PanelDisabled)
+                .Pseudo(ContainerButton.StylePseudoClassNormal)
+                .Box(VgStyleBoxes.CreatePanel(VgPalette.SurfaceInset, VgPalette.BorderSubtle, 6f, 1f)),
+            E<ContainerButton>()
+                .Class(VgStyleClass.PanelDisabled)
+                .Pseudo(ContainerButton.StylePseudoClassDisabled)
+                .Box(VgStyleBoxes.CreatePanel(VgPalette.SurfaceInset, VgPalette.BorderSubtle, 6f, 1f)),
 
             E<TextureRect>()
                 .Class(VgStyleClass.StatusBackground)

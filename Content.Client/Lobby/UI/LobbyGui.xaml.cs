@@ -28,7 +28,6 @@ namespace Content.Client.Lobby.UI
 
         private float _updateTimer;
         private LobbyGuiState _currentState = LobbyGuiState.Default;
-        private bool _rightPanelCollapsed;
         private static readonly Color ColorNonSponsor = VgPalette.SurfaceRaised; // VG-Tweak
 
         public LobbyGui()
@@ -53,9 +52,6 @@ namespace Content.Client.Lobby.UI
                 else
                     SwitchState(LobbyGuiState.ScreenSaver);
             };
-
-            CollapseButton.OnPressed += _ => TogglePanel(false);
-            ExpandButton.OnPressed += _ => TogglePanel(true);
 
             CharacterSetup.OnPressed += _ =>
             {
@@ -144,7 +140,11 @@ namespace Content.Client.Lobby.UI
         {
             base.FrameUpdate(args);
 
-            StatusPanel.Visible = !string.IsNullOrEmpty(StartTime.Text);
+            if (!StartTime.Visible)
+                StartTime.Visible = true;
+
+            if (string.IsNullOrEmpty(StartTime.Text))
+                StartTime.Text = Loc.GetString("ui-lobby-round-in-progress");
 
             _updateTimer += args.DeltaSeconds;
             if (_updateTimer > 5.0f)
@@ -166,16 +166,18 @@ namespace Content.Client.Lobby.UI
 
         private void ApplyFinalState()
         {
+            DefaultState.Visible = false;
             CharacterSetupState.Visible = false;
             MainContainer.Visible = true;
-            LobbyContent.Visible = true;
-            AttributionBar.Visible = true;
 
             switch (_currentState)
             {
                 case LobbyGuiState.Default:
-                    RightSide.Visible = !_rightPanelCollapsed;
-                    ExpandPanel.Visible = _rightPanelCollapsed;
+                    DefaultState.Visible = true;
+                    RightSide.Visible = true;
+                    MenuControls.Visible = true;
+                    ChatContainer.Visible = true;
+                    MusicContainer.Visible = true;
                     break;
 
                 case LobbyGuiState.CharacterSetup:
@@ -185,23 +187,15 @@ namespace Content.Client.Lobby.UI
                     break;
 
                 case LobbyGuiState.ScreenSaver:
-                    LobbyContent.Visible = false;
-                    AttributionBar.Visible = false;
+                    MenuControls.Visible = false;
+                    ChatContainer.Visible = false;
+                    MusicContainer.Visible = false;
                     break;
             }
 
-            var hideText = Loc.GetString(_currentState == LobbyGuiState.ScreenSaver
+            HideInterface.ToolTip = Loc.GetString(_currentState == LobbyGuiState.ScreenSaver
                 ? "ui-lobby-show-interface"
                 : "ui-lobby-hide-interface");
-            HideInterface.Text = hideText;
-            HideInterface.ToolTip = hideText;
-        }
-
-        private void TogglePanel(bool expanded)
-        {
-            _rightPanelCollapsed = !expanded;
-            RightSide.Visible = expanded;
-            ExpandPanel.Visible = !expanded;
         }
 
         public enum LobbyGuiState : byte
