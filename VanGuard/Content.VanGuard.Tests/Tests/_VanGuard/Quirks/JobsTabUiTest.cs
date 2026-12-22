@@ -1,6 +1,7 @@
 #nullable enable
 using System.Linq;
 using Content.Client.Humanoid;
+using Content.Client._VanGuard.Styling;
 using Content.Client.Lobby;
 using Content.Client.Lobby.UI;
 using Content.Client.Players.PlayTimeTracking;
@@ -71,6 +72,11 @@ public sealed class JobsTabUiTest : GameTest
                 var category = (BoxContainer) block.GetChild(0);
                 Assert.That(category.GetChild(0), Is.TypeOf<PanelContainer>(),
                     "a department block must start with its header, not with a spacer");
+                Assert.That(block.PanelOverride, Is.TypeOf<StyleBoxCutCorner>(),
+                    "the department body must use the shared VG surface");
+                Assert.That(((PanelContainer) category.GetChild(0)).PanelOverride,
+                    Is.TypeOf<StyleBoxCutCorner>(),
+                    "the department header must use the shared VG surface");
             }
         });
 

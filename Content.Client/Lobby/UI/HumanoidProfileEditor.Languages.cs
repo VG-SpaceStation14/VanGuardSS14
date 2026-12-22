@@ -1,5 +1,9 @@
 using System.Linq;
 using System.Numerics;
+// VG-Tweak Start: shared Vanguard surfaces and labels
+using Content.Client._VanGuard.Styling;
+using Content.Client.Stylesheets;
+// VG-Tweak End
 using Content.Shared._VanGuard.Language;
 using Content.Shared.Humanoid.Prototypes;
 using Robust.Client.GameObjects;
@@ -56,23 +60,27 @@ public sealed partial class HumanoidProfileEditor
 
         if (LanguagesList.ChildCount == 0)
         {
+            // VG-Tweak Start: semantic weak-label style
             LanguagesList.AddChild(new Label
             {
                 Text = Loc.GetString("humanoid-profile-editor-no-languages"),
-                FontColorOverride = Color.Gray,
+                StyleClasses = { StyleClass.LabelWeak },
                 HorizontalAlignment = HAlignment.Center,
                 Margin = new Thickness(0, 12, 0, 0),
             });
+            // VG-Tweak End
         }
     }
 
     private PanelContainer BuildLanguageCard(LanguagePrototype proto, bool isSelected, bool isLocked, bool atLimit)
     {
+        // VG-Tweak Start: selected language card uses the shared accent surface
         var card = new PanelContainer
         {
-            StyleClasses = { "PanelInsetDark" },
             Margin = new Thickness(2),
         };
+        card.SetOnlyStyleClass(isSelected ? VgStyleClass.PanelAccent : VgStyleClass.PanelInset);
+        // VG-Tweak End
 
         var content = new BoxContainer
         {

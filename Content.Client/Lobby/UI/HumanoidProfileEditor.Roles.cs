@@ -1,5 +1,7 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client._VanGuard.Styling;
+using Content.Client.Stylesheets;
 using Content.Client.Lobby.UI.Loadouts;
 using Content.Client.Lobby.UI.Roles;
 using Content.Shared.Clothing;
@@ -177,26 +179,17 @@ public sealed partial class HumanoidProfileEditor
                     // VG-Tweak End
                 }
 
-                // VG-Tweak Start: department header and panel in the VanGuard style.
+                // VG-Tweak Start: department colours stay prototype-driven, but the
+                // surfaces use the shared VG panel geometry.
                 category.AddChild(new PanelContainer
                 {
-                    PanelOverride = new StyleBoxFlat
-                    {
-                        BackgroundColor = Color.FromHex("#10161C"),
-                        BorderColor = department.Color.WithAlpha(0.85f),
-                        BorderThickness = new Thickness(0, 0, 0, 2),
-                        ContentMarginLeftOverride = 8,
-                        ContentMarginRightOverride = 8,
-                        ContentMarginTopOverride = 4,
-                        ContentMarginBottomOverride = 4,
-                    },
+                    PanelOverride = VgStyleBoxes.DepartmentHeader(department.Color),
                     Children =
                         {
                             new Label
                             {
                                 Text = Loc.GetString("humanoid-profile-editor-department-jobs-label",
                                     ("departmentName", departmentName)),
-                                FontColorOverride = Color.White,
                             }
                         }
                 });
@@ -205,16 +198,7 @@ public sealed partial class HumanoidProfileEditor
                 {
                     HorizontalExpand = true,
                     Margin = new Thickness(0, 0, 0, 10),
-                    PanelOverride = new StyleBoxFlat
-                    {
-                        BackgroundColor = department.Color.WithAlpha(0.07f),
-                        BorderColor = department.Color.WithAlpha(0.45f),
-                        BorderThickness = new Thickness(1),
-                        ContentMarginLeftOverride = 6,
-                        ContentMarginRightOverride = 6,
-                        ContentMarginTopOverride = 6,
-                        ContentMarginBottomOverride = 6,
-                    }
+                    PanelOverride = VgStyleBoxes.DepartmentBody(department.Color),
                 };
                 departmentPanel.AddChild(category);
 
@@ -336,20 +320,12 @@ public sealed partial class HumanoidProfileEditor
                 jobContainer.AddChild(selector);
                 jobContainer.AddChild(loadoutWindowBtn);
 
+                jobContainer.Margin = new Thickness(4, 2);
                 category.AddChild(new PanelContainer
                 {
                     HorizontalExpand = true,
                     Margin = new Thickness(0, 0, 0, 2),
-                    PanelOverride = new StyleBoxFlat
-                    {
-                        BackgroundColor = Color.FromHex("#0C1116"),
-                        BorderColor = Color.FromHex("#26323B"),
-                        BorderThickness = new Thickness(1),
-                        ContentMarginLeftOverride = 4,
-                        ContentMarginRightOverride = 4,
-                        ContentMarginTopOverride = 2,
-                        ContentMarginBottomOverride = 2,
-                    },
+                    StyleClasses = { VgStyleClass.PanelInset },
                     Children = { jobContainer }
                 });
                 // VG-Tweak End
@@ -374,33 +350,36 @@ public sealed partial class HumanoidProfileEditor
             AntagGrid.AddChild(new Label
             {
                 Text = Loc.GetString("humanoid-profile-editor-no-antags"),
-                FontColorOverride = Color.Gray,
+                StyleClasses = { StyleClass.LabelWeak },
                 HorizontalAlignment = HAlignment.Center
             });
             return;
         }
 
-        const int columns = 6;
-        BoxContainer? row = null;
-        var count = 0;
         var cache = IoCManager.Resolve<IResourceCache>();
+        cache.TryGetResource<RSIResource>(new ResPath(AntagIconPath), out var rsiResource);
+        var rsi = rsiResource?.RSI;
+
+        Texture? GetIcon(string antagId, bool available, bool enabled)
+        {
+            if (rsi == null)
+                return null;
+
+            var suffix = !available ? "disable" : enabled ? "on" : "off";
+            if (rsi.TryGetState($"{antagId}-{suffix}", out var state)
+                || rsi.TryGetState($"{antagId}-off", out state))
+            {
+                return state.Frame0;
+            }
+
+            return null;
+        }
 
         foreach (var antag in antags)
         {
-            if (count % columns == 0)
-            {
-                row = new BoxContainer
-                {
-                    Orientation = LayoutOrientation.Horizontal,
-                    SeparationOverride = 20,
-                    HorizontalAlignment = HAlignment.Center
-                };
-                AntagGrid.AddChild(row);
-            }
-
-            bool isAvailable = _requirements.IsAllowed(antag,
+            var isAvailable = _requirements.IsAllowed(antag,
                 (HumanoidCharacterProfile?)_preferencesManager.Preferences?.SelectedCharacter, out var reason);
-            bool isEnabled = Profile?.AntagPreferences.Contains(antag.ID) == true;
+            var isEnabled = Profile?.AntagPreferences.Contains(antag.ID) == true;
 
             // Upstream behaviour: unavailable antagonists are removed from the profile.
             if (!isAvailable && isEnabled)
@@ -410,25 +389,26 @@ public sealed partial class HumanoidProfileEditor
                 isEnabled = false;
             }
 
-            string state;
-            if (!isAvailable)
-                state = $"{antag.ID}-disable";
-            else if (isEnabled)
-                state = $"{antag.ID}-on";
-            else
-                state = $"{antag.ID}-off";
-
-            var container = new BoxContainer
+            var card = new PanelContainer
             {
-                Orientation = LayoutOrientation.Vertical,
-                SeparationOverride = 6,
-                HorizontalAlignment = HAlignment.Center,
-                MinWidth = 150
+                MinWidth = 148,
+                MaxWidth = 148,
+                ToolTip = !isAvailable
+                    ? reason?.ToString() ?? Loc.GetString("role-timer-locked")
+                    : Loc.GetString(antag.Objective),
             };
 
-            var buttonParent = new Control
+            var content = new BoxContainer
             {
-                SetSize = new Vector2(100, 100),
+                Orientation = LayoutOrientation.Vertical,
+                SeparationOverride = 4,
+                HorizontalExpand = true,
+                Margin = new Thickness(8, 8, 8, 8),
+            };
+
+            var iconControl = new Control
+            {
+                SetSize = new Vector2(104, 104),
                 HorizontalAlignment = HAlignment.Center,
             };
 
@@ -436,37 +416,17 @@ public sealed partial class HumanoidProfileEditor
             {
                 HorizontalAlignment = HAlignment.Stretch,
                 VerticalAlignment = VAlignment.Stretch,
-                ToolTip = !isAvailable ? (reason?.ToString() ?? Loc.GetString("generic-requirements-not-met")) : Loc.GetString(antag.Objective),
-                Disabled = !isAvailable
+                Disabled = !isAvailable,
             };
-
-            if (cache.TryGetResource<RSIResource>(new ResPath(AntagIconPath), out var rsi))
-            {
-                RSI.State? rsiState = null;
-                if (!rsi.RSI.TryGetState(state, out rsiState))
-                    rsi.RSI.TryGetState($"{antag.ID}-off", out rsiState);
-                if (rsiState != null)
-                    button.TextureNormal = rsiState.Frame0;
-            }
-
-            button.OnPressed += _ =>
-            {
-                if (!isAvailable) return;
-                bool newState = !(Profile?.AntagPreferences.Contains(antag.ID) == true);
-                Profile = Profile?.WithAntagPreference(antag.ID, newState);
-                SetDirty();
-                RefreshAntags();
-            };
-
-            buttonParent.AddChild(button);
+            iconControl.AddChild(button);
 
             if (antag.Guides is { Count: > 0 })
             {
                 var guideButton = new TextureButton
                 {
-                    SetSize = new Vector2(32, 32),
-                    HorizontalAlignment = HAlignment.Right,
-                    VerticalAlignment = VAlignment.Bottom,
+                    SetSize = new Vector2(26, 26),
+                    HorizontalAlignment = HAlignment.Left,
+                    VerticalAlignment = VAlignment.Top,
                     TextureNormal = cache.GetResource<TextureResource>("/Textures/Interface/VerbIcons/information.svg.192dpi.png"),
                     ToolTip = Loc.GetString("humanoid-profile-editor-guidebook-button-tooltip"),
                 };
@@ -477,23 +437,80 @@ public sealed partial class HumanoidProfileEditor
                     OnOpenGuidebook?.Invoke(guides);
                 };
 
-                buttonParent.AddChild(guideButton);
+                iconControl.AddChild(guideButton);
             }
 
-            container.AddChild(buttonParent);
-
-            var label = new RichTextLabel
+            var check = new Label
             {
-                HorizontalAlignment = HAlignment.Center,
-                MaxWidth = 175
+                Text = "✓",
+                StyleClasses = { StyleClass.Highlight },
+                HorizontalAlignment = HAlignment.Right,
+                VerticalAlignment = VAlignment.Top,
+                Margin = new Thickness(0, 2, 4, 0),
+                MouseFilter = Control.MouseFilterMode.Ignore,
             };
-            var msg = new FormattedMessage();
-            msg.AddMarkup($"[font size=11][color={(isAvailable ? "white" : "gray")}]{Loc.GetString(antag.Name)}[/color][/font]");
-            label.SetMessage(msg);
-            container.AddChild(label);
+            iconControl.AddChild(check);
 
-            row!.AddChild(container);
-            count++;
+            content.AddChild(iconControl);
+
+            var nameLabel = new Label
+            {
+                Text = Loc.GetString(antag.Name),
+                HorizontalAlignment = HAlignment.Center,
+                MaxWidth = 132,
+                ClipText = true,
+                ToolTip = Loc.GetString(antag.Name),
+            };
+            if (!isAvailable)
+                nameLabel.AddStyleClass(StyleClass.LabelWeak);
+            content.AddChild(nameLabel);
+
+            var statusLabel = new Label
+            {
+                StyleClasses = { StyleClass.LabelSubText },
+                HorizontalAlignment = HAlignment.Center,
+                MaxWidth = 132,
+                ClipText = true,
+            };
+            content.AddChild(statusLabel);
+
+            card.AddChild(content);
+            AntagGrid.AddChild(card);
+
+            void UpdateCard()
+            {
+                var enabledNow = Profile?.AntagPreferences.Contains(antag.ID) == true;
+
+                card.SetOnlyStyleClass(!isAvailable
+                    ? VgStyleClass.PanelDisabled
+                    : enabledNow
+                        ? VgStyleClass.PanelAccent
+                        : VgStyleClass.Panel);
+
+                if (GetIcon(antag.ID, isAvailable, enabledNow) is { } icon)
+                    button.TextureNormal = icon;
+
+                check.Visible = isAvailable && enabledNow;
+                statusLabel.Text = !isAvailable
+                    ? Loc.GetString("humanoid-profile-editor-antag-status-unavailable")
+                    : enabledNow
+                        ? Loc.GetString("humanoid-profile-editor-antag-status-selected")
+                        : string.Empty;
+                statusLabel.Visible = statusLabel.Text.Length > 0;
+            }
+
+            button.OnPressed += _ =>
+            {
+                if (!isAvailable)
+                    return;
+
+                var newState = !(Profile?.AntagPreferences.Contains(antag.ID) == true);
+                Profile = Profile?.WithAntagPreference(antag.ID, newState);
+                SetDirty();
+                UpdateCard();
+            };
+
+            UpdateCard();
         }
     }
     // VG-Tweak End

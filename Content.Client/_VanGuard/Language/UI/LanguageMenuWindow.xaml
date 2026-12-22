@@ -10,7 +10,7 @@
         HorizontalExpand="True"
         SeparationOverride="6"
         Margin="10">
-        <PanelContainer StyleClasses="PanelInsetDark">
+        <PanelContainer StyleClasses="vg-panel-inset">
             <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="4">
                 <Label
                     Name="CurrentLanguageLabel"

@@ -8,6 +8,9 @@ using Robust.Client.UserInterface.XAML;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Prototypes;
 using Content.Client.Stylesheets;
+// VG-Tweak Start: shared Vanguard selection style
+using Content.Client._VanGuard.Styling;
+// VG-Tweak End
 using System.Text.RegularExpressions;
 
 namespace Content.Client.Corvax.TTS;
@@ -143,11 +146,10 @@ public sealed partial class TTSTab : Control
                 OnPreviewRequested?.Invoke(voice.ID);
             };
 
+            // VG-Tweak Start: use the Vanguard selected style instead of the danger style
             if (voice.ID == _selectedVoiceId)
-            {
-                selectButton.AddStyleClass(StyleClass.Negative);
-                previewButton.AddStyleClass(StyleClass.Negative);
-            }
+                selectButton.AddStyleClass(VgStyleClass.PrimaryButton);
+            // VG-Tweak End
 
             voiceContainer.AddChild(selectButton);
             voiceContainer.AddChild(previewButton);

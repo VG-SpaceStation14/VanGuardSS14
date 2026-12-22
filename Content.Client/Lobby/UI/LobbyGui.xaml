@@ -4,11 +4,9 @@
     xmlns:cc="clr-namespace:Content.Client.Administration.UI.CustomControls"
     xmlns:vote="clr-namespace:Content.Client.Voting.UI"
     xmlns:lobbyUi="clr-namespace:Content.Client.Lobby.UI"
-    xmlns:corvaxLobby="clr-namespace:Content.Client.Corvax.Lobby.UI"
     xmlns:info="clr-namespace:Content.Client.Info"
     xmlns:widgets="clr-namespace:Content.Client.UserInterface.Systems.Chat.Widgets"
-    xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
-    xmlns:graphics="clr-namespace:Robust.Client.Graphics;assembly=Robust.Client">
+    xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls">
 
     <TextureRect Access="Public" VerticalExpand="True" HorizontalExpand="True" Name="Background" Stretch="KeepAspectCovered" />
 
@@ -17,178 +15,216 @@
     <Control Access="Public" Visible="False" Name="CharacterSetupState" VerticalExpand="True" HorizontalExpand="True" Margin="25 25 25 25" />
 
     <Control Name="MainContainer" Access="Public" VerticalExpand="True" HorizontalExpand="True">
+        <BoxContainer Orientation="Vertical" Margin="12 12 12 12" SeparationOverride="8" VerticalExpand="True" HorizontalExpand="True">
+            <!-- VG-Tweak: VanGuard lobby top bar -->
+            <PanelContainer Name="TopPanel" Access="Public" StyleClasses="vg-panel" HorizontalExpand="True">
+                <BoxContainer Orientation="Horizontal" Margin="8 6" SeparationOverride="8" VerticalAlignment="Center">
+                    <TextureRect Name="Logo"
+                                 TexturePath="/Textures/_VanGuard/Logo/logo.png"
+                                 SetSize="28 28"
+                                 Stretch="KeepAspectCentered"
+                                 VerticalAlignment="Center" />
+                    <Label Name="ServerName"
+                           Access="Public"
+                           StyleClasses="LabelHeading"
+                           VerticalAlignment="Center"
+                           ClipText="True" />
+                    <PanelContainer Name="StatusPanel" StyleClasses="vg-panel-inset" VerticalAlignment="Center">
+                        <Label Name="StartTime"
+                               Access="Public"
+                               StyleClasses="LabelKeyText"
+                               Margin="8 4"
+                               VerticalAlignment="Center" />
+                    </PanelContainer>
+                    <Control HorizontalExpand="True" />
+                    <Button Name="HideInterface"
+                            Access="Public"
+                            Text="{Loc 'ui-lobby-hide-interface'}"
+                            ToolTip="{Loc 'ui-lobby-hide-interface'}"
+                            MinHeight="30" />
+                    <vote:VoteCallMenuButton Name="CallVoteButton" Access="Public" MinHeight="30" />
+                    <Button Name="AHelpButton"
+                            Access="Public"
+                            Text="{Loc 'ui-lobby-ahelp-button'}"
+                            MinHeight="30" />
+                    <Button Name="OptionsButton"
+                            Access="Public"
+                            Text="{Loc 'ui-lobby-options-button'}"
+                            MinHeight="30" />
+                    <!-- VG-Tweak Start: semantic danger style -->
+                    <Button Name="LeaveButton"
+                            Access="Public"
+                            Text="{Loc 'ui-lobby-leave-button'}"
+                            MinHeight="30"
+                            StyleClasses="negative" />
+                    <!-- VG-Tweak End -->
+                </BoxContainer>
+            </PanelContainer>
 
-        <controls:StripeBack Name="TopPanel" Access="Public" Modulate="#FFFFFFD0" VerticalAlignment="Top">
-            <PanelContainer HorizontalExpand="True" MinHeight="48" Margin="6 6 6 6" Modulate="#FFFFFFD0">
-                <PanelContainer.PanelOverride>
-                    <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#35434d" BackgroundColor="#141414"/>
-                </PanelContainer.PanelOverride>
-                <PanelContainer HorizontalExpand="True" MinHeight="48" Margin="0 0 0 0" Modulate="#FFFFFFD0">
-                    <PanelContainer.PanelOverride>
-                        <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#262626" BackgroundColor="#111111"/>
-                    </PanelContainer.PanelOverride>
-                    <PanelContainer HorizontalExpand="True" MinHeight="48" Margin="3 3" Modulate="#FFFFFFD0">
-                        <PanelContainer.PanelOverride>
-                            <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#303030" BackgroundColor="#1f1f1f"/>
-                        </PanelContainer.PanelOverride>
-                        <BoxContainer Orientation="Horizontal" HorizontalExpand="True" Margin="15 0">
-                            <BoxContainer Orientation="Horizontal" SeparationOverride="10" VerticalAlignment="Center">
-                                <Button Name="HideInterface" Text="Ø" MinSize="35 30" />
-                                <vote:VoteCallMenuButton Name="CallVoteButton" Access="Public" MinSize="100 30" />
-                                <Button Name="AHelpButton" Access="Public" Text="АХелп" MinSize="80 30" />
-                                <controls:VSpacer Spacing="10"/>
-                                <Label Name="ServerName" Access="Public" StyleClasses="LabelHeadingBigger" VerticalAlignment="Center" Text="Vanguard Project" />
-                            </BoxContainer>
-                            <Control HorizontalExpand="True" />
-                            <info:LinkBanner Name="LinkBanner" Access="Public" VerticalAlignment="Center" />
+            <BoxContainer Name="LobbyContent" Orientation="Horizontal" VerticalExpand="True" SeparationOverride="8" HorizontalExpand="True">
+                <BoxContainer Name="LeftSide" Orientation="Vertical" VerticalExpand="True" SeparationOverride="8" MinWidth="300">
+                    <!-- VG-Tweak Start: Vanguard lobby character rail -->
+                    <PanelContainer Name="CharacterPanel" StyleClasses="vg-panel" VerticalExpand="True">
+                        <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="6">
+                            <lobbyUi:LobbyCharacterPreviewPanel Name="CharacterPreview"
+                                                               Access="Public"
+                                                               MinHeight="200"
+                                                               VerticalExpand="True" />
+                            <RichTextLabel Name="PlaytimeComment"
+                                           Access="Public"
+                                           Visible="False"
+                                           HorizontalExpand="True"
+                                           HorizontalAlignment="Center" />
                         </BoxContainer>
                     </PanelContainer>
-                </PanelContainer>
-            </PanelContainer>
-        </controls:StripeBack>
+                    <!-- VG-Tweak End -->
 
-        <BoxContainer Name="MainHorizontalLayout" Orientation="Horizontal" VerticalExpand="True" SeparationOverride="15">
-            <BoxContainer Name="MenuControls" Orientation="Vertical" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="25 25 0 45" SeparationOverride="12" MinWidth="380">
-                <PanelContainer Name="LeftSide" Access="Public" VerticalExpand="True" HorizontalExpand="True" Margin="6 6 6 6" Modulate="#FFFFFFD0">
-                    <PanelContainer.PanelOverride>
-                        <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#35434d" BackgroundColor="#141414"/>
-                    </PanelContainer.PanelOverride>
-                    <PanelContainer VerticalExpand="True" HorizontalExpand="True" Margin="0 0 0 0" Modulate="#FFFFFFD0">
-                        <PanelContainer.PanelOverride>
-                            <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#262626" BackgroundColor="#111111"/>
-                        </PanelContainer.PanelOverride>
-                        <PanelContainer VerticalExpand="True" HorizontalExpand="True" Margin="3 3" Modulate="#FFFFFFD0">
-                            <PanelContainer.PanelOverride>
-                                <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#303030" BackgroundColor="#1f1f1f"/>
-                            </PanelContainer.PanelOverride>
-                            <lobbyUi:LobbyCharacterPreviewPanel Name="CharacterPreview" Access="Public" MinHeight="200" />
-                        </PanelContainer>
-                    </PanelContainer>
-                </PanelContainer>
-
-                <PanelContainer VerticalExpand="True" HorizontalExpand="True" Margin="6 6 6 6" Modulate="#FFFFFFD0">
-                    <PanelContainer.PanelOverride>
-                        <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#35434d" BackgroundColor="#141414"/>
-                    </PanelContainer.PanelOverride>
-                    <PanelContainer VerticalExpand="True" HorizontalExpand="True" Margin="0 0 0 0" Modulate="#FFFFFFD0">
-                        <PanelContainer.PanelOverride>
-                            <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#262626" BackgroundColor="#111111"/>
-                        </PanelContainer.PanelOverride>
-                        <PanelContainer VerticalExpand="True" HorizontalExpand="True" Margin="3 3" Modulate="#FFFFFFD0">
-                            <PanelContainer.PanelOverride>
-                                <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#303030" BackgroundColor="#1f1f1f"/>
-                            </PanelContainer.PanelOverride>
-                            <BoxContainer Orientation="Vertical" SeparationOverride="0">
-                                <controls:StripeBack Modulate="#FFFFFFD0" HorizontalExpand="True">
-                                    <PanelContainer StyleClasses="BackgroundPanel" MinHeight="34" HorizontalExpand="True">
-                                        <Label Name="StartTime" Access="Public" StyleClasses="LabelBig" Align="Center" VerticalAlignment="Center" Margin="5" />
-                                    </PanelContainer>
-                                </controls:StripeBack>
-                                <BoxContainer Orientation="Vertical" Margin="0 12" SeparationOverride="6" HorizontalExpand="True">
-                                    <Button Name="ReadyButton" Access="Public" ToggleMode="True" Text="ПРИСОЕДИНИТЬСЯ" HorizontalExpand="True" MinHeight="40" StyleClasses="ButtonBig" />
-                                    <cc:UICommandButton Command="observe" Name="ObserveButton" Access="Public" Text="Наблюдать" HorizontalExpand="True" MinHeight="32" WindowType="{x:Type lobbyUi:ObserveWarningWindow}" />
-                                    <controls:Separator Thickness="1" Margin="2 4" Modulate="#FFFFFF30" />
-                                    <!-- VG-Tweak: Sponsor Button -->
-                                    <Button Name="SponsorInfoButton" Access="Public" StyleClasses="Highlight" HorizontalExpand="True" MinHeight="32" />
-                                    <!-- VG-Tweak end -->
-                                    <Button Name="CharacterSetup" Access="Public" Text="Персонаж" HorizontalExpand="True" MinHeight="32" />
-                                    <!-- VG-Tweak: Admin buttons -->
-                                    <BoxContainer Name="AdminButtons" Orientation="Vertical" SeparationOverride="4" Visible="False">
-                                        <controls:Separator Thickness="1" Margin="2 4" Modulate="#FFFFFF30" />
-                                        <Label Text="Администрирование" StyleClasses="LabelSubText" HorizontalAlignment="Center" Margin="0 2" />
-                                        <Button Name="StartRoundButton" Access="Public" Text="Начать раунд" HorizontalExpand="True" MinHeight="28" />
-                                        <Button Name="DelayStartButton" Access="Public" Text="Пауза в лобби" HorizontalExpand="True" MinHeight="28" />
-                                        <Button Name="SendLobbyMessageButton" Access="Public" Text="Сообщение в лобби" HorizontalExpand="True" MinHeight="28" />
-                                    </BoxContainer>
-                                    <!-- VG-Tweak end -->
-                                    <controls:Separator Thickness="1" Margin="2 4" Modulate="#FFFFFF30" />
-                                    <!-- VG-Tweak: Discord Button -->
-                                    <Button Name="DiscordButton" Access="Public" Text="Привязка Discord" HorizontalExpand="True" MinHeight="32" />
-                                    <!-- VG-Tweak end -->
-                                    <Button Name="OptionsButton" Access="Public" Text="Настройки" HorizontalExpand="True" MinHeight="32" />
-                                    <!-- VG-Tweak Start: semantic danger style -->
-                                    <Button Name="LeaveButton" Access="Public" Text="Выйти" HorizontalExpand="True" MinHeight="32" StyleClasses="Negative" />
-                                    <!-- VG-Tweak End -->
-                                </BoxContainer>
+                    <PanelContainer Name="ActionPanel" StyleClasses="vg-panel" VerticalAlignment="Bottom">
+                        <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="6">
+                            <!-- VG-Tweak Start: Vanguard character actions -->
+                            <Button Name="ReadyButton"
+                                    Access="Public"
+                                    ToggleMode="True"
+                                    Text="{Loc 'lobby-state-ready-button-ready-up-state'}"
+                                    HorizontalExpand="True"
+                                    MinHeight="40"
+                                    StyleClasses="ButtonBig vg-primary" />
+                            <cc:UICommandButton Command="observe"
+                                                Name="ObserveButton"
+                                                Access="Public"
+                                                Text="{Loc 'ui-lobby-observe-button'}"
+                                                HorizontalExpand="True"
+                                                MinHeight="32"
+                                                WindowType="{x:Type lobbyUi:ObserveWarningWindow}" />
+                            <Button Name="CharacterSetup"
+                                    Access="Public"
+                                    Text="{Loc 'ui-lobby-character-button'}"
+                                    HorizontalExpand="True"
+                                    MinHeight="32" />
+                            <!-- VG-Tweak End -->
+                            <!-- VG-Tweak: Sponsor Button -->
+                            <Button Name="SponsorInfoButton"
+                                    Access="Public"
+                                    HorizontalExpand="True"
+                                    MinHeight="32" />
+                            <!-- VG-Tweak end -->
+                            <!-- VG-Tweak: Discord Button -->
+                            <Button Name="DiscordButton"
+                                    Access="Public"
+                                    Text="{Loc 'ui-lobby-discord-link'}"
+                                    HorizontalExpand="True"
+                                    MinHeight="32" />
+                            <!-- VG-Tweak end -->
+                            <!-- VG-Tweak: Admin buttons -->
+                            <BoxContainer Name="AdminButtons" Orientation="Vertical" SeparationOverride="4" Visible="False">
+                                <controls:Separator StyleClasses="LowDivider" Margin="0 2" />
+                                <Label Text="{Loc 'ui-lobby-admin-title'}" StyleClasses="LabelSubText" HorizontalAlignment="Center" />
+                                <Button Name="StartRoundButton"
+                                        Access="Public"
+                                        Text="{Loc 'ui-lobby-admin-start-round'}"
+                                        HorizontalExpand="True"
+                                        MinHeight="28" />
+                                <Button Name="DelayStartButton"
+                                        Access="Public"
+                                        Text="{Loc 'ui-lobby-admin-delay-start'}"
+                                        HorizontalExpand="True"
+                                        MinHeight="28" />
+                                <Button Name="SendLobbyMessageButton"
+                                        Access="Public"
+                                        Text="{Loc 'ui-lobby-admin-send-message'}"
+                                        HorizontalExpand="True"
+                                        MinHeight="28" />
                             </BoxContainer>
-                        </PanelContainer>
+                            <!-- VG-Tweak end -->
+                        </BoxContainer>
                     </PanelContainer>
-                </PanelContainer>
-            </BoxContainer>
+                </BoxContainer>
 
-            <Control Name="VGMessageContainer"
-                     VerticalAlignment="Bottom"
-                     Margin="0 0 0 45"
-                     MinHeight="50"
-                     HorizontalExpand="True" />
+                <!-- VG-Tweak Start: Vanguard lobby stage -->
+                <Control Name="Stage" HorizontalExpand="True" VerticalExpand="True" RectClipContent="True">
+                    <BoxContainer Name="VoteContainer"
+                                  Access="Public"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Top"
+                                  Margin="8 8"
+                                  Orientation="Vertical"
+                                  MouseFilter="Ignore" />
+                    <Control Name="VGMessageContainer"
+                             Access="Public"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Bottom"
+                             Margin="16"
+                             MinHeight="50" />
+                </Control>
+                <!-- VG-Tweak End -->
 
-            <BoxContainer Name="ChatContainer" Orientation="Vertical" HorizontalAlignment="Right" VerticalExpand="True" Margin="0 100 25 25" MinWidth="450" SeparationOverride="12">
-                <PanelContainer VerticalExpand="False" HorizontalExpand="True" MinHeight="140" Margin="0 0 0 0" Modulate="#FFFFFFD0">
-                    <PanelContainer.PanelOverride>
-                        <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#35434d" BackgroundColor="#141414"/>
-                    </PanelContainer.PanelOverride>
-                    <PanelContainer VerticalExpand="False" HorizontalExpand="True" Margin="0 0 0 0" Modulate="#FFFFFFD0">
-                        <PanelContainer.PanelOverride>
-                            <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#262626" BackgroundColor="#111111"/>
-                        </PanelContainer.PanelOverride>
-                        <PanelContainer VerticalExpand="False" HorizontalExpand="True" Margin="3 3" Modulate="#FFFFFFD0">
-                            <PanelContainer.PanelOverride>
-                                <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#303030" BackgroundColor="#1f1f1f"/>
-                            </PanelContainer.PanelOverride>
-                            <BoxContainer Orientation="Vertical" Margin="12" Name="DefaultState" Access="Public" MaxWidth="450" HorizontalExpand="True" VerticalAlignment="Top" HorizontalAlignment="Left">
+                <!-- VG-Tweak Start: Vanguard lobby right drawer -->
+                <PanelContainer Name="RightSide"
+                                Access="Public"
+                                StyleClasses="vg-panel"
+                                VerticalExpand="True"
+                                MinWidth="465">
+                    <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="6" HorizontalExpand="True" VerticalExpand="True">
+                        <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
+                            <Label Text="{Loc 'ui-lobby-server-info-block'}"
+                                   StyleClasses="LabelHeading"
+                                   HorizontalExpand="True"
+                                   VerticalAlignment="Center" />
+                            <TextureButton Name="CollapseButton"
+                                           Access="Public"
+                                           TexturePath="filled_left_arrow.svg.192dpi"
+                                           ToolTip="{Loc 'ui-lobby-collapse-panel'}"
+                                           Scale="0.5 0.5"
+                                           VerticalAlignment="Center" />
+                        </BoxContainer>
+
+                        <PanelContainer StyleClasses="vg-panel-inset">
+                            <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="4">
                                 <info:ServerInfo Name="ServerInfo" Access="Public" HorizontalExpand="True" />
-                                <Label Name="StatusLabel" Access="Public" Margin="0 4 0 0" />
+                                <Label Name="StationTime" Access="Public" StyleClasses="LabelSubText" />
+                                <ScrollContainer HorizontalExpand="True"
+                                                 HScrollEnabled="True"
+                                                 VScrollEnabled="False"
+                                                 VerticalExpand="False">
+                                    <info:LinkBanner Name="LinkBanner" Access="Public" VerticalAlignment="Center" />
+                                </ScrollContainer>
                             </BoxContainer>
                         </PanelContainer>
-                    </PanelContainer>
-                </PanelContainer>
 
-                <PanelContainer Name="RightSide" Access="Public" VerticalExpand="True" HorizontalExpand="True" Margin="0 0 0 0" Modulate="#FFFFFFD0">
-                    <PanelContainer.PanelOverride>
-                        <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#35434d" BackgroundColor="#141414"/>
-                    </PanelContainer.PanelOverride>
-                    <PanelContainer VerticalExpand="True" HorizontalExpand="True" Margin="0 0 0 0" Modulate="#FFFFFFD0">
-                        <PanelContainer.PanelOverride>
-                            <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#262626" BackgroundColor="#111111"/>
-                        </PanelContainer.PanelOverride>
-                        <PanelContainer VerticalExpand="True" HorizontalExpand="True" Margin="3 3" Modulate="#FFFFFFD0">
-                            <PanelContainer.PanelOverride>
-                                <graphics:StyleBoxFlat BorderThickness="3" BorderColor="#303030" BackgroundColor="#1f1f1f"/>
-                            </PanelContainer.PanelOverride>
-                            <BoxContainer Orientation="Vertical" Margin="3 3" HorizontalExpand="True" VerticalExpand="True">
-                                <controls:NanoHeading Text="{Loc 'ui-lobby-chat-title'}" Margin="0 0 0 4" />
-                                <widgets:ChatBox Name="Chat" Access="Public" VerticalExpand="True" HorizontalExpand="True" />
-                            </BoxContainer>
-                        </PanelContainer>
-                    </PanelContainer>
+                        <Label Text="{Loc 'ui-lobby-chat-title'}" StyleClasses="LabelHeading" />
+                        <widgets:ChatBox Name="Chat"
+                                         Access="Public"
+                                         VerticalExpand="True"
+                                         HorizontalExpand="True" />
+                    </BoxContainer>
+                </PanelContainer>
+                <!-- VG-Tweak End -->
+
+                <PanelContainer Name="ExpandPanel"
+                                Access="Public"
+                                StyleClasses="vg-panel"
+                                Visible="False"
+                                VerticalAlignment="Top"
+                                MinWidth="32">
+                    <TextureButton Name="ExpandButton"
+                                   Access="Public"
+                                   TexturePath="filled_right_arrow.svg.192dpi"
+                                   ToolTip="{Loc 'ui-lobby-expand-panel'}"
+                                   Scale="0.5 0.5"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
                 </PanelContainer>
             </BoxContainer>
+
+            <!-- VG-Tweak Start: Vanguard lobby attribution bar -->
+            <PanelContainer Name="AttributionBar" StyleClasses="vg-panel" HorizontalExpand="True">
+                <BoxContainer Orientation="Horizontal" Margin="8 4" SeparationOverride="12">
+                    <RichTextLabel Name="LobbySong" Access="Public" HorizontalExpand="True" VerticalAlignment="Center" />
+                    <RichTextLabel Name="LobbyBackground" Access="Public" HorizontalExpand="True" VerticalAlignment="Center" />
+                    <info:DevInfoBanner Name="DevInfoBanner" Access="Public" VerticalAlignment="Center" />
+                </BoxContainer>
+            </PanelContainer>
+            <!-- VG-Tweak End -->
         </BoxContainer>
-
-        <BoxContainer Name="VoteContainer" Access="Public" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="25 100" Orientation="Vertical" MouseFilter="Ignore" />
-
-        <BoxContainer Name="MusicContainer" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalExpand="True" Margin="25 15" SeparationOverride="12">
-            <RichTextLabel Name="LobbySong" Access="Public" MinWidth="350" VerticalAlignment="Center" />
-            <RichTextLabel Name="LobbyBackground" Access="Public" MinWidth="350" VerticalAlignment="Center" />
-        </BoxContainer>
-
-        <Control Name="CenterMessageContainer"
-            Access="Public"
-            HorizontalExpand="True"
-            VerticalExpand="True"
-            Margin="420 80 500 120" Visible="False" />
-
-        <Control Visible="False">
-            <Button Name="CollapseButton" Access="Public" />
-            <Button Name="ExpandButton" Access="Public" />
-            <PanelContainer Name="ExpandPanel" Access="Public" />
-            <Label Name="StationTime" Access="Public" />
-            <RichTextLabel Name="PlaytimeComment" Access="Public" />
-            <info:DevInfoBanner Name="DevInfoBanner" Access="Public" />
-            <BoxContainer Name="BottomColumnsContainer" Access="Public" />
-            <PanelContainer Name="CenterPanel" Access="Public" />
-            <Control Name="ShowInterfaceContainer" />
-            <Button Name="ShowInterface" />
-        </Control>
     </Control>
 </lobbyUi:LobbyGui>
