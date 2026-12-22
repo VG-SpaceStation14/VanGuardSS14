@@ -34,6 +34,16 @@ public abstract partial class SharedItemMoveAnimationSystem : EntitySystem
         if (!from.IsValid(EntityManager) || !to.IsValid(EntityManager))
             return;
 
+        if (kind == ItemMoveAnimationKind.Store)
+        {
+            // A held item's coordinates are local to its holder. Sending them as the source would
+            // parent the client copy to the moving character, so its destination would travel with
+            // the character instead of staying at the container. Use the same mover frame that the
+            // drop path captures, which anchors both endpoints to the grid or map.
+            from = _transform.GetMoverCoordinates(from);
+            to = _transform.GetMoverCoordinates(to);
+        }
+
         var fromMap = _transform.ToMapCoordinates(from);
         var toMap = _transform.ToMapCoordinates(to);
         if (fromMap.MapId != toMap.MapId)
