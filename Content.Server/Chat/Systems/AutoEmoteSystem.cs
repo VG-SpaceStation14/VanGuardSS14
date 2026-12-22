@@ -70,6 +70,18 @@ public sealed partial class AutoEmoteSystem : EntitySystem
 
     private void OnUnpaused(EntityUid uid, AutoEmoteComponent autoEmote, ref EntityUnpausedEvent args)
     {
+        // VG-Tweak Start
+        // VanGuardSS14: Skip the timer shift when the component is in its
+        // sentinel "no emotes scheduled" state (NextEmoteTime == TimeSpan.MaxValue).
+        // Adding args.PausedTime to TimeSpan.MaxValue throws OverflowException,
+        // which used to surface from the MapRenderer's AutoEmoteSystem shutdown
+        // when a paused entity (e.g. a freshly spawned NPC with no emotes) was
+        // unpased by the renderer's entity cleanup. The sentinel is treated as
+        // "no timer to compensate"; EmoteTimers is empty in that state, so the
+        // foreach below is a no-op as well.
+        if (autoEmote.NextEmoteTime == TimeSpan.MaxValue)
+            return;
+        // VG-Tweak End
         foreach (var key in autoEmote.EmoteTimers.Keys)
         {
             autoEmote.EmoteTimers[key] += args.PausedTime;
