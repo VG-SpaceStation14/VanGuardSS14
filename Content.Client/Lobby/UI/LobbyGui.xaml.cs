@@ -31,6 +31,11 @@ namespace Content.Client.Lobby.UI
         private bool _rightPanelCollapsed;
         private static readonly Color ColorNonSponsor = VgPalette.SurfaceRaised; // VG-Tweak
 
+        // VG-Tweak Start: keep the right lobby panel visible while editing on 2K+ screens.
+        private const float WideCharacterSetupMinWidth = 2000f;
+        private const float WideCharacterSetupGap = 20f;
+        // VG-Tweak End
+
         public LobbyGui()
         {
             RobustXamlLoader.Load(this);
@@ -39,6 +44,8 @@ namespace Content.Client.Lobby.UI
             SetAnchorPreset(MainContainer, LayoutPreset.Wide);
             SetAnchorPreset(Background, LayoutPreset.Wide);
             SetAnchorPreset(CharacterSetupState, LayoutPreset.Wide);
+
+            OnResized += HandleLobbyResized; // VG-Tweak: adaptive character editor
 
             LobbySong.SetMarkup(Loc.GetString("lobby-state-song-no-song-text"));
             LobbyBackground.SetMarkup(Loc.GetString("lobby-state-background-no-background-text"));
@@ -170,27 +177,99 @@ namespace Content.Client.Lobby.UI
 
         private void ApplyFinalState()
         {
-            CharacterSetupState.Visible = false;
-            MainContainer.Visible = true;
-            LobbyContent.Visible = true;
-            AttributionBar.Visible = true;
+            ApplyLobbyLayout();
+
+            if (_currentState == LobbyGuiState.CharacterSetup)
+                UserInterfaceManager.GetUIController<LobbyUIController>().ReloadCharacterSetup();
+        }
+
+        // VG-Tweak Start: adaptive character editor layout
+        private void HandleLobbyResized()
+        {
+            if (_currentState == LobbyGuiState.CharacterSetup)
+                ApplyLobbyLayout();
+        }
+
+        private float RightPanelReservedWidth
+        {
+            get
+            {
+                var width = RightSide.SetWidth;
+                if (float.IsNaN(width) || width <= 0f)
+                    width = RightSide.Width;
+                if (float.IsNaN(width) || width <= 0f)
+                    width = 465f;
+
+                return width;
+            }
+        }
+
+        private void ApplyLobbyLayout()
+        {
+            var wideSetup = _currentState == LobbyGuiState.CharacterSetup
+                            && Size.X >= WideCharacterSetupMinWidth;
+
+            MainContainer.Visible = _currentState != LobbyGuiState.CharacterSetup || wideSetup;
+            CharacterSetupState.Visible = _currentState == LobbyGuiState.CharacterSetup;
+            CharacterSetupState.Margin = wideSetup
+                ? new Thickness(25f, 25f, RightPanelReservedWidth + WideCharacterSetupGap, 25f)
+                : new Thickness(25f, 25f, 25f, 25f);
 
             switch (_currentState)
             {
                 case LobbyGuiState.Default:
+                    TopPanel.Visible = true;
+                    LeftSide.Visible = true;
+                    Stage.Visible = true;
+                    VoteContainer.Visible = true;
+                    VGMessageContainer.Visible = true;
+                    LobbyContent.Visible = true;
+                    AttributionBar.Visible = true;
                     RightSide.Visible = !_rightPanelCollapsed;
                     ExpandPanel.Visible = _rightPanelCollapsed;
+                    CollapseButton.Visible = true;
                     break;
 
                 case LobbyGuiState.CharacterSetup:
-                    CharacterSetupState.Visible = true;
-                    MainContainer.Visible = false;
-                    UserInterfaceManager.GetUIController<LobbyUIController>().ReloadCharacterSetup();
+                    if (wideSetup)
+                    {
+                        TopPanel.Visible = false;
+                        LeftSide.Visible = false;
+                        Stage.Visible = true;
+                        VoteContainer.Visible = false;
+                        VGMessageContainer.Visible = false;
+                        LobbyContent.Visible = true;
+                        AttributionBar.Visible = false;
+                        RightSide.Visible = true;
+                        ExpandPanel.Visible = false;
+                        CollapseButton.Visible = false;
+                    }
+                    else
+                    {
+                        TopPanel.Visible = true;
+                        LeftSide.Visible = true;
+                        Stage.Visible = true;
+                        VoteContainer.Visible = true;
+                        VGMessageContainer.Visible = true;
+                        LobbyContent.Visible = true;
+                        AttributionBar.Visible = true;
+                        RightSide.Visible = !_rightPanelCollapsed;
+                        ExpandPanel.Visible = _rightPanelCollapsed;
+                        CollapseButton.Visible = true;
+                    }
                     break;
 
                 case LobbyGuiState.ScreenSaver:
+                    TopPanel.Visible = true;
+                    LeftSide.Visible = true;
+                    Stage.Visible = true;
+                    VoteContainer.Visible = true;
+                    VGMessageContainer.Visible = true;
                     LobbyContent.Visible = false;
                     AttributionBar.Visible = false;
+                    RightSide.Visible = !_rightPanelCollapsed;
+                    ExpandPanel.Visible = _rightPanelCollapsed;
+                    CollapseButton.Visible = true;
                     break;
             }
 
@@ -198,6 +277,7 @@ namespace Content.Client.Lobby.UI
                 ? "ui-lobby-show-interface"
                 : "ui-lobby-hide-interface");
         }
+        // VG-Tweak End
 
         private void TogglePanel(bool expanded)
         {

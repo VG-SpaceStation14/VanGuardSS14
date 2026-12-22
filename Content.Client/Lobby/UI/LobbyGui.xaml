@@ -10,10 +10,6 @@
 
     <TextureRect Access="Public" VerticalExpand="True" HorizontalExpand="True" Name="Background" Stretch="KeepAspectCovered" />
 
-    <!-- Character setup state. Kept inset from the screen edges like the other
-         lobby interfaces instead of stretching edge to edge. -->
-    <Control Access="Public" Visible="False" Name="CharacterSetupState" VerticalExpand="True" HorizontalExpand="True" Margin="25 25 25 25" />
-
     <Control Name="MainContainer" Access="Public" VerticalExpand="True" HorizontalExpand="True">
         <BoxContainer Orientation="Vertical" Margin="12 12 12 12" SeparationOverride="8" VerticalExpand="True" HorizontalExpand="True">
             <!-- VG-Tweak: VanGuard lobby top bar -->
@@ -231,4 +227,9 @@
             <!-- VG-Tweak End -->
         </BoxContainer>
     </Control>
+
+    <!-- Character setup state. Kept inset from the screen edges like the other
+         lobby interfaces instead of stretching edge to edge. On wide screens it
+         stops before the right lobby panel instead of replacing the whole screen. -->
+    <Control Access="Public" Visible="False" Name="CharacterSetupState" VerticalExpand="True" HorizontalExpand="True" Margin="25 25 25 25" />
 </lobbyUi:LobbyGui>
