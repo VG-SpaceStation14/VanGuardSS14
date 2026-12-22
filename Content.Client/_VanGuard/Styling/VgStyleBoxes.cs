@@ -45,4 +45,44 @@ public static class VgStyleBoxes
             BackgroundColor = VgPalette.Accent,
         };
     }
+
+    /// <summary>
+    ///     Department header surface used by the jobs tab. Keeps the prototype's
+    ///     department colour, but builds the box through the shared VG geometry.
+    /// </summary>
+    public static StyleBoxCutCorner DepartmentHeader(Color departmentColor)
+    {
+        return CreatePanel(
+            departmentColor.WithAlpha(0.22f),
+            departmentColor.WithAlpha(0.85f),
+            cutSize: 6f,
+            borderThickness: 1f,
+            contentMargin: 4f);
+    }
+
+    /// <summary>
+    ///     Department body surface used by the jobs tab.
+    /// </summary>
+    public static StyleBoxCutCorner DepartmentBody(Color departmentColor)
+    {
+        return CreatePanel(
+            departmentColor.WithAlpha(0.07f),
+            departmentColor.WithAlpha(0.45f),
+            cutSize: 6f,
+            borderThickness: 1f,
+            contentMargin: 6f);
+    }
+
+    /// <summary>
+    ///     Lobby/editor panels keep the background artwork visible like the old
+    ///     translucent lobby did, without reintroducing inline Modulate hacks.
+    /// </summary>
+    public static StyleBoxCutCorner TranslucentPanel()
+    {
+        return CreatePanel(
+            VgPalette.Surface.WithAlpha(0.82f),
+            VgPalette.Border.WithAlpha(0.80f),
+            cutSize: 6f,
+            borderThickness: 1f);
+    }
 }

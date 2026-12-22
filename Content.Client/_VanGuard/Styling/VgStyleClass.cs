@@ -15,6 +15,7 @@ public static class VgStyleClass
     public const string PanelHover = "vg-panel-hover";
     public const string PanelPressed = "vg-panel-pressed";
     public const string PanelDisabled = "vg-panel-disabled";
+    public const string PanelTranslucent = "vg-panel-translucent";
     public const string AccentLine = "vg-accent-line";
     public const string ColorSwatch = "vg-color-swatch";
     public const string StatusBackground = "vg-status-background";

@@ -4,7 +4,7 @@
          HorizontalExpand="True">
 
     <PanelContainer Name="Background"
-                    StyleClasses="vg-panel"
+                    StyleClasses="vg-panel-translucent"
                     Visible="False"
                     HorizontalExpand="True"
                     VerticalAlignment="Center"

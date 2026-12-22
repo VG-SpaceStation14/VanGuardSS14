@@ -19,8 +19,9 @@
                     <!-- Содержимое заменяется в коде -->
                 </Button>
 
+                <!-- VG-Tweak Start: shared VG inset surface -->
                 <PanelContainer Name="CenterCharacterPanel" MinSize="112 140"
-                                StyleClasses="AngleRect">
+                                StyleClasses="vg-panel-inset">
                     <BoxContainer Orientation="Vertical" HorizontalAlignment="Center"
                                   VerticalAlignment="Center">
                         <BoxContainer Name="ViewBox" Orientation="Horizontal"
@@ -34,6 +35,7 @@
                         </BoxContainer>
                     </BoxContainer>
                 </PanelContainer>
+                <!-- VG-Tweak End -->
 
                 <!-- Правая кнопка (может быть персонажем или плюсом) -->
                 <Button Name="RightCharacterButton" MinSize="90 120" Visible="False"

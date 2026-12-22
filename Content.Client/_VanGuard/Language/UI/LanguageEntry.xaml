@@ -1,7 +1,7 @@
 <PanelContainer
     xmlns="https://spacestation14.io"
     Margin="4"
-    StyleClasses="PanelInsetDark">
+    StyleClasses="vg-panel-inset">
     <BoxContainer
         Orientation="Horizontal"
         HorizontalExpand="True"
