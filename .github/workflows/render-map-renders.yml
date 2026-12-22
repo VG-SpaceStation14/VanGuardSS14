@@ -169,7 +169,7 @@ jobs:
           def labelise:
             sub("^(?i)vg[_-]"; "")
             | sub("^_+"; "") | sub("^-+"; "")
-            | sub("[_-]+"; " ")
+            | gsub("[_-]+"; " ")
             | (.[0:1] | ascii_upcase) + .[1:];
           {
             generatedAt: $generatedAt,
