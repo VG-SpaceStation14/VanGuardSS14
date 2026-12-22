@@ -93,6 +93,12 @@ jobs:
 
     - name: Render maps
       id: render
+      env:
+        # Stash the multiline JSON in an env var instead of
+        # interpolating it directly into the shell. The shell would
+        # otherwise treat newlines as command separators (the bug that
+        # left only vg_cluster in the previous run).
+        MAP_FILES_JSON: ${{ steps.collect.outputs.json }}
       run: |
         set -euo pipefail
         workdir="$(pwd)"
@@ -108,7 +114,7 @@ jobs:
         map_args=(--files)
         while IFS= read -r f; do
           map_args+=("$workdir/$f")
-        done < <(printf '%s\n' ${{ steps.collect.outputs.json }} | jq -r '.[]')
+        done < <(jq -r '.[]' <<< "$MAP_FILES_JSON")
 
         dotnet run --project Content.MapRenderer --configuration Release --no-build \
           -- \
