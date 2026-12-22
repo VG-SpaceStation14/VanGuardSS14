@@ -79,7 +79,7 @@ jobs:
 
           PR_NUMBER=$(gh pr list --head automation/changelog-update --base master --state open --json number --jq '.[0].number // empty')
           if [ -n "$PR_NUMBER" ]; then
-            gh pr edit "$PR_NUMBER" --title "chore(changelog): update changelog" --body "Changelog fully rebuilt from the history of merged pull requests."
+            gh pr edit "$PR_NUMBER" --title "Update changelog" --body "Changelog fully rebuilt from the history of merged pull requests."
           else
-            gh pr create --base master --head automation/changelog-update --title "chore(changelog): update changelog" --body "Changelog fully rebuilt from the history of merged pull requests."
+            gh pr create --base master --head automation/changelog-update --title "Update changelog" --body "Changelog fully rebuilt from the history of merged pull requests."
           fi

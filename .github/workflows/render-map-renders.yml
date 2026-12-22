@@ -1,0 +1,239 @@
+name: Render & Publish Map Renders (VGMapPull)
+
+# This workflow is intentionally manual-only: it renders all maps from the
+# VGMapPull (gameMapPrototype IDs starting with VG_) using the existing
+# Content.MapRenderer tool, then publishes the resulting images to a separate
+# branch in VanGuardSite and opens a PR. It never commits renders directly
+# to VanGuardSS14 master.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: render-map-renders-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Render maps and open site PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    env:
+      RENDERS_DIR: Resources/Textures/_VanGuard/MapRenders
+
+    steps:
+    - name: Checkout VanGuardSS14
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 1
+        ref: master
+
+    - name: Setup Submodule
+      run: |
+        git submodule update --init --recursive
+
+    - name: Pull engine updates
+      uses: space-wizards/submodule-dependency@v0.1.5
+
+    - name: Update Engine Submodules
+      run: |
+        cd RobustToolbox/
+        git submodule update --init --recursive
+
+    - name: Setup .NET Core
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Restore
+      run: dotnet restore Content.MapRenderer/Content.MapRenderer.csproj
+
+    - name: Build map renderer
+      run: dotnet build Content.MapRenderer/Content.MapRenderer.csproj --configuration Release --no-restore /m
+
+    - name: Collect VGMapPull files
+      id: collect
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        map_files=( Resources/Maps/_VanGuard/vg_*.yml )
+        if [ ${#map_files[@]} -eq 0 ]; then
+          echo "::error::No VG map files found under Resources/Maps/_VanGuard" >&2
+          exit 1
+        fi
+        {
+          echo "count=${#map_files[@]}"
+          printf 'files<<EOF\n'
+          printf '%s\n' "${map_files[@]}"
+          printf 'EOF\n'
+        } >> "$GITHUB_OUTPUT"
+        echo "Found ${#map_files[@]} VG map files:"
+        printf ' - %s\n' "${map_files[@]}"
+
+    - name: Render maps
+      id: render
+      run: |
+        set -euo pipefail
+        workdir="$(pwd)"
+        out_dir="${workdir}/_renders_raw"
+        rm -rf "$out_dir"
+        mkdir -p "$out_dir"
+
+        # Build --files argument. Pass absolute paths so the renderer can
+        # find them regardless of its working directory (it runs from
+        # bin/Content.MapRenderer/).
+        map_args=(--files)
+        while IFS= read -r f; do
+          map_args+=("$workdir/$f")
+        done < <(printf '%s\n' ${{ steps.collect.outputs.files }})
+
+        dotnet run --project Content.MapRenderer --configuration Release --no-build \
+          -- \
+          --output "$out_dir" \
+          --format png \
+          "${map_args[@]}"
+
+    - name: Collect renders and write index
+      id: stage
+      run: |
+        set -euo pipefail
+        render_root="_renders_raw"
+
+        # Remove the previously-committed set completely so dropped maps
+        # disappear from the published bundle.
+        rm -rf "$RENDERS_DIR"
+        mkdir -p "$RENDERS_DIR"
+
+        if [ ! -d "$render_root" ]; then
+          echo "::error::Raw renders directory $render_root missing" >&2
+          exit 1
+        fi
+
+        declare -a found=()
+        while IFS= read -r -d '' png; do
+          rel="${png#./}"
+          # rel looks like: _renders_raw/<short>/<short>-0.png
+          base="$(basename "$png")"
+          if [ "$base" != "${base%-0.png}-0.png" ]; then
+            echo "::warning::Skipping non-zero index render: $rel"
+            continue
+          fi
+          cp "$png" "$RENDERS_DIR/$base"
+          found+=("$base")
+        done < <(find "$render_root" -type f -name '*-0.png' -print0 | sort -z)
+
+        if [ ${#found[@]} -eq 0 ]; then
+          echo "::error::No -0.png renders were produced" >&2
+          exit 1
+        fi
+
+        # Write the index file used by VanGuardSite.
+        {
+          echo '{'
+          echo '  "generatedAt": "'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'",'
+          echo '  "maps": ['
+          first=1
+          for f in "${found[@]}"; do
+            short="${f%-0.png}"
+            if [ $first -eq 1 ]; then first=0; else echo ','; fi
+            printf '    { "id": "%s", "file": "%s", "name": "%s" }' "$short" "$f" "$short"
+          done
+          echo
+          echo '  ]'
+          echo '}'
+        } > "$RENDERS_DIR/index.json"
+
+        echo "Produced ${#found[@]} renders"
+        printf ' - %s\n' "${found[@]}"
+        echo "count=${#found[@]}" >> "$GITHUB_OUTPUT"
+
+    - name: Prepare publish payload
+      run: |
+        set -euo pipefail
+        # We only want to commit the renders directory.
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+    - name: Apply renders to site repo
+      id: site
+      env:
+        SITE_REPO: ${{ vars.VANGUARD_SITE_REPO || 'VG-SpaceStation14/VanGuardSite' }}
+        SITE_TOKEN: ${{ secrets.VANGUARD_SITE_TOKEN }}
+      run: |
+        set -euo pipefail
+        if [ -z "${SITE_TOKEN:-}" ]; then
+          echo "::error::SITE_TOKEN secret is not configured. See job log for setup notes." >&2
+          exit 1
+        fi
+
+        workdir="$(pwd)"
+        site_dir="${workdir}/_site"
+        rm -rf "$site_dir"
+        mkdir -p "$site_dir"
+
+        # Clone the site repo, create a fresh branch.
+        branch="automation/map-renders-$(date -u +%Y%m%d%H%M%S)"
+        git -c protocol.version=2 clone --depth 1 --branch main \
+          "https://x-access-token:${SITE_TOKEN}@github.com/${SITE_REPO}.git" "$site_dir"
+
+        cd "$site_dir"
+        git checkout -b "$branch"
+
+        # Replace the entire published renders directory inside assets/maps.
+        pub_dir="assets/maps"
+        mkdir -p "$pub_dir"
+        rm -rf "$pub_dir"/*
+        cp -r "${workdir}/${RENDERS_DIR}/." "$pub_dir/"
+
+        git add "$pub_dir"
+        if git diff --cached --quiet; then
+          echo "::notice::No changes to publish."
+          echo "branch=" >> "$GITHUB_OUTPUT"
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Update Map Renders"
+
+        git -c protocol.version=2 push -u \
+          "https://x-access-token:${SITE_TOKEN}@github.com/${SITE_REPO}.git" \
+          "$branch"
+
+        echo "branch=$branch" >> "$GITHUB_OUTPUT"
+        echo "skip=false" >> "$GITHUB_OUTPUT"
+
+    - name: Open site PR
+      if: steps.site.outputs.skip != 'true'
+      env:
+        SITE_REPO: ${{ vars.VANGUARD_SITE_REPO || 'VG-SpaceStation14/VanGuardSite' }}
+        SITE_TOKEN: ${{ secrets.VANGUARD_SITE_TOKEN }}
+      run: |
+        set -euo pipefail
+        branch="${{ steps.site.outputs.branch }}"
+
+        body="$(cat <<'EOF'
+        Automated update of map renders.
+
+        - Renders produced by `Content.MapRenderer` from the VGMapPull (`Resources/Maps/_VanGuard/vg_*.yml`).
+        - `index.json` regenerated to reflect the current set.
+        EOF
+        )"
+
+        body_path="$(mktemp)"
+        printf '%s' "$body" > "$body_path"
+
+        existing="$(gh pr list --repo "${SITE_REPO}" --head "${branch}" --state open --json number --jq '.[0].number // empty')"
+        if [ -n "$existing" ]; then
+          echo "Reusing existing PR #${existing}"
+          gh pr edit "${existing}" --repo "${SITE_REPO}" --title "Update Map Renders" --body-file "${body_path}"
+        else
+          gh pr create --repo "${SITE_REPO}" \
+            --base main --head "${branch}" \
+            --title "Update Map Renders" --body-file "${body_path}"
+        fi
