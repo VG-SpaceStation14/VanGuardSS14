@@ -7,11 +7,14 @@ using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._VanGuard.Economy.Components;
 using Content.Server._VanGuard.Economy.Systems;
 using Content.Server.Station.Systems;
+using Content.Shared.Access.Components;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared._VanGuard.Economy;
 using Content.Shared.CartridgeLoader;
 using Content.Shared.Humanoid;
 using Content.Shared.Mind;
 using Content.Shared.Mind.Components;
+using Content.Shared.PDA;
 using Content.Shared.Station.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -68,6 +71,11 @@ public sealed class BankTransferTest : InteractionTest
                 var bank = SEntMan.System<EconomyBankSystem>();
                 var account = bank.EnsureAccount(mind.Owner, mind.Comp);
                 account.OwnerName = name;
+
+                var card = SEntMan.SpawnEntity("PassengerIDCard", coords);
+                SEntMan.GetComponent<IdCardComponent>(card).BankAccountId = account.AccountId;
+                Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(body, card), Is.True,
+                    "test characters must present their own card in a hand");
             }
 
             mindUid = mind.Owner;
@@ -98,6 +106,20 @@ public sealed class BankTransferTest : InteractionTest
             mindUid = mind.Owner;
         });
         await RunTicks(3);
+
+        await Server.WaitPost(() =>
+        {
+            var bank = SEntMan.System<EconomyBankSystem>();
+            if (!bank.TryGetPlayerAccount(body, out _, out var account))
+                return;
+
+            var card = SEntMan.SpawnEntity("PassengerIDCard",
+                SEntMan.GetComponent<TransformComponent>(body).Coordinates);
+            SEntMan.GetComponent<IdCardComponent>(card).BankAccountId = account.AccountId;
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(body, card), Is.True,
+                "test characters must present their own card in a hand");
+        });
+        await RunTicks(1);
         return (mindUid, body);
     }
 
@@ -185,6 +207,11 @@ public sealed class BankTransferTest : InteractionTest
         {
             var coords = new EntityCoordinates(MapData.Grid, new Vector2(0.3f, 0.3f));
             pda = SEntMan.SpawnEntity("PassengerPDA", coords);
+            var senderAccount = SEntMan.GetComponent<EconomyAccountComponent>(sender.Mind);
+            var pdaComp = SEntMan.GetComponent<PdaComponent>(pda);
+            Assert.That(pdaComp.ContainedId, Is.Not.Null);
+            SEntMan.GetComponent<IdCardComponent>(pdaComp.ContainedId!.Value).BankAccountId = senderAccount.AccountId;
+
             var loader = SEntMan.GetComponent<CartridgeLoaderComponent>(pda);
             var loaderSystem = SEntMan.System<CartridgeLoaderSystem>();
             cartridge = loaderSystem.GetAllPrograms(pda)
@@ -198,6 +225,12 @@ public sealed class BankTransferTest : InteractionTest
                 Actor = sender.Body,
             };
             SEntMan.EventBus.RaiseLocalEvent(pda, ready);
+
+            var auth = new CartridgeUiMessage(new BankCartridgeAuthMessage(senderAccount.Pin))
+            {
+                Actor = sender.Body,
+            };
+            SEntMan.EventBus.RaiseLocalEvent(pda, auth);
 
             var search = new CartridgeUiMessage(new BankCartridgeSearchMessage("Bob"))
             {
@@ -321,9 +354,21 @@ public sealed class BankTransferTest : InteractionTest
             var coords = new EntityCoordinates(MapData.Grid, new Vector2(0.3f, 0.3f));
             pda = SEntMan.SpawnEntity("PassengerPDA", coords);
             cartridge = SEntMan.SpawnEntity("BankCartridge", coords);
+            var senderAccount = SEntMan.GetComponent<EconomyAccountComponent>(sender.Mind);
+            var pdaComp = SEntMan.GetComponent<PdaComponent>(pda);
+            Assert.That(pdaComp.ContainedId, Is.Not.Null);
+            SEntMan.GetComponent<IdCardComponent>(pdaComp.ContainedId!.Value).BankAccountId = senderAccount.AccountId;
+
             var loader = SEntMan.GetComponent<CartridgeLoaderComponent>(pda);
             var ready = new CartridgeUiReadyEvent((pda, loader), sender.Body);
             SEntMan.EventBus.RaiseLocalEvent(cartridge, ref ready);
+
+            CartridgeMessageEvent auth = new BankCartridgeAuthMessage(senderAccount.Pin)
+            {
+                Actor = sender.Body,
+                LoaderUid = SEntMan.GetNetEntity(pda),
+            };
+            SEntMan.EventBus.RaiseLocalEvent(cartridge, auth);
 
             CartridgeMessageEvent message = new BankCartridgeSearchMessage("Bob")
             {

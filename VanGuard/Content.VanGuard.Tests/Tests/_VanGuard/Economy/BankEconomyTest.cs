@@ -21,6 +21,7 @@ namespace Content.IntegrationTests.Tests._VanGuard.Economy;
 public sealed class BankEconomyTest : InteractionTest
 {
     private EntityUid _mind;
+    private EconomyAccountComponent _account = default!;
 
     private async Task SetupAccount(int balance = 0)
     {
@@ -32,9 +33,9 @@ public sealed class BankEconomyTest : InteractionTest
             _mind = mind.Owner;
             mindSystem.SetUserId(mind.Owner, ClientSession.UserId, mind.Comp);
             mindSystem.TransferTo(mind, SPlayer, mind: mind);
-            var account = bank.EnsureAccount(_mind, mind.Comp);
+            _account = bank.EnsureAccount(_mind, mind.Comp);
             if (balance > 0)
-                bank.Deposit((_mind, account), balance, "test-funding");
+                bank.Deposit((_mind, _account), balance, "test-funding");
         });
         await RunTicks(2);
     }
@@ -53,8 +54,11 @@ public sealed class BankEconomyTest : InteractionTest
             "repeated account lookup must not create a second balance");
         Assert.That(account.Pin, Has.Length.EqualTo(4));
         Assert.That(account.Pin.All(char.IsDigit), Is.True);
-        Assert.That(SEntMan.GetComponent<MindComponent>(mindUid).MemoryEntries.Values,
-            Does.Contain(account.Pin), "the PIN must be available through character memory");
+        var memory = SEntMan.GetComponent<MindComponent>(mindUid).MemoryEntries;
+        Assert.That(memory.TryGetValue("character-info-memory-pin", out var rememberedPin), Is.True,
+            "the PIN must be available through character memory");
+        Assert.That(rememberedPin, Is.EqualTo(account.Pin),
+            "character memory must stay synchronized with the account PIN");
     }
 
     [Test]
@@ -92,11 +96,11 @@ public sealed class BankEconomyTest : InteractionTest
 
         await Server.WaitPost(() =>
         {
-            var status = transactions.Process(SPlayer, new BankTransactionRequest(10, BankOperation.Deposit, 100), out var state);
+            var status = transactions.Process(SPlayer, (_mind, _account), new BankTransactionRequest(10, BankOperation.Deposit, 100), out var state);
             Assert.That(status, Is.EqualTo(BankTransactionStatus.Success));
             Assert.That(state?.Balance, Is.EqualTo(100));
 
-            var withdraw = transactions.Process(SPlayer, new BankTransactionRequest(11, BankOperation.Withdraw, 40), out var withdrawState);
+            var withdraw = transactions.Process(SPlayer, (_mind, _account), new BankTransactionRequest(11, BankOperation.Withdraw, 40), out var withdrawState);
             Assert.That(withdraw, Is.EqualTo(BankTransactionStatus.Success));
             Assert.That(withdrawState?.Balance, Is.EqualTo(60));
 
@@ -140,8 +144,7 @@ public sealed class BankEconomyTest : InteractionTest
         {
             Assert.That(transactions.GetHeldCash(SPlayer), Is.EqualTo(200));
 
-            var status = transactions.Process(SPlayer,
-                new BankTransactionRequest(201, BankOperation.DepositAll, 0), out var state);
+            var status = transactions.Process(SPlayer, (_mind, _account), new BankTransactionRequest(201, BankOperation.DepositAll, 0), out var state);
             Assert.That(status, Is.EqualTo(BankTransactionStatus.Success));
             Assert.That(state?.Balance, Is.EqualTo(200));
             Assert.That(state?.LastAmount, Is.EqualTo(200));
@@ -168,8 +171,7 @@ public sealed class BankEconomyTest : InteractionTest
 
         await Server.WaitPost(() =>
         {
-            var status = transactions.Process(SPlayer,
-                new BankTransactionRequest(202, BankOperation.DepositAll, 0), out var state);
+            var status = transactions.Process(SPlayer, (_mind, _account), new BankTransactionRequest(202, BankOperation.DepositAll, 0), out var state);
             Assert.That(status, Is.EqualTo(BankTransactionStatus.Success));
             Assert.That(state?.Balance, Is.EqualTo(BankTransactionLimits.MaxTransaction));
             Assert.That(state?.LastAmount, Is.EqualTo(BankTransactionLimits.MaxTransaction));
@@ -187,8 +189,7 @@ public sealed class BankEconomyTest : InteractionTest
 
         await Server.WaitPost(() =>
         {
-            var status = transactions.Process(SPlayer,
-                new BankTransactionRequest(203, BankOperation.DepositAll, 0), out var state);
+            var status = transactions.Process(SPlayer, (_mind, _account), new BankTransactionRequest(203, BankOperation.DepositAll, 0), out var state);
             Assert.That(status, Is.EqualTo(BankTransactionStatus.NoCash));
             Assert.That(state?.Balance, Is.Zero);
             Assert.That(state?.Cash, Is.Zero);
@@ -212,9 +213,9 @@ public sealed class BankEconomyTest : InteractionTest
         await Server.WaitPost(() =>
         {
             var request = new BankTransactionRequest(204, BankOperation.DepositAll, 0);
-            Assert.That(transactions.Process(SPlayer, request, out _),
+            Assert.That(transactions.Process(SPlayer, (_mind, _account), request, out _),
                 Is.EqualTo(BankTransactionStatus.Success));
-            Assert.That(transactions.Process(SPlayer, request, out var duplicateState),
+            Assert.That(transactions.Process(SPlayer, (_mind, _account), request, out var duplicateState),
                 Is.EqualTo(BankTransactionStatus.DuplicateRequest));
             Assert.That(duplicateState?.Balance, Is.EqualTo(100));
             Assert.That(duplicateState?.LastAmount, Is.EqualTo(100));
@@ -238,8 +239,7 @@ public sealed class BankEconomyTest : InteractionTest
 
         await Server.WaitPost(() =>
         {
-            var status = transactions.Process(SPlayer,
-                new BankTransactionRequest(205, BankOperation.Deposit, 101), out var state);
+            var status = transactions.Process(SPlayer, (_mind, _account), new BankTransactionRequest(205, BankOperation.Deposit, 101), out var state);
             Assert.That(status, Is.EqualTo(BankTransactionStatus.NoCash));
             Assert.That(state?.Balance, Is.Zero);
             Assert.That(transactions.GetHeldCash(SPlayer), Is.EqualTo(100),
@@ -255,8 +255,7 @@ public sealed class BankEconomyTest : InteractionTest
 
         await Server.WaitPost(() =>
         {
-            var status = transactions.Process(SPlayer,
-                new BankTransactionRequest(206, BankOperation.Withdraw,
+            var status = transactions.Process(SPlayer, (_mind, _account), new BankTransactionRequest(206, BankOperation.Withdraw,
                     BankTransactionLimits.MaxTransaction + 1), out _);
             Assert.That(status, Is.EqualTo(BankTransactionStatus.InvalidAmount));
 
@@ -282,8 +281,8 @@ public sealed class BankEconomyTest : InteractionTest
         await Server.WaitPost(() =>
         {
             var request = new BankTransactionRequest(77, BankOperation.Deposit, 100);
-            Assert.That(transactions.Process(SPlayer, request, out _), Is.EqualTo(BankTransactionStatus.Success));
-            Assert.That(transactions.Process(SPlayer, request, out _), Is.EqualTo(BankTransactionStatus.DuplicateRequest));
+            Assert.That(transactions.Process(SPlayer, (_mind, _account), request, out _), Is.EqualTo(BankTransactionStatus.Success));
+            Assert.That(transactions.Process(SPlayer, (_mind, _account), request, out _), Is.EqualTo(BankTransactionStatus.DuplicateRequest));
             transactions.BuildState((_mind, SEntMan.GetComponent<EconomyAccountComponent>(_mind)));
         });
         await RunTicks(2);
@@ -303,7 +302,7 @@ public sealed class BankEconomyTest : InteractionTest
 
         await Server.WaitPost(() =>
         {
-            var status = transactions.Process(SPlayer, new BankTransactionRequest(90, BankOperation.Withdraw, 500), out _);
+            var status = transactions.Process(SPlayer, (_mind, _account), new BankTransactionRequest(90, BankOperation.Withdraw, 500), out _);
             Assert.That(status, Is.EqualTo(BankTransactionStatus.InsufficientFunds));
             var account = SEntMan.GetComponent<EconomyAccountComponent>(_mind);
             Assert.That(account.Balance, Is.EqualTo(0));
@@ -367,10 +366,11 @@ public sealed class BankEconomyTest : InteractionTest
             var coords = SEntMan.GetCoordinates(TargetCoords);
             atm = SEntMan.SpawnEntity("BankATM", coords);
             card = SEntMan.SpawnEntity("PassengerIDCard", coords);
+            SEntMan.GetComponent<IdCardComponent>(card).BankAccountId = account.AccountId;
             Assert.That(slots.TryInsert(atm, BankAtmComponent.CardSlotId, card, SPlayer), Is.True);
             Assert.That(SEntMan.GetComponent<IdCardComponent>(card).BankAccountId,
                 Is.EqualTo(account.AccountId),
-                "a blank card must be attached through the standard insert-attempt hook");
+                "the inserted card must keep its explicit account binding");
         });
         await RunTicks(2);
 

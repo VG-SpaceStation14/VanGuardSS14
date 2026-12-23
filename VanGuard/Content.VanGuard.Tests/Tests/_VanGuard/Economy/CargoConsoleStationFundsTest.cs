@@ -5,6 +5,8 @@ using Content.Server.Cargo.Systems;
 using Content.Server.Station.Systems;
 using Content.Shared.Cargo.Components;
 using Content.Shared.Cargo.Events;
+using Content.Shared.Access.Components;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Mind;
 using Content.Shared.Station.Components;
 using Robust.Shared.GameObjects;
@@ -112,6 +114,11 @@ public sealed class CargoConsoleStationFundsTest : InteractionTest
 
             var account = bank.EnsureAccount(mindUid, mind.Comp);
             bank.Deposit((mindUid, account), playerFunds, "test-funding");
+
+            var card = SEntMan.SpawnEntity("PassengerIDCard", SEntMan.GetCoordinates(TargetCoords));
+            SEntMan.GetComponent<IdCardComponent>(card).BankAccountId = account.AccountId;
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(SPlayer, card), Is.True,
+                "the test player must present the card bound to their bank account");
         });
         await RunTicks(2);
 

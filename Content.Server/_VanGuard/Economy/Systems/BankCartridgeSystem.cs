@@ -1,6 +1,7 @@
 using Content.Server._VanGuard.Economy.Components;
 using Content.Server.Station.Systems;
 using Content.Shared._VanGuard.Economy;
+using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
 using Content.Shared.CartridgeLoader;
 using Content.Shared.Ghost.Components;
@@ -9,6 +10,7 @@ using Content.Shared.Mind.Components;
 using Content.Shared.PDA;
 using Content.Shared.Roles.Jobs;
 using Content.Shared.Station.Components;
+using Robust.Shared.Containers;
 using Robust.Shared.Timing;
 
 namespace Content.Server._VanGuard.Economy.Systems;
@@ -34,31 +36,92 @@ public sealed partial class BankCartridgeSystem : EntitySystem
         SubscribeLocalEvent<BankCartridgeComponent, CartridgeUiReadyEvent>(OnUiReady);
         SubscribeLocalEvent<BankCartridgeComponent, CartridgeAddedEvent>(OnCartridgeAdded);
         SubscribeLocalEvent<BankCartridgeComponent, CartridgeRemovedEvent>(OnCartridgeRemoved);
+        SubscribeLocalEvent<BankCartridgeComponent, CartridgeDeactivatedEvent>(OnDeactivated);
         SubscribeLocalEvent<BankCartridgeComponent, CartridgeMessageEvent>(OnMessage);
         SubscribeLocalEvent<BankAccountChangedEvent>(OnAccountChanged);
+        SubscribeLocalEvent<EntInsertedIntoContainerMessage>(OnPdaCardChanged);
+        SubscribeLocalEvent<EntRemovedFromContainerMessage>(OnPdaCardChanged);
+        SubscribeLocalEvent<CartridgeLoaderComponent, BoundUIClosedEvent>(OnLoaderUiClosed);
     }
 
     private void OnUiReady(Entity<BankCartridgeComponent> ent, ref CartridgeUiReadyEvent args)
     {
-        // Bind the view to the player who actually opened the PDA. A stolen PDA
-        // therefore shows the holder's own account (or no account), never the
-        // original owner's balance.
+        // Bind the view to the player who actually opened the PDA. The account
+        // is resolved from the card inside that PDA, never from the viewer.
         ent.Comp.LoaderUid = args.Loader.Owner;
         ent.Comp.ViewerUid = args.Actor;
+        ClearAuthorization(ent.Comp);
         ResetTransferState(ent.Comp);
+        ent.Comp.LastAuthStatus = BankTransactionStatus.InvalidRequest;
         SendState(ent, args.Actor);
     }
 
     private void OnCartridgeAdded(Entity<BankCartridgeComponent> ent, ref CartridgeAddedEvent args)
     {
         ent.Comp.LoaderUid = args.Loader;
+        ClearAuthorization(ent.Comp);
     }
 
     private void OnCartridgeRemoved(Entity<BankCartridgeComponent> ent, ref CartridgeRemovedEvent args)
     {
         ent.Comp.LoaderUid = null;
         ent.Comp.ViewerUid = null;
+        ClearAuthorization(ent.Comp);
         ResetTransferState(ent.Comp);
+    }
+
+    private void OnDeactivated(Entity<BankCartridgeComponent> ent, ref CartridgeDeactivatedEvent args)
+    {
+        ClearAuthorization(ent.Comp);
+        ResetTransferState(ent.Comp);
+    }
+
+    private void OnLoaderUiClosed(Entity<CartridgeLoaderComponent> ent, ref BoundUIClosedEvent args)
+    {
+        if (!args.UiKey.Equals(ent.Comp.UiKey))
+            return;
+
+        if (ent.Comp.ActiveProgram is not { } program
+            || !TryComp<BankCartridgeComponent>(program, out var cartridge))
+        {
+            return;
+        }
+
+        ClearAuthorization(cartridge);
+        cartridge.ViewerUid = null;
+        ResetTransferState(cartridge);
+    }
+
+    private void OnPdaCardChanged(EntInsertedIntoContainerMessage args)
+    {
+        if (args.Container.ID == PdaComponent.PdaIdSlotId)
+            InvalidateLoader(args.Container.Owner);
+    }
+
+    private void OnPdaCardChanged(EntRemovedFromContainerMessage args)
+    {
+        if (args.Container.ID == PdaComponent.PdaIdSlotId)
+            InvalidateLoader(args.Container.Owner);
+    }
+
+    private void InvalidateLoader(EntityUid loader)
+    {
+        if (!Exists(loader))
+            return;
+
+        var query = EntityQueryEnumerator<BankCartridgeComponent>();
+        while (query.MoveNext(out var uid, out var cartridge))
+        {
+            if (cartridge.LoaderUid != loader || !Exists(uid))
+                continue;
+
+            ClearAuthorization(cartridge);
+            ResetTransferState(cartridge);
+            cartridge.LastAuthStatus = BankTransactionStatus.NotAuthorized;
+
+            if (cartridge.ViewerUid is { } viewer)
+                SendState((uid, cartridge), viewer, loader);
+        }
     }
 
     private void OnMessage(Entity<BankCartridgeComponent> ent, ref CartridgeMessageEvent args)
@@ -68,20 +131,77 @@ public sealed partial class BankCartridgeSystem : EntitySystem
 
         switch (args)
         {
+            case BankCartridgeAuthMessage auth:
+                HandleAuth(ent, actor, auth.Pin);
+                break;
             case BankCartridgeSearchMessage search:
-                HandleSearch(ent, actor, search.Query);
+                if (!TryGetAuthorizedAccount(ent, out _, out var searchAccount))
+                {
+                    DenyUnauthorized(ent, actor);
+                    return;
+                }
+                HandleSearch(ent, actor, searchAccount, search.Query);
                 break;
             case BankCartridgeTransferMessage transfer:
-                HandleTransfer(ent, actor, transfer);
+                if (!TryGetAuthorizedAccount(ent, out _, out var transferAccount))
+                {
+                    DenyUnauthorized(ent, actor);
+                    return;
+                }
+                HandleTransfer(ent, actor, transferAccount, transfer);
                 break;
             default:
                 return;
         }
 
+        if (TryGetAuthorizedAccount(ent, out _, out _))
+            ent.Comp.LastAuthStatus = BankTransactionStatus.InvalidRequest;
+
         SendState(ent, actor);
     }
 
-    private void HandleSearch(Entity<BankCartridgeComponent> ent, EntityUid actor, string query)
+    private void HandleAuth(Entity<BankCartridgeComponent> ent, EntityUid actor, string pin)
+    {
+        Entity<IdCardComponent> card = default;
+        Entity<EconomyAccountComponent> account = default;
+        if (ent.Comp.LoaderUid is not { } loader
+            || !_bank.TryGetLoaderAccount(loader, out card, out account))
+        {
+            ClearAuthorization(ent.Comp);
+            ResetTransferState(ent.Comp);
+            ent.Comp.LastAuthStatus = card.Owner == EntityUid.Invalid
+                ? BankTransactionStatus.NoCard
+                : BankTransactionStatus.NoAccount;
+            return;
+        }
+
+        if (!_bank.VerifyPin(account, pin))
+        {
+            ClearAuthorization(ent.Comp);
+            ResetTransferState(ent.Comp);
+            ent.Comp.LastAuthStatus = BankTransactionStatus.WrongPin;
+            return;
+        }
+
+        ent.Comp.AuthorizedCardUid = card.Owner;
+        ent.Comp.AuthorizedAccountId = account.Comp.AccountId;
+        ent.Comp.LastAuthStatus = BankTransactionStatus.InvalidRequest;
+        ResetTransferState(ent.Comp);
+    }
+
+    private void DenyUnauthorized(Entity<BankCartridgeComponent> ent, EntityUid actor)
+    {
+        ClearAuthorization(ent.Comp);
+        ResetTransferState(ent.Comp);
+        ent.Comp.LastAuthStatus = BankTransactionStatus.NotAuthorized;
+        SendState(ent, actor);
+    }
+
+    private void HandleSearch(
+        Entity<BankCartridgeComponent> ent,
+        EntityUid actor,
+        Entity<EconomyAccountComponent> senderAccount,
+        string query)
     {
         query = (query ?? string.Empty).Trim();
         var now = _timing.CurTime;
@@ -94,7 +214,7 @@ public sealed partial class BankCartridgeSystem : EntitySystem
         }
 
         ent.Comp.NextSearchTime = now + SearchCooldown;
-        var result = SearchRecipients(actor, query);
+        var result = SearchRecipients(actor, senderAccount, query);
         ent.Comp.TransferSearchStatus = result.Status;
         ent.Comp.TransferQuery = result.Query;
         ent.Comp.TransferResults = result.Recipients;
@@ -103,10 +223,12 @@ public sealed partial class BankCartridgeSystem : EntitySystem
     private void HandleTransfer(
         Entity<BankCartridgeComponent> ent,
         EntityUid actor,
+        Entity<EconomyAccountComponent> senderAccount,
         BankCartridgeTransferMessage message)
     {
         var status = _transactions.Transfer(
             actor,
+            senderAccount,
             message.Recipient,
             message.Amount,
             message.RequestId,
@@ -121,11 +243,31 @@ public sealed partial class BankCartridgeSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Searches only characters that are currently on the sender's station
-    ///     and have a valid personal account. No balances, PINs, full account
-    ///     numbers or account ids are returned.
+    ///     Convenience overload for a player presenting an ID card. It resolves
+    ///     the sender account from that card, never from the actor's mind.
     /// </summary>
     public BankRecipientSearchResult SearchRecipients(EntityUid actor, string query)
+    {
+        if (!_bank.TryGetPresentedAccount(actor, out _, out var senderAccount))
+        {
+            query = (query ?? string.Empty).Trim();
+            return new BankRecipientSearchResult(BankTransferSearchStatus.NoAccount, query, new());
+        }
+
+        return SearchRecipients(actor, senderAccount, query);
+    }
+
+    /// <summary>
+    ///     Searches only characters that are currently on the actor's station
+    ///     and have a valid personal account. The sender account is used only to
+    ///     exclude the account the card is charging; any other character,
+    ///     including the actor's own account, stays a valid recipient. No
+    ///     balances, PINs, full account numbers or account ids are returned.
+    /// </summary>
+    public BankRecipientSearchResult SearchRecipients(
+        EntityUid actor,
+        Entity<EconomyAccountComponent> senderAccount,
+        string query)
     {
         query = (query ?? string.Empty).Trim();
         if (query.Length > MaxSearchQueryLength)
@@ -134,23 +276,16 @@ public sealed partial class BankCartridgeSystem : EntitySystem
         if (query.Length == 0)
             return new BankRecipientSearchResult(BankTransferSearchStatus.EmptyQuery, query, new());
 
-        if (!_bank.TryGetPlayerAccount(actor, out var senderMindUid, out var senderAccount)
-            || !EconomyBankSystem.IsValidAccountId(senderAccount.AccountId))
-        {
+        if (!EconomyBankSystem.IsValidAccountId(senderAccount.Comp.AccountId))
             return new BankRecipientSearchResult(BankTransferSearchStatus.NoAccount, query, new());
-        }
 
-        if (!TryComp<MindComponent>(senderMindUid, out var senderMind)
-            || senderMind.OwnedEntity is not { } senderBody
-            || !Exists(senderBody))
-        {
+        if (!Exists(actor))
             return new BankRecipientSearchResult(BankTransferSearchStatus.NoAccount, query, new());
-        }
 
-        var station = GetStation(senderBody);
+        var station = GetStation(actor);
         if (station == null)
         {
-            Log.Info($"Bank search '{query}' by {ToPrettyString(actor)}: sender body has no station.");
+            Log.Info($"Bank search '{query}' by {ToPrettyString(actor)}: actor has no station.");
             return new BankRecipientSearchResult(BankTransferSearchStatus.NoAccount, query, new());
         }
 
@@ -170,16 +305,15 @@ public sealed partial class BankCartridgeSystem : EntitySystem
         {
             scanned++;
 
-            if (mindUid == senderMindUid)
+            if (!EconomyBankSystem.IsValidAccountId(account.AccountId))
             {
-                skippedSender++;
+                skippedInvalid++;
                 continue;
             }
 
-            if (!EconomyBankSystem.IsValidAccountId(account.AccountId)
-                || string.Equals(account.AccountId, senderAccount.AccountId, StringComparison.Ordinal))
+            if (string.Equals(account.AccountId, senderAccount.Comp.AccountId, StringComparison.Ordinal))
             {
-                skippedInvalid++;
+                skippedSender++;
                 continue;
             }
 
@@ -193,7 +327,6 @@ public sealed partial class BankCartridgeSystem : EntitySystem
             }
 
             if (mind.OwnedEntity is not { } body
-                || body == senderBody
                 || !Exists(body)
                 || !TryComp<MindContainerComponent>(body, out var container)
                 || container.Mind != mindUid)
@@ -275,9 +408,9 @@ public sealed partial class BankCartridgeSystem : EntitySystem
     }
 
     /// <summary>
-    /// Resolves the station from the body. A StationTracker can deliberately
-    /// tether an entity to a station without a grid, but a player body with an
-    /// unset tracker must still fall back to its current station grid.
+    ///     Resolves the station from the body. A StationTracker can deliberately
+    ///     tether an entity to a station without a grid, but a player body with an
+    ///     unset tracker must still fall back to its current station grid.
     /// </summary>
     private EntityUid? GetStation(EntityUid body)
     {
@@ -334,27 +467,94 @@ public sealed partial class BankCartridgeSystem : EntitySystem
     private void OnAccountChanged(ref BankAccountChangedEvent args)
     {
         var query = EntityQueryEnumerator<BankCartridgeComponent>();
-        while (query.MoveNext(out var cartridgeUid, out var component))
+        while (query.MoveNext(out var cartridgeUid, out var cartridge))
         {
-            if (component.LoaderUid is not { } loader || component.ViewerUid is not { } viewer)
+            if (cartridge.LoaderUid is not { } loader || cartridge.ViewerUid is not { } viewer)
                 continue;
 
-            var account = FindAccountForViewer(viewer);
-            if (account is not { } found || found.Owner != args.AccountOwner)
+            if (!TryGetAuthorizedAccount((cartridgeUid, cartridge), out _, out var account)
+                || account.Owner != args.AccountOwner)
+            {
                 continue;
+            }
 
-            SendState((cartridgeUid, component), viewer, loader);
+            SendState((cartridgeUid, cartridge), viewer, loader);
         }
+    }
+
+    private bool TryGetAuthorizedAccount(
+        Entity<BankCartridgeComponent> ent,
+        out Entity<IdCardComponent> card,
+        out Entity<EconomyAccountComponent> account)
+    {
+        card = default;
+        account = default;
+
+        if (ent.Comp.LoaderUid is not { } loader
+            || ent.Comp.AuthorizedCardUid is not { } authorizedCard
+            || ent.Comp.AuthorizedAccountId is not { } authorizedAccountId)
+        {
+            return false;
+        }
+
+        if (!_bank.TryGetLoaderAccount(loader, out card, out account))
+            return false;
+
+        if (card.Owner != authorizedCard)
+            return false;
+
+        return string.Equals(account.Comp.AccountId, authorizedAccountId, StringComparison.Ordinal);
     }
 
     private void SendState(Entity<BankCartridgeComponent> ent, EntityUid viewer, EntityUid? loader = null)
     {
         loader ??= ent.Comp.LoaderUid;
-        if (loader is not { } loaderUid)
+        if (loader is not { } loaderUid || !Exists(loaderUid))
             return;
 
-        var account = FindAccountForViewer(viewer);
-        var accountState = account is { } found ? _transactions.BuildState(found) : EmptyState();
+        Entity<IdCardComponent> card = default;
+        Entity<EconomyAccountComponent> account = default;
+        var hasAccount = false;
+
+        if (_bank.TryGetLoaderAccount(loaderUid, out card, out account))
+            hasAccount = true;
+
+        var hasCard = card.Owner != EntityUid.Invalid;
+        var cardOwnerName = hasCard ? card.Comp.FullName ?? string.Empty : string.Empty;
+
+        var authorized = hasAccount
+            && TryGetAuthorizedAccount(ent, out _, out _);
+
+        BankAccountUiState accountState;
+        if (authorized)
+        {
+            accountState = _transactions.BuildState(
+                account,
+                authorized: true,
+                hasCard: hasCard,
+                cardOwnerName: cardOwnerName);
+        }
+        else
+        {
+            var status = ent.Comp.LastAuthStatus;
+            if (!hasCard)
+                status = BankTransactionStatus.NoCard;
+            else if (!hasAccount)
+                status = BankTransactionStatus.NoAccount;
+            else if (status == BankTransactionStatus.Success)
+                status = BankTransactionStatus.NotAuthorized;
+
+            accountState = new BankAccountUiState(
+                null,
+                string.Empty,
+                0,
+                null,
+                status,
+                hasCard: hasCard,
+                authorized: false,
+                cardOwnerName: cardOwnerName);
+        }
+
         var transferState = new BankTransferUiState(
             ent.Comp.TransferSearchStatus,
             ent.Comp.TransferQuery,
@@ -366,12 +566,10 @@ public sealed partial class BankCartridgeSystem : EntitySystem
         _loader.UpdateCartridgeUiState(loaderUid, new BankCartridgeUiState(accountState, transferState));
     }
 
-    private Entity<EconomyAccountComponent>? FindAccountForViewer(EntityUid viewer)
+    private static void ClearAuthorization(BankCartridgeComponent component)
     {
-        if (_bank.TryGetPlayerAccount(viewer, out var mindUid, out var account))
-            return (mindUid, account);
-
-        return null;
+        component.AuthorizedCardUid = null;
+        component.AuthorizedAccountId = null;
     }
 
     private static void ResetTransferState(BankCartridgeComponent component)
@@ -383,12 +581,6 @@ public sealed partial class BankCartridgeSystem : EntitySystem
         component.LastTransferRequestId = 0;
         component.LastTransferAmount = 0;
         component.NextSearchTime = default;
-    }
-
-    private static BankAccountUiState EmptyState(
-        BankTransactionStatus status = BankTransactionStatus.NoAccount)
-    {
-        return new BankAccountUiState(null, string.Empty, 0, null, status);
     }
 }
 

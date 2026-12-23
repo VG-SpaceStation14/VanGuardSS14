@@ -4,8 +4,8 @@ using Robust.Shared.GameStates;
 namespace Content.Server._VanGuard.Economy.Components;
 
 /// <summary>
-///     A wall-mounted ATM. The inserted ID card identifies the account; the
-///     account password is checked before the BUI exposes balance or operations.
+///     A wall-mounted ATM. The inserted ID card identifies the account; that
+///     account's PIN is checked before the BUI exposes balance or operations.
 /// </summary>
 [RegisterComponent]
 public sealed partial class BankAtmComponent : Component

@@ -27,6 +27,9 @@
   - Holoprojector
   - WetFloorSign
   - WireBrush
+  # VG-Tweak Start
+  - BankPaymentTerminal
+  # VG-Tweak End
 
 - type: latheRecipePack
   id: ServiceBoardsStatic

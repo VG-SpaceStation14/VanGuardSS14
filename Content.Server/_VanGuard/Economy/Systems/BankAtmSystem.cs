@@ -1,8 +1,8 @@
+using System.Linq;
 using Content.Server._VanGuard.Economy.Components;
 using Content.Shared.Access.Components;
 using Content.Shared._VanGuard.Economy;
 using Content.Shared.Containers.ItemSlots;
-using Content.Shared.PDA;
 using Robust.Server.GameObjects;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -34,7 +34,7 @@ public sealed partial class BankAtmSystem : EntitySystem
     private static readonly SoundSpecifier WithdrawSound =
         new SoundPathSpecifier("/Audio/Machines/machine_vend.ogg");
 
-    private readonly HashSet<(EntityUid Atm, EntityUid User)> _sessions = new();
+    private readonly Dictionary<(EntityUid Atm, EntityUid User), BankAtmSession> _sessions = new();
     private readonly Dictionary<EntityUid, EntityUid> _openUsers = new();
 
     public override void Initialize()
@@ -49,7 +49,6 @@ public sealed partial class BankAtmSystem : EntitySystem
         SubscribeLocalEvent<BankAtmComponent, BankAtmEjectMessage>(OnEject);
         SubscribeLocalEvent<BankAtmComponent, BankAtmEndSessionMessage>(OnEndSession);
         SubscribeLocalEvent<BankAtmComponent, BankAtmTransactionMessage>(OnTransaction);
-        SubscribeLocalEvent<BankAtmComponent, ItemSlotInsertAttemptEvent>(OnCardInsertAttempt);
         SubscribeLocalEvent<BankAtmComponent, EntInsertedIntoContainerMessage>(OnCardInserted);
         SubscribeLocalEvent<BankAtmComponent, EntRemovedFromContainerMessage>(OnCardRemoved);
     }
@@ -61,6 +60,7 @@ public sealed partial class BankAtmSystem : EntitySystem
 
     private void OnTerminating(Entity<BankAtmComponent> ent, ref EntityTerminatingEvent args)
     {
+        ClearSessions(ent.Owner);
         // Container shutdown during entity deletion would otherwise delete the
         // card before ComponentRemove runs. Release it while the container is
         // still available.
@@ -76,6 +76,9 @@ public sealed partial class BankAtmSystem : EntitySystem
         // ContainerSlot deletes its contained entity on shutdown. Do not rely
         // on TryEject here: during entity termination it is rejected by the
         // container system, and the card would be deleted with the slot.
+        ClearSessions(ent.Owner);
+        _openUsers.Remove(ent.Owner);
+
         if (ent.Comp.CardSlot.Item is { } card)
             DropCard(ent, card);
 
@@ -142,24 +145,30 @@ public sealed partial class BankAtmSystem : EntitySystem
         if (args.Actor is not { Valid: true } user)
             return;
 
-        if (!TryGetCardAccount(ent, user, out var account))
+        if (!TryGetInsertedCardAccount(ent, out var card, out var account))
         {
+            _sessions.Remove((ent.Owner, user));
             _audio.PlayPvs(ErrorSound, ent.Owner, AudioParams.Default.WithVolume(-2f));
-            SendUnauthorized(ent, user, BankTransactionStatus.CardMismatch);
+            SendUnauthorized(ent, user,
+                ent.Comp.CardSlot.Item == null
+                    ? BankTransactionStatus.NoCard
+                    : BankTransactionStatus.CardMismatch);
             return;
         }
 
-        if (args.Pin != account.Comp.Pin)
+        if (!_bank.VerifyPin(account, args.Pin))
         {
+            _sessions.Remove((ent.Owner, user));
             _audio.PlayPvs(ErrorSound, ent.Owner, AudioParams.Default.WithVolume(-2f));
             SendUnauthorized(ent, user, BankTransactionStatus.WrongPin);
             return;
         }
 
-        _sessions.Add((ent.Owner, user));
+        _sessions[(ent.Owner, user)] = new BankAtmSession(card, account.Comp.AccountId);
         _audio.PlayPvs(AuthSound, ent.Owner, AudioParams.Default.WithVolume(-2f));
         _ui.SetUiState(ent.Owner, BankAtmUiKey.Key,
-            _transactions.BuildState(account, authorized: true, cardOwnerName: account.Comp.OwnerName,
+            _transactions.BuildState(account, authorized: true,
+                cardOwnerName: account.Comp.OwnerName,
                 cash: _transactions.GetHeldCash(user)));
     }
 
@@ -168,7 +177,7 @@ public sealed partial class BankAtmSystem : EntitySystem
         if (args.Actor is not { Valid: true } user)
             return;
 
-        _sessions.Remove((ent.Owner, user));
+        ClearSessions(ent.Owner);
         var hadCard = ent.Comp.CardSlot.Item is not null;
         if (hadCard)
         {
@@ -209,7 +218,7 @@ public sealed partial class BankAtmSystem : EntitySystem
         if (args.Actor is not { Valid: true } user)
             return;
 
-        if (!_sessions.Contains((ent.Owner, user)) || !TryGetCardAccount(ent, user, out var account))
+        if (!TryGetSession(ent, user, out _, out var account))
         {
             _sessions.Remove((ent.Owner, user));
             _audio.PlayPvs(ErrorSound, ent.Owner, AudioParams.Default.WithVolume(-2f));
@@ -217,7 +226,7 @@ public sealed partial class BankAtmSystem : EntitySystem
             return;
         }
 
-        var status = _transactions.Process(user, args.Request, out var state);
+        var status = _transactions.Process(user, account, args.Request, out var state);
         if (status == BankTransactionStatus.Success)
         {
             _audio.PlayPvs(ConfirmSound, ent.Owner, AudioParams.Default.WithVolume(-6f));
@@ -236,24 +245,6 @@ public sealed partial class BankAtmSystem : EntitySystem
         _ui.SetUiState(ent.Owner, BankAtmUiKey.Key,
             state ?? _transactions.BuildState(account, status, args.Request, authorized: true,
                 cardOwnerName: account.Comp.OwnerName, cash: _transactions.GetHeldCash(user)));
-    }
-
-    private void OnCardInsertAttempt(Entity<BankAtmComponent> ent, ref ItemSlotInsertAttemptEvent args)
-    {
-        if (args.Slot != ent.Comp.CardSlot
-            || !TryComp<IdCardComponent>(args.Item, out var idCard)
-            || !string.IsNullOrWhiteSpace(idCard.BankAccountId)
-            || args.User is not { } user
-            || !_bank.TryGetPlayerAccount(user, out _, out var own))
-        {
-            return;
-        }
-
-        // Keep the convenience of attaching a blank replacement card to the
-        // acting character's account. This runs inside the standard ItemSlots
-        // insert attempt, so insertion and its sound have a single owner.
-        idCard.BankAccountId = own.AccountId;
-        Dirty(args.Item, idCard);
     }
 
     private void OnCardInserted(Entity<BankAtmComponent> ent, ref EntInsertedIntoContainerMessage args)
@@ -287,27 +278,45 @@ public sealed partial class BankAtmSystem : EntitySystem
 
     private void ClearSessions(EntityUid atm)
     {
-        _sessions.RemoveWhere(session => session.Atm == atm);
+        foreach (var key in _sessions.Keys.Where(key => key.Atm == atm).ToList())
+            _sessions.Remove(key);
     }
 
-    private bool TryGetCardAccount(Entity<BankAtmComponent> ent, EntityUid user, out Entity<EconomyAccountComponent> account)
+    private bool TryGetInsertedCardAccount(
+        Entity<BankAtmComponent> ent,
+        out EntityUid card,
+        out Entity<EconomyAccountComponent> account)
+    {
+        account = default;
+        card = EntityUid.Invalid;
+
+        if (ent.Comp.CardSlot.Item is not { } inserted)
+            return false;
+
+        card = inserted;
+        return _bank.TryGetCardAccount(inserted, out account);
+    }
+
+    private bool TryGetSession(
+        Entity<BankAtmComponent> ent,
+        EntityUid user,
+        out BankAtmSession session,
+        out Entity<EconomyAccountComponent> account)
     {
         account = default;
 
-        if (ent.Comp.CardSlot.Item is not { } card ||
-            !TryComp<IdCardComponent>(card, out var idCard) ||
-            string.IsNullOrWhiteSpace(idCard.BankAccountId))
+        if (!_sessions.TryGetValue((ent.Owner, user), out session))
+            return false;
+
+        if (!TryGetInsertedCardAccount(ent, out var card, out account)
+            || card != session.CardUid
+            || !string.Equals(account.Comp.AccountId, session.AccountId, StringComparison.Ordinal))
         {
+            _sessions.Remove((ent.Owner, user));
             return false;
         }
 
-        if (!_bank.TryGetPlayerAccount(user, out _, out var own) ||
-            own.AccountId != idCard.BankAccountId)
-        {
-            return false;
-        }
-
-        return _bank.TryFindAccountById(idCard.BankAccountId, out account);
+        return true;
     }
 
     private void SendUnauthorized(Entity<BankAtmComponent> ent, EntityUid user, BankTransactionStatus status)
@@ -329,4 +338,6 @@ public sealed partial class BankAtmSystem : EntitySystem
 
         _ui.SetUiState(ent.Owner, BankAtmUiKey.Key, state);
     }
+
+    private readonly record struct BankAtmSession(EntityUid CardUid, string AccountId);
 }

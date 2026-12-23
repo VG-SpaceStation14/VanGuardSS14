@@ -23,8 +23,8 @@ public sealed partial class EconomyAccountComponent : Component
     public string OwnerName = string.Empty;
 
     /// <summary>
-    ///     Four-digit ATM password. Stored on the account, never on a PDA or
-    ///     client; the character can read it from the U-menu memory section.
+    ///     Four-digit account PIN. The account is the source of truth; the
+    ///     character's U-menu memory only holds a copy of the PIN they know.
     /// </summary>
     [DataField]
     public string Pin = string.Empty;

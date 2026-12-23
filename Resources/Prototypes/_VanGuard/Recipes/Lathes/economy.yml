@@ -1,0 +1,8 @@
+- type: latheRecipe
+  id: BankPaymentTerminal
+  result: BankPaymentTerminal
+  completetime: 2
+  materials:
+    Steel: 300
+    Plastic: 400
+    Glass: 100

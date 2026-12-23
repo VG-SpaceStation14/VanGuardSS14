@@ -22,6 +22,7 @@ bank-ui-history-deposit = Внесение наличных
 bank-ui-history-withdraw = Снятие наличных
 bank-ui-history-payroll = Зарплата
 bank-ui-history-purchase = Покупка
+bank-ui-history-payment-terminal = Оплата картой
 
 bank-ui-status-success = Операция выполнена.
 bank-ui-status-invalid-amount = Введите положительную сумму.
@@ -43,7 +44,7 @@ bank-atm-end-session = Завершить сеанс
 bank-atm-status-wrong-pin = Неверный пароль.
 bank-atm-status-not-authorized = Сеанс не авторизован.
 bank-atm-status-no-card = Сначала вставьте ID-карту.
-bank-atm-status-card-mismatch = Эта карта не принадлежит вашему счёту.
+bank-atm-status-card-mismatch = Эта карта не привязана к банковскому счёту.
 bank-atm-status-ready = Готово.
 bank-atm-status-enter-pin = Введите пароль карты.
 bank-atm-status-insert-card = Вставьте ID-карту для начала работы.
@@ -98,6 +99,13 @@ bank-ui-transfer-error-failed = Не удалось выполнить пере�
 
 bank-transfer-notification-title = Входящий перевод
 bank-transfer-notification-body = Вы получили { $amount } кр. от { $sender }.
+
+bank-cartridge-no-card = Вставьте ID-карту в КПК, чтобы открыть банк.
+bank-cartridge-card-unlinked = Эта ID-карта не привязана к банковскому счёту.
+bank-cartridge-card = Карта: { $owner }
+bank-cartridge-pin-prompt = Введите пароль карты, чтобы открыть счёт.
+bank-cartridge-pin-placeholder = Пароль из 4 цифр
+bank-cartridge-authorize = Открыть счёт
 
 ent-BankATM = банкомат
     .desc = Настенный терминал для личных банковских счетов.

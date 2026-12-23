@@ -200,6 +200,12 @@ public sealed class BankCartridgeTransferMessage(
 }
 
 [Serializable, NetSerializable]
+public sealed class BankCartridgeAuthMessage(string pin) : CartridgeMessageEvent
+{
+    public readonly string Pin = pin;
+}
+
+[Serializable, NetSerializable]
 public sealed class BankAtmAuthMessage(string pin) : BoundUserInterfaceMessage
 {
     public readonly string Pin = pin;
