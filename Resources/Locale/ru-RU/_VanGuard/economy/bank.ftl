@@ -48,11 +48,6 @@ bank-atm-status-card-mismatch = Эта карта не привязана к б�
 bank-atm-status-ready = Готово.
 bank-atm-status-enter-pin = Введите пароль карты.
 bank-atm-status-insert-card = Вставьте ID-карту для начала работы.
-bank-atm-change-pin = Сменить пароль карты
-bank-atm-new-pin = Новый пароль из 4 цифр
-bank-atm-change-pin-button = Сменить пароль
-bank-atm-pin-changed = Пароль изменён.
-bank-atm-status-invalid-pin = Пароль должен состоять из четырёх цифр.
 
 bank-atm-window-title = Банкомат
 bank-atm-header = Центральный банк

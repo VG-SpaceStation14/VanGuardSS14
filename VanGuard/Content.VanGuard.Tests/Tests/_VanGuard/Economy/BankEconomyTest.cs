@@ -54,8 +54,11 @@ public sealed class BankEconomyTest : InteractionTest
             "repeated account lookup must not create a second balance");
         Assert.That(account.Pin, Has.Length.EqualTo(4));
         Assert.That(account.Pin.All(char.IsDigit), Is.True);
-        Assert.That(SEntMan.GetComponent<MindComponent>(mindUid).MemoryEntries.Values,
-            Does.Contain(account.Pin), "the PIN must be available through character memory");
+        var memory = SEntMan.GetComponent<MindComponent>(mindUid).MemoryEntries;
+        Assert.That(memory.TryGetValue("character-info-memory-pin", out var rememberedPin), Is.True,
+            "the PIN must be available through character memory");
+        Assert.That(rememberedPin, Is.EqualTo(account.Pin),
+            "character memory must stay synchronized with the account PIN");
     }
 
     [Test]

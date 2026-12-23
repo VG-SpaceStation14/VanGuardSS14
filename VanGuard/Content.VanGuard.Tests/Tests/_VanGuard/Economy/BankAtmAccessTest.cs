@@ -237,55 +237,24 @@ public sealed class BankAtmAccessTest : InteractionTest
     }
 
     [Test]
-    public async Task AtmPinChangeRequiresSessionAndPersists()
+    public async Task AtmUsesPinRememberedByTheCharacter()
     {
         await SetupActorAccount();
-        var originalPin = _actorAccount.Pin;
-        var newPin = originalPin == "4321" ? "1234" : "4321";
         var actorCard = await SpawnActorCard();
         var atm = await SpawnAtmAndCard(actorCard);
 
         await Server.WaitPost(() =>
         {
-            Authorize(atm, originalPin, SPlayer);
-            SEntMan.EventBus.RaiseLocalEvent(atm,
-                new BankAtmChangePinMessage(newPin) { Actor = SPlayer });
+            var memory = SEntMan.GetComponent<MindComponent>(_actorMind).MemoryEntries;
+            Assert.That(memory.TryGetValue("character-info-memory-pin", out var rememberedPin), Is.True,
+                "the character must remember their PIN for ATM use");
+            Assert.That(rememberedPin, Is.EqualTo(_actorAccount.Pin),
+                "character memory must remain a copy of the account PIN");
 
-            Assert.That(_actorAccount.Pin, Is.EqualTo(newPin));
-            Assert.That(SEntMan.GetComponent<MindComponent>(_actorMind).MemoryEntries["character-info-memory-pin"],
-                Is.EqualTo(newPin), "the character memory must reflect the new PIN");
-
-            SEntMan.EventBus.RaiseLocalEvent(atm, new BankAtmEjectMessage { Actor = SPlayer });
-            SEntMan.System<ItemSlotsSystem>().TryInsert(atm, BankAtmComponent.CardSlotId, actorCard, SPlayer);
-
-            Authorize(atm, originalPin, SPlayer);
+            Authorize(atm, rememberedPin, SPlayer);
             Transact(atm, 1008, BankOperation.Withdraw, 50, SPlayer);
-            Assert.That(_actorAccount.Balance, Is.EqualTo(500),
-                "the old PIN must stop working after a PIN change");
-
-            Authorize(atm, newPin, SPlayer);
-            Transact(atm, 1009, BankOperation.Withdraw, 50, SPlayer);
             Assert.That(_actorAccount.Balance, Is.EqualTo(450),
-                "the new PIN must authorize the account");
-        });
-    }
-
-    [Test]
-    public async Task AtmInvalidPinChangeIsRejected()
-    {
-        await SetupActorAccount();
-        var originalPin = _actorAccount.Pin;
-        var actorCard = await SpawnActorCard();
-        var atm = await SpawnAtmAndCard(actorCard);
-
-        await Server.WaitPost(() =>
-        {
-            Authorize(atm, originalPin, SPlayer);
-            SEntMan.EventBus.RaiseLocalEvent(atm,
-                new BankAtmChangePinMessage("12") { Actor = SPlayer });
-
-            Assert.That(_actorAccount.Pin, Is.EqualTo(originalPin),
-                "an invalid PIN must not change the account");
+                "the PIN remembered by the character must authorize the card account");
         });
     }
 

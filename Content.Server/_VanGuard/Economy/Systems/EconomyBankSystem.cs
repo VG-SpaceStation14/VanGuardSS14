@@ -49,7 +49,7 @@ public sealed partial class EconomyBankSystem : EntitySystem
         if (!IsValidAccountId(account.AccountId))
             account.AccountId = GenerateUniqueAccountId();
 
-        if (string.IsNullOrWhiteSpace(account.Pin) || !account.Pin.All(char.IsDigit) || account.Pin.Length != 4)
+        if (!IsValidPin(account.Pin))
             account.Pin = GeneratePin();
 
         // Accounts created by the previous implementation may already have
@@ -63,6 +63,8 @@ public sealed partial class EconomyBankSystem : EntitySystem
 
         if (Resolve(mindUid, ref mind, false))
         {
+            // The account remains the single source of truth. Memory only holds
+            // a copy of the PIN the character knows, refreshed from the account.
             mind.AddMemory(new Memory("character-info-memory-pin", account.Pin));
             mind.AddMemory(new Memory("character-info-memory-account", account.AccountId));
         }
@@ -209,24 +211,6 @@ public sealed partial class EconomyBankSystem : EntitySystem
     {
         return !string.IsNullOrEmpty(account.Comp.Pin)
             && string.Equals(account.Comp.Pin, pin, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    ///     Changes the PIN of the supplied account and keeps the character
-    ///     memory in sync. Callers are responsible for authenticating the
-    ///     request before changing the PIN.
-    /// </summary>
-    public bool ChangePin(Entity<EconomyAccountComponent> account, string newPin)
-    {
-        if (!IsValidPin(newPin) || !IsValidAccountId(account.Comp.AccountId))
-            return false;
-
-        account.Comp.Pin = newPin;
-
-        if (TryComp<MindComponent>(account.Owner, out var mind))
-            mind.AddMemory(new Memory("character-info-memory-pin", newPin));
-
-        return true;
     }
 
     public static int GetBalance(Entity<EconomyAccountComponent> account)

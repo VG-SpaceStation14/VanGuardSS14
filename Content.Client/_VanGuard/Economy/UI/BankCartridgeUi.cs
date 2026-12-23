@@ -310,7 +310,6 @@ public sealed partial class BankCartridgeUi : UIFragment
             _authStatus!.Text = bankState.LastStatus switch
             {
                 BankTransactionStatus.WrongPin => Loc.GetString("bank-atm-status-wrong-pin"),
-                BankTransactionStatus.InvalidPin => Loc.GetString("bank-atm-status-invalid-pin"),
                 BankTransactionStatus.NotAuthorized => Loc.GetString("bank-atm-status-not-authorized"),
                 _ => string.Empty,
             };

@@ -129,8 +129,7 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
         bool hasCard = true,
         bool authorized = true,
         string cardOwnerName = "",
-        int cash = 0,
-        BankPinChangeStatus pinChangeStatus = BankPinChangeStatus.None)
+        int cash = 0)
     {
         var transactions = account.Comp.History
             .TakeLast(20)
@@ -157,8 +156,7 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
             hasCard,
             authorized,
             cardOwnerName,
-            cash,
-            pinChangeStatus);
+            cash);
     }
 
     /// <summary>

@@ -48,11 +48,6 @@ bank-atm-status-card-mismatch = This card is not linked to a bank account.
 bank-atm-status-ready = Ready.
 bank-atm-status-enter-pin = Enter your card PIN.
 bank-atm-status-insert-card = Insert your ID card to begin.
-bank-atm-change-pin = Change card PIN
-bank-atm-new-pin = New 4-digit PIN
-bank-atm-change-pin-button = Change PIN
-bank-atm-pin-changed = PIN changed.
-bank-atm-status-invalid-pin = The PIN must be four digits.
 
 bank-atm-window-title = Bank ATM
 bank-atm-header = Central Bank

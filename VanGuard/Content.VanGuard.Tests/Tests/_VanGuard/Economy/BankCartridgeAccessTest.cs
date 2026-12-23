@@ -6,6 +6,7 @@ using Content.Server._VanGuard.Economy.Components;
 using Content.Server._VanGuard.Economy.Systems;
 using Content.Server.Station.Systems;
 using Content.Shared._VanGuard.Economy;
+using Content.Shared._VanGuard.Mind;
 using Content.Shared.Access.Components;
 using Content.Shared.CartridgeLoader;
 using Content.Shared.Containers.ItemSlots;
@@ -47,7 +48,7 @@ public sealed class BankCartridgeAccessTest : InteractionTest
             mindSystem.SetUserId(mind.Owner, ClientSession.UserId, mind.Comp);
             mindSystem.TransferTo(mind, SPlayer, mind: mind);
             _actorAccount = bank.EnsureAccount(_actorMind, mind.Comp);
-            bank.ChangePin((_actorMind, _actorAccount), "2222");
+            SetKnownPin(_actorAccount, mind.Comp, "2222");
             bank.Deposit((_actorMind, _actorAccount), 500, "test-funding");
         });
         await RunTicks(2);
@@ -67,7 +68,7 @@ public sealed class BankCartridgeAccessTest : InteractionTest
             var mindEnt = SEntMan.System<SharedMindSystem>().CreateMind(userId: null, name: "Victim");
             mind = mindEnt.Owner;
             account = bank.EnsureAccount(mind, mindEnt.Comp);
-            bank.ChangePin((mind, account), pin);
+            SetKnownPin(account, mindEnt.Comp, pin);
             bank.Deposit((mind, account), balance, "test-funding");
 
             card = SEntMan.SpawnEntity("PassengerIDCard", SEntMan.GetCoordinates(TargetCoords));
@@ -305,4 +306,12 @@ public sealed class BankCartridgeAccessTest : InteractionTest
                 "the actor's card must not inherit the victim card's authorization");
         });
     }
+    private static void SetKnownPin(EconomyAccountComponent account, MindComponent mind, string pin)
+    {
+        // Tests fix deterministic PINs. Keep the character memory in sync with
+        // the account, which remains the source of truth.
+        account.Pin = pin;
+        mind.AddMemory(new Memory("character-info-memory-pin", pin));
+    }
+
 }

@@ -229,7 +229,7 @@ public sealed class BankAccountControl : BoxContainer
 
     private string ResultText(BankAccountUiState state)
     {
-        if (state.LastRequestId == 0)
+        if (state.LastRequestId == 0 && state.LastStatus == BankTransactionStatus.InvalidRequest)
             return string.Empty;
 
         if (state.LastStatus != BankTransactionStatus.Success)
@@ -290,7 +290,6 @@ public sealed class BankAccountControl : BoxContainer
             BankTransactionStatus.NoCard => "bank-atm-status-no-card",
             BankTransactionStatus.CardMismatch => "bank-atm-status-card-mismatch",
             BankTransactionStatus.DuplicateRequest => "bank-ui-status-duplicate",
-            BankTransactionStatus.InvalidPin => "bank-atm-status-invalid-pin",
             _ => "bank-ui-status-invalid",
         };
     }

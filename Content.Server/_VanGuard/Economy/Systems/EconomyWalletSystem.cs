@@ -4,7 +4,6 @@ using Content.Server.Station.Systems;
 using Content.Shared.Access.Components;
 using Content.Shared.Humanoid;
 using Content.Shared.Mind;
-using Content.Shared._VanGuard.Mind;
 using Content.Shared.Roles.Jobs;
 using Content.Shared.Mind.Components;
 using Content.Shared.Roles;
@@ -79,8 +78,6 @@ public sealed partial class EconomyWalletSystem : EntitySystem
     /// </summary>
     private void EnsureStartingBalance(EntityUid mindUid, MindComponent mind, EconomyAccountComponent account)
     {
-        EnsureBankMemory(mind, account);
-
         if (account.StartingBalancePaid)
             return;
 
@@ -94,12 +91,6 @@ public sealed partial class EconomyWalletSystem : EntitySystem
             return;
 
         _bank.Deposit((mindUid, account), job.Salary.Value, "starting-payroll", reasonData: job.ID);
-    }
-
-    private static void EnsureBankMemory(MindComponent mind, EconomyAccountComponent account)
-    {
-        mind.AddMemory(new Memory("character-info-memory-pin", account.Pin));
-        mind.AddMemory(new Memory("character-info-memory-account", account.AccountId));
     }
 
     private bool IsHumanoidMind(MindComponent mind)

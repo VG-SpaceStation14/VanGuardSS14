@@ -13,7 +13,6 @@ public sealed class BankAtmWindow : FancyWindow
 {
     public event Action<BankTransactionRequest>? OnRequest;
     public event Action<string>? OnAuthorize;
-    public event Action<string>? OnChangePin;
     public event Action? OnEject;
     public event Action? OnEndSession;
 
@@ -24,10 +23,6 @@ public sealed class BankAtmWindow : FancyWindow
     private readonly Button _ejectButton;
     private readonly Button _endButton;
     private readonly BoxContainer _authPanel;
-    private readonly BoxContainer _pinChangePanel;
-    private readonly LineEdit _changePinInput;
-    private readonly Button _changePinButton;
-    private readonly Label _pinChangeStatus;
     private readonly TabContainer _tabs;
     private readonly BankCardDisplay _cardDisplay;
     private readonly BankAccountControl _accountControl;
@@ -83,21 +78,8 @@ public sealed class BankAtmWindow : FancyWindow
         _authorizeButton.AddStyleClass(VgStyleClass.PrimaryButton);
         _ejectButton = new Button { Text = Loc.GetString("bank-atm-eject") };
         _endButton = new Button { Text = Loc.GetString("bank-atm-end-session") };
-        _changePinInput = new LineEdit
-        {
-            HorizontalExpand = true,
-            IsValid = text => text.Length <= 4,
-            PlaceHolder = Loc.GetString("bank-atm-new-pin"),
-        };
-        _changePinButton = new Button { Text = Loc.GetString("bank-atm-change-pin-button") };
-        _pinChangeStatus = new Label
-        {
-            StyleClasses = { "LabelSubText" },
-            ClipText = true,
-        };
 
         _authorizeButton.OnPressed += _ => OnAuthorize?.Invoke(_pinInput.Text.Trim());
-        _changePinButton.OnPressed += _ => OnChangePin?.Invoke(_changePinInput.Text.Trim());
         _ejectButton.OnPressed += _ => OnEject?.Invoke();
         _endButton.OnPressed += _ => OnEndSession?.Invoke();
 
@@ -152,28 +134,6 @@ public sealed class BankAtmWindow : FancyWindow
         _tabs.OnTabChanged += _ => UserInterfaceManager.ClickSound();
         root.AddChild(_tabs);
 
-        _pinChangePanel = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Vertical,
-            SeparationOverride = 4,
-            Visible = false,
-        };
-        _pinChangePanel.AddChild(new Label
-        {
-            Text = Loc.GetString("bank-atm-change-pin"),
-            StyleClasses = { "LabelSubText" },
-        });
-        var pinRow = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Horizontal,
-            SeparationOverride = 6,
-        };
-        pinRow.AddChild(_changePinInput);
-        pinRow.AddChild(_changePinButton);
-        _pinChangePanel.AddChild(pinRow);
-        _pinChangePanel.AddChild(_pinChangeStatus);
-        root.AddChild(_pinChangePanel);
-
         var footer = new BoxContainer
         {
             Orientation = BoxContainer.LayoutOrientation.Horizontal,
@@ -204,21 +164,9 @@ public sealed class BankAtmWindow : FancyWindow
         _ejectButton.Visible = _hasCard;
         _endButton.Visible = _authorized;
         _accountControl.Visible = _authorized;
-        _pinChangePanel.Visible = _authorized;
 
         if (_authorized)
             _pinInput.SetText(string.Empty, invokeEvent: false);
-
-        _pinChangeStatus.Text = state.PinChangeStatus switch
-        {
-            BankPinChangeStatus.Success => Loc.GetString("bank-atm-pin-changed"),
-            BankPinChangeStatus.InvalidPin => Loc.GetString("bank-atm-status-invalid-pin"),
-            BankPinChangeStatus.NotAuthorized => Loc.GetString("bank-atm-status-not-authorized"),
-            _ => string.Empty,
-        };
-        _pinChangeStatus.Visible = state.PinChangeStatus != BankPinChangeStatus.None;
-        if (state.PinChangeStatus == BankPinChangeStatus.Success)
-            _changePinInput.SetText(string.Empty, invokeEvent: false);
 
         _cardDisplay.UpdateState(state);
         if (_authorized)
@@ -240,7 +188,6 @@ public sealed class BankAtmWindow : FancyWindow
             BankTransactionStatus.NoCard => "bank-atm-status-no-card",
             BankTransactionStatus.CardMismatch => "bank-atm-status-card-mismatch",
             BankTransactionStatus.DuplicateRequest => "bank-ui-status-duplicate",
-            BankTransactionStatus.InvalidPin => "bank-atm-status-invalid-pin",
             BankTransactionStatus.InvalidRequest => "bank-atm-status-enter-pin",
             BankTransactionStatus.Loading => "bank-ui-status-loading",
             _ => "bank-atm-status-insert-card",

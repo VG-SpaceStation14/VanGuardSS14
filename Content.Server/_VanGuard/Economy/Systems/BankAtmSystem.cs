@@ -46,7 +46,6 @@ public sealed partial class BankAtmSystem : EntitySystem
         SubscribeLocalEvent<BankAtmComponent, BoundUIOpenedEvent>(OnOpened);
         SubscribeLocalEvent<BankAtmComponent, BoundUIClosedEvent>(OnClosed);
         SubscribeLocalEvent<BankAtmComponent, BankAtmAuthMessage>(OnAuth);
-        SubscribeLocalEvent<BankAtmComponent, BankAtmChangePinMessage>(OnChangePin);
         SubscribeLocalEvent<BankAtmComponent, BankAtmEjectMessage>(OnEject);
         SubscribeLocalEvent<BankAtmComponent, BankAtmEndSessionMessage>(OnEndSession);
         SubscribeLocalEvent<BankAtmComponent, BankAtmTransactionMessage>(OnTransaction);
@@ -171,37 +170,6 @@ public sealed partial class BankAtmSystem : EntitySystem
             _transactions.BuildState(account, authorized: true,
                 cardOwnerName: account.Comp.OwnerName,
                 cash: _transactions.GetHeldCash(user)));
-    }
-
-    private void OnChangePin(Entity<BankAtmComponent> ent, ref BankAtmChangePinMessage args)
-    {
-        if (args.Actor is not { Valid: true } user)
-            return;
-
-        if (!TryGetSession(ent, user, out _, out var account))
-        {
-            _sessions.Remove((ent.Owner, user));
-            _audio.PlayPvs(ErrorSound, ent.Owner, AudioParams.Default.WithVolume(-2f));
-            SendUnauthorized(ent, user, BankTransactionStatus.NotAuthorized);
-            return;
-        }
-
-        var status = BankPinChangeStatus.Success;
-        if (!EconomyBankSystem.IsValidPin(args.NewPin) || !_bank.ChangePin(account, args.NewPin))
-        {
-            status = BankPinChangeStatus.InvalidPin;
-            _audio.PlayPvs(ErrorSound, ent.Owner, AudioParams.Default.WithVolume(-2f));
-        }
-        else
-        {
-            _audio.PlayPvs(ConfirmSound, ent.Owner, AudioParams.Default.WithVolume(-6f));
-        }
-
-        _ui.SetUiState(ent.Owner, BankAtmUiKey.Key,
-            _transactions.BuildState(account, authorized: true,
-                cardOwnerName: account.Comp.OwnerName,
-                cash: _transactions.GetHeldCash(user),
-                pinChangeStatus: status));
     }
 
     private void OnEject(Entity<BankAtmComponent> ent, ref BankAtmEjectMessage args)
