@@ -25,6 +25,7 @@ public sealed class ActionUiOrderingTest : GameTest
 
     private static readonly EntProtoId ScreamAction = "ActionScream";
     private static readonly EntProtoId FireStarterAction = "ActionFireStarter";
+    private static readonly EntProtoId VulpkaninWaggingAction = "ActionToggleWaggingVulpkanin";
 
     [SidedDependency(Side.Client)] private IUserInterfaceManager _cUi = null!;
 
@@ -80,16 +81,16 @@ public sealed class ActionUiOrderingTest : GameTest
     {
         await RunTicksSync(15);
 
-        var species = new[]
+        var species = new (string Prototype, string? TailAction, string[] SpeciesActions)[]
         {
-            (Prototype: "MobHuman", SpeciesActions: new string[0]),
-            (Prototype: "MobReptilian", SpeciesActions: new[] { "ActionToggleWagging" }),
-            (Prototype: "MobVulpkanin", SpeciesActions: new[] { "ActionToggleWaggingVulpkanin", "ActionVulpkaninGravityJump" }),
-            (Prototype: "MobVox", SpeciesActions: new[] { "ActionToggleWagging" }),
-            (Prototype: "MobTajaran", SpeciesActions: new[] { "ActionToggleWagging" }),
+            ("MobHuman", null, new string[0]),
+            ("MobReptilian", "ActionToggleWagging", new[] { "ActionToggleWagging" }),
+            ("MobVulpkanin", "ActionToggleWaggingVulpkanin", new[] { "ActionToggleWaggingVulpkanin", "ActionVulpkaninGravityJump" }),
+            ("MobVox", "ActionToggleWagging", new[] { "ActionToggleWagging" }),
+            ("MobTajaran", "ActionToggleWagging", new[] { "ActionToggleWagging" }),
         };
 
-        foreach (var (prototype, speciesActions) in species)
+        foreach (var (prototype, tailAction, speciesActions) in species)
         {
             await SpawnAndControlMob(prototype);
             var order = await GetActionBarOrder();
@@ -107,7 +108,13 @@ public sealed class ActionUiOrderingTest : GameTest
                 Assert.That(order, Does.Contain(speciesAction),
                     $"{prototype}: missing species action {speciesAction}");
                 Assert.That(order.IndexOf(speciesAction), Is.GreaterThan(1),
-                    $"{prototype}: species action {speciesAction} must not displace standard actions");
+                    $"{prototype}: species action {speciesAction} must not displace Combat Mode or Scream");
+            }
+
+            if (tailAction != null)
+            {
+                Assert.That(order.IndexOf(tailAction), Is.EqualTo(2),
+                    $"{prototype}: the tail action must stay directly after Scream");
             }
         }
     }
@@ -120,14 +127,15 @@ public sealed class ActionUiOrderingTest : GameTest
     public async Task LateActionIsInsertedByPriority()
     {
         await RunTicksSync(15);
-        var mob = await SpawnAndControlMob("MobReptilian");
+        var mob = await SpawnAndControlMob("MobVulpkanin");
 
         var initial = await GetActionBarOrder();
         Assert.That(initial, Is.EqualTo(new[]
         {
             "ActionCombatModeToggle",
             "ActionScream",
-            "ActionToggleWagging",
+            "ActionToggleWaggingVulpkanin",
+            "ActionVulpkaninGravityJump",
         }), "the initial species bar must be ordered by action priority");
 
         await Server.WaitAssertion(() =>
@@ -144,9 +152,57 @@ public sealed class ActionUiOrderingTest : GameTest
         {
             "ActionCombatModeToggle",
             "ActionScream",
+            "ActionToggleWaggingVulpkanin",
             "ActionFireStarter",
-            "ActionToggleWagging",
+            "ActionVulpkaninGravityJump",
         }), "a late action must be inserted by priority instead of being appended");
+    }
+
+    /// <summary>
+    ///     Re-granting the tail action must not move it behind other default-priority species
+    ///     actions. This covers a species that has both wagging and another species action.
+    /// </summary>
+    [Test]
+    public async Task ReGrantedWaggingStaysBeforeOtherSpeciesActions()
+    {
+        await RunTicksSync(15);
+        var mob = await SpawnAndControlMob("MobVulpkanin");
+
+        var expected = new[]
+        {
+            "ActionCombatModeToggle",
+            "ActionScream",
+            "ActionToggleWaggingVulpkanin",
+            "ActionVulpkaninGravityJump",
+        };
+
+        var initial = await GetActionBarOrder();
+        Assert.That(initial, Is.EqualTo(expected));
+
+        await Server.WaitAssertion(() =>
+        {
+            var actions = Server.System<SharedActionsSystem>();
+            var wagging = FindAction(SComp<ActionsComponent>(mob), SEntMan, "ActionToggleWaggingVulpkanin");
+            Assert.That(wagging, Is.Not.Null);
+            actions.RemoveAction(mob, wagging!.Value);
+        });
+
+        await RunTicksSync(20);
+        var withoutWagging = await GetActionBarOrder();
+        Assert.That(withoutWagging, Does.Not.Contain("ActionToggleWaggingVulpkanin"));
+
+        await Server.WaitAssertion(() =>
+        {
+            EntityUid? wagging = null;
+            Server.System<SharedActionsSystem>().AddAction(mob, ref wagging, VulpkaninWaggingAction);
+            Assert.That(wagging, Is.Not.Null);
+        });
+
+        await RunTicksSync(20);
+        var restored = await GetActionBarOrder();
+
+        Assert.That(restored, Is.EqualTo(expected),
+            "re-granting the tail action must keep it directly after Scream and before other species actions");
     }
 
     /// <summary>
