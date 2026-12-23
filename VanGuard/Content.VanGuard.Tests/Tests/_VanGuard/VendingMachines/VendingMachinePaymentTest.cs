@@ -169,6 +169,41 @@ public sealed class VendingMachinePaymentTest : InteractionTest
         return afterStock == beforeStock - 1 && after == before - _itemPrice;
     }
 
+    /// <summary>
+    ///     Like AttemptPurchase, but returns the observed (stockDelta, balanceDelta)
+    ///     so the caller can assert each dimension independently.
+    /// </summary>
+    private async Task<(int stockDelta, int balanceDelta)> AttemptPurchaseObserved()
+    {
+        var beforeStock = 0;
+        var beforeBalance = 0;
+        await Server.WaitPost(() =>
+        {
+            var comp = SEntMan.GetComponent<VendingMachineComponent>(_vendingMachine);
+            beforeStock = (int)comp.Inventory[_itemId].Amount;
+            beforeBalance = _account.Balance;
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var sys = SEntMan.System<VendingMachineSystem>();
+            sys.TryEjectVendorItem(_vendingMachine, InventoryType.Regular, _itemId, throwItem: false,
+                user: SPlayer);
+        });
+
+        await RunTicks(120);
+
+        var afterStock = 0;
+        var afterBalance = 0;
+        await Server.WaitAssertion(() =>
+        {
+            afterStock = (int)SEntMan.GetComponent<VendingMachineComponent>(_vendingMachine).Inventory[_itemId].Amount;
+            afterBalance = _account.Balance;
+        });
+
+        return (beforeStock - afterStock, beforeBalance - afterBalance);
+    }
+
     [Test]
     public async Task PurchaseSucceedsWithIdCardInIdSlot()
     {
@@ -279,6 +314,95 @@ public sealed class VendingMachinePaymentTest : InteractionTest
                 "The account bound to the presented card must be debited exactly by the price.");
             Assert.That(_account.History.Any(h => h.Reason == "vending-purchase"), Is.True,
                 "The withdrawal must record a 'vending-purchase' transaction.");
+        });
+    }
+
+    /// <summary>
+    ///     A card held in the active hand charges the card's account even if it is
+    ///     a different person's card. A second "victim" mind with its own bank
+    ///     account is created (without a session). The buyer picks up the
+    ///     victim's card in the active hand and buys from the vending machine -
+    ///     the victim's account is debited, the buyer's account is left
+    ///     untouched.
+    /// </summary>
+    [Test]
+    public async Task PurchasePaysFromOtherPlayersCardWhenHeldInHand()
+    {
+        await SetupBuyerWithAccount(500);
+
+        // Create a separate victim mind + bank account. The mind has no
+        // session attached, but it owns its own EconomyAccountComponent which
+        // is exactly what TryFindAccountById needs.
+        EconomyAccountComponent victimAccount = default!;
+        var victimBalance = 1000;
+        EntityUid victimCard = default;
+
+        await Server.WaitPost(() =>
+        {
+            var bank = SEntMan.System<EconomyBankSystem>();
+            var mindSys = SEntMan.System<SharedMindSystem>();
+
+            var mind = mindSys.CreateMind(userId: null, name: "victim");
+            var victimMind = mind.Owner;
+            bank.EnsureAccount(victimMind, mind.Comp);
+            victimAccount = SEntMan.GetComponent<EconomyAccountComponent>(victimMind);
+            bank.Deposit(new Entity<EconomyAccountComponent>(victimMind, victimAccount),
+                victimBalance, "victim-funding");
+
+            victimCard = SEntMan.SpawnEntity(IdCardProto, SEntMan.GetCoordinates(PlayerCoords));
+            SEntMan.GetComponent<IdCardComponent>(victimCard).BankAccountId = victimAccount.AccountId;
+        });
+        await RunTicks(5);
+
+        // Pick up the victim's card in the active hand.
+        await PutInHand(victimCard);
+
+        var buyerBalanceBefore = 0;
+        await Server.WaitAssertion(() => buyerBalanceBefore = _account.Balance);
+
+        // Verify the card resolved by the vending machine is the victim's card, then
+        // attempt the purchase. Use the observed helper because AttemptPurchase asserts
+        // on the buyer's own balance, which is not what gets debited here.
+        await Server.WaitAssertion(() =>
+        {
+            var idSys = SEntMan.System<SharedIdCardSystem>();
+            Assert.That(idSys.TryFindIdCard(SPlayer, out var ic), Is.True);
+            Assert.That(ic.Comp.BankAccountId, Is.EqualTo(victimAccount.AccountId),
+                "The active-hand card must be the victim's card.");
+        });
+
+        var (stockDelta, _) = await AttemptPurchaseObserved();
+        Assert.That(stockDelta, Is.EqualTo(1),
+            "The vending machine must dispense exactly one item.");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_account.Balance, Is.EqualTo(buyerBalanceBefore),
+                "The buyer's own account must not be debited when paying with someone else's card.");
+            Assert.That(victimAccount.Balance, Is.EqualTo(victimBalance - _itemPrice),
+                "The card owner's account must be debited exactly by the price.");
+        });
+    }
+
+    /// <summary>
+    ///     When the card in the active hand is the player's own card (the
+    ///     typical case), the payment still comes from the card's account which
+    ///     happens to be the player's mind account.
+    /// </summary>
+    [Test]
+    public async Task PurchasePaysFromOwnCardWhenHeldInHand()
+    {
+        await SetupBuyerWithAccount(500);
+        var card = await SpawnCardAndBind();
+        await PutInHand(card);
+
+        var before = 0;
+        await Server.WaitAssertion(() => before = _account.Balance);
+        Assert.That(await AttemptPurchase(), Is.True);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_account.Balance, Is.EqualTo(before - _itemPrice),
+                "The buyer's own account must be debited when the card in hand is bound to it.");
         });
     }
 }
