@@ -830,8 +830,15 @@ public sealed partial class MartialArtsSystem : EntitySystem
         if (_prototypes.TryIndex(book.Comp.Style, out var style))
             _popup.PopupEntity(Loc.GetString("vg-martial-learned", ("style", Loc.GetString(style.Name))), user, user, PopupType.Medium);
 
-        var coordinates = Transform(book).Coordinates;
-        Spawn(book.Comp.AshPrototype.Id, coordinates);
+        // Spawn ash at the book's position, then try to put it into the hand that was
+        // holding the book (matching Book of Babel behaviour) so the reader does not
+        // end up with ash at their feet.
+        var ash = Spawn(book.Comp.AshPrototype.Id, Transform(book).Coordinates);
+        if (_hands.TryGetActiveItem(user, out var activeItem) && activeItem == book.Owner)
+        {
+            _hands.TryDrop(user, book.Owner);
+            _hands.TryForcePickupAnyHand(user, ash);
+        }
         QueueDel(book);
         args.Handled = true;
     }

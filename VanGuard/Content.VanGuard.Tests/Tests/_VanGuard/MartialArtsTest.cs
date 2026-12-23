@@ -188,6 +188,43 @@ public sealed class MartialArtsTest : GameTest
         await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(second!.Value), Is.True));
     }
 
+    /// <summary>
+    /// Burning a martial arts manual while it is in the player's hand must drop the
+    /// ash into that same hand, matching Book of Babel behaviour. The ash used to be
+    /// spawned on the ground (the book's coordinates, which for a held item are the
+    /// user's coordinates), which looked like ash spawning inside the player.
+    /// </summary>
+    [Test]
+    public async Task PtcrBookUseInHandPlacesAshInHand()
+    {
+        var (user, _, _) = await CreateFighters();
+        EntityUid? book = null;
+
+        await Server.WaitPost(() =>
+        {
+            book = SEntMan.SpawnEntity("PTCRBook", SEntMan.GetComponent<TransformComponent>(user).Coordinates);
+            var hands = SEntMan.System<SharedHandsSystem>();
+            Assert.That(hands.TryPickupAnyHand(user, book.Value), Is.True,
+                "Could not put the PTCR book into the player's hand.");
+            SEntMan.EventBus.RaiseLocalEvent(book.Value, new UseInHandEvent(user));
+        });
+
+        await Pair.RunTicksSync(300);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(book!.Value), Is.False,
+                "The PTCR book must be consumed after use.");
+
+            var hands = SEntMan.System<SharedHandsSystem>();
+            Assert.That(hands.TryGetActiveItem(user, out var active), Is.True,
+                "The user's hand is empty after the PTCR book turned into ash.");
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(active!.Value).EntityPrototype?.ID,
+                Is.EqualTo("Ash"),
+                "The PTCR book did not become ash in the user's hand.");
+        });
+    }
+
     [Test]
     public async Task CqcComboRequiresSequenceAndDealsDamage()
     {
