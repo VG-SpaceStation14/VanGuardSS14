@@ -78,6 +78,10 @@
   description: AAAAAAAAAAAAAAAAAAAAAAAAA
   components:
   - type: Action
+    # VG-Tweak Start: keep the standard scream action ahead of species-specific
+    # actions that arrive later with the default priority.
+    priority: -99
+    # VG-Tweak End
     useDelay: 10
     checkCanInteract: false
   - type: Sprite
