@@ -3,6 +3,8 @@ using Content.Server.Administration.Logs;
 using Content.Server._VanGuard.Economy.Components;
 using Content.Server.Mind;
 using Content.Shared.Database;
+using Content.Shared.Access.Components;
+using Content.Shared.Access.Systems;
 using Content.Shared.Mind;
 using Content.Shared._VanGuard.Economy;
 using Content.Shared._VanGuard.Mind;
@@ -20,6 +22,7 @@ public sealed partial class EconomyBankSystem : EntitySystem
 {
     [Dependency] private IAdminLogManager _adminLog = default!;
     [Dependency] private MindSystem _mind = default!;
+    [Dependency] private SharedIdCardSystem _idCard = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IGameTiming _timing = default!;
     private readonly ISawmill _sawmill = Logger.GetSawmill("economy-bank");
@@ -98,6 +101,10 @@ public sealed partial class EconomyBankSystem : EntitySystem
 
     /// <summary>
     ///     Returns the account of the mind owning <paramref name="playerEntity"/>.
+    ///     This is for non-card flows such as payroll and account maintenance.
+    ///     Card-presenting devices and user bank operations must resolve the
+    ///     account from the presented card via
+    ///     <see cref="TryGetPresentedAccount"/> or <see cref="TryGetLoaderAccount"/>.
     /// </summary>
     public bool TryGetPlayerAccount(EntityUid playerEntity, out EntityUid mindUid, out EconomyAccountComponent account)
     {
@@ -128,6 +135,98 @@ public sealed partial class EconomyBankSystem : EntitySystem
 
         account = default;
         return false;
+    }
+
+    /// <summary>
+    ///     Resolves the bank account identified by the physical ID card. The
+    ///     card is the only source of the account id; the card holder's mind is
+    ///     never used as a fallback.
+    /// </summary>
+    public bool TryGetCardAccount(EntityUid cardUid, out Entity<EconomyAccountComponent> account)
+    {
+        account = default;
+
+        if (!TryComp<IdCardComponent>(cardUid, out var idCard)
+            || string.IsNullOrWhiteSpace(idCard.BankAccountId))
+        {
+            return false;
+        }
+
+        return TryFindAccountById(idCard.BankAccountId, out account);
+    }
+
+    /// <summary>
+    ///     Finds the ID card the holder is currently presenting. "Presented"
+    ///     follows the native ID card resolver: active hand first, then an ID
+    ///     card held directly, then the entity's ID slot (including cards inside
+    ///     a wallet or PDA stored there).
+    /// </summary>
+    public bool TryFindPresentedCard(EntityUid holder, out Entity<IdCardComponent> card)
+    {
+        return _idCard.TryFindIdCard(holder, out card);
+    }
+
+    /// <summary>
+    ///     Resolves an account from the card physically presented by the holder.
+    ///     Never falls back to the holder's mind account.
+    /// </summary>
+    public bool TryGetPresentedAccount(
+        EntityUid holder,
+        out Entity<IdCardComponent> card,
+        out Entity<EconomyAccountComponent> account)
+    {
+        account = default;
+
+        if (!TryFindPresentedCard(holder, out card))
+            return false;
+
+        return TryGetCardAccount(card.Owner, out account);
+    }
+
+    /// <summary>
+    ///     Resolves an account from the ID card stored in a card-loading device
+    ///     (for example the ID card inside the PDA running the bank cartridge).
+    /// </summary>
+    public bool TryGetLoaderAccount(
+        EntityUid loader,
+        out Entity<IdCardComponent> card,
+        out Entity<EconomyAccountComponent> account)
+    {
+        account = default;
+
+        if (!_idCard.TryGetIdCard(loader, out card))
+            return false;
+
+        return TryGetCardAccount(card.Owner, out account);
+    }
+
+    public static bool IsValidPin(string? pin)
+    {
+        return !string.IsNullOrWhiteSpace(pin) && pin.Length == 4 && pin.All(char.IsDigit);
+    }
+
+    public bool VerifyPin(Entity<EconomyAccountComponent> account, string? pin)
+    {
+        return !string.IsNullOrEmpty(account.Comp.Pin)
+            && string.Equals(account.Comp.Pin, pin, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Changes the PIN of the supplied account and keeps the character
+    ///     memory in sync. Callers are responsible for authenticating the
+    ///     request before changing the PIN.
+    /// </summary>
+    public bool ChangePin(Entity<EconomyAccountComponent> account, string newPin)
+    {
+        if (!IsValidPin(newPin) || !IsValidAccountId(account.Comp.AccountId))
+            return false;
+
+        account.Comp.Pin = newPin;
+
+        if (TryComp<MindComponent>(account.Owner, out var mind))
+            mind.AddMemory(new Memory("character-info-memory-pin", newPin));
+
+        return true;
     }
 
     public static int GetBalance(Entity<EconomyAccountComponent> account)

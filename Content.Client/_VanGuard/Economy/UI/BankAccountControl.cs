@@ -229,7 +229,7 @@ public sealed class BankAccountControl : BoxContainer
 
     private string ResultText(BankAccountUiState state)
     {
-        if (state.LastRequestId == 0 && state.LastStatus == BankTransactionStatus.InvalidRequest)
+        if (state.LastRequestId == 0)
             return string.Empty;
 
         if (state.LastStatus != BankTransactionStatus.Success)
@@ -266,7 +266,8 @@ public sealed class BankAccountControl : BoxContainer
             "bank-withdraw" => Loc.GetString("bank-ui-history-withdraw"),
             "starting-payroll" => Loc.GetString("bank-ui-history-starting-payroll"),
             "payroll" => Loc.GetString("bank-ui-history-payroll"),
-            "vending-purchase" => Loc.GetString("bank-ui-history-purchase"),
+            "vending-purchase" or "payment-terminal-in" => Loc.GetString("bank-ui-history-purchase"),
+            "payment-terminal-out" => Loc.GetString("bank-ui-history-payment-terminal"),
             "bank-transfer-out" => Loc.GetString("bank-ui-history-transfer-out"),
             "bank-transfer-in" => Loc.GetString("bank-ui-history-transfer-in"),
             _ => reason,
@@ -289,6 +290,7 @@ public sealed class BankAccountControl : BoxContainer
             BankTransactionStatus.NoCard => "bank-atm-status-no-card",
             BankTransactionStatus.CardMismatch => "bank-atm-status-card-mismatch",
             BankTransactionStatus.DuplicateRequest => "bank-ui-status-duplicate",
+            BankTransactionStatus.InvalidPin => "bank-atm-status-invalid-pin",
             _ => "bank-ui-status-invalid",
         };
     }

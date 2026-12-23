@@ -12,6 +12,7 @@ public sealed class BankAtmBoundUserInterface(EntityUid owner, Enum uiKey) : Bou
         base.Open();
         _window = new BankAtmWindow();
         _window.OnAuthorize += pin => SendMessage(new BankAtmAuthMessage(pin));
+        _window.OnChangePin += pin => SendMessage(new BankAtmChangePinMessage(pin));
         _window.OnEject += () => SendMessage(new BankAtmEjectMessage());
         _window.OnEndSession += () => SendMessage(new BankAtmEndSessionMessage());
         _window.OnRequest += request => SendMessage(new BankAtmTransactionMessage(request));

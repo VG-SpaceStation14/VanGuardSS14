@@ -7,6 +7,8 @@ using Content.Server.VendingMachines;
 using Content.Shared._VanGuard.Economy;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
+using Content.Shared.Containers.ItemSlots;
+using Content.Shared.PDA;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.Mind;
@@ -44,7 +46,7 @@ public sealed class VendingMachinePaymentTest : InteractionTest
     private const string VendingProto = "VendingMachineCondiments";
 
     private const string IdCardProto = "PassengerIDCard";
-    private const string WalletProto = "Wallet";
+    private const string WalletProto = "ClothingWallet";
     private const string BackpackProto = "ClothingBackpack";
 
     private EntityUid _vendingMachine;
@@ -130,6 +132,62 @@ public sealed class VendingMachinePaymentTest : InteractionTest
                 $"Could not equip the item into the {slot} slot.");
         });
         await RunTicks(2);
+    }
+
+    private async Task<(EconomyAccountComponent Account, EntityUid Card)> SpawnForeignAccount(
+        int balance = 1000,
+        string name = "Foreign")
+    {
+        EconomyAccountComponent account = default!;
+        EntityUid card = default;
+        await Server.WaitPost(() =>
+        {
+            var bank = SEntMan.System<EconomyBankSystem>();
+            var mindSys = SEntMan.System<SharedMindSystem>();
+            var mind = mindSys.CreateMind(userId: null, name: name);
+            bank.EnsureAccount(mind.Owner, mind.Comp);
+            account = SEntMan.GetComponent<EconomyAccountComponent>(mind.Owner);
+            bank.Deposit((mind.Owner, account), balance, "victim-funding");
+
+            card = SEntMan.SpawnEntity(IdCardProto, SEntMan.GetCoordinates(PlayerCoords));
+            SEntMan.GetComponent<IdCardComponent>(card).BankAccountId = account.AccountId;
+        });
+        await RunTicks(3);
+        return (account, card);
+    }
+
+    private async Task EquipWalletWithCard(EntityUid card)
+    {
+        EntityUid wallet = default;
+        await Server.WaitPost(() =>
+        {
+            wallet = SEntMan.SpawnEntity(WalletProto, SEntMan.GetCoordinates(PlayerCoords));
+            Assert.That(SEntMan.System<ItemSlotsSystem>()
+                .TryInsert(wallet, "wallet-id", card, SPlayer), Is.True);
+        });
+        await RunTicks(2);
+        await PutInInventorySlot("id", wallet);
+    }
+
+    private async Task EquipPdaWithCard(EntityUid card)
+    {
+        EntityUid pda = default;
+        await Server.WaitPost(() =>
+        {
+            pda = SEntMan.SpawnEntity("PassengerPDA", SEntMan.GetCoordinates(PlayerCoords));
+        });
+        await RunTicks(2);
+        await Server.WaitPost(() =>
+        {
+            var accountId = SEntMan.GetComponent<IdCardComponent>(card).BankAccountId;
+            Assert.That(accountId, Is.Not.Null);
+            var pdaComp = SEntMan.GetComponent<PdaComponent>(pda);
+            var contained = pdaComp.ContainedId;
+            Assert.That(contained, Is.Not.Null, "PassengerPDA must start with an ID card");
+            SEntMan.GetComponent<IdCardComponent>(contained!.Value).BankAccountId = accountId;
+        });
+        await RunTicks(2);
+        await PutInInventorySlot("id", pda);
     }
 
     /// <summary>
@@ -405,4 +463,78 @@ public sealed class VendingMachinePaymentTest : InteractionTest
                 "The buyer's own account must be debited when the card in hand is bound to it.");
         });
     }
+    [Test]
+    public async Task PurchaseSucceedsWithIdCardInWallet()
+    {
+        await SetupBuyerWithAccount(500);
+        var card = await SpawnCardAndBind();
+        await EquipWalletWithCard(card);
+
+        Assert.That(await AttemptPurchase(), Is.True,
+            "A card inside a wallet in the ID slot must authorize and charge that card's account.");
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_account.Balance, Is.EqualTo(400));
+        });
+    }
+
+    [Test]
+    public async Task PurchaseSucceedsWithIdCardInPda()
+    {
+        await SetupBuyerWithAccount(500);
+        var card = await SpawnCardAndBind();
+        await EquipPdaWithCard(card);
+
+        Assert.That(await AttemptPurchase(), Is.True,
+            "A card inside a PDA in the ID slot must authorize and charge that card's account.");
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_account.Balance, Is.EqualTo(400));
+        });
+    }
+
+    [Test]
+    public async Task PurchasePaysFromForeignCardInIdSlot()
+    {
+        await SetupBuyerWithAccount(500);
+        var (foreign, card) = await SpawnForeignAccount(1000);
+        await PutInInventorySlot("id", card);
+
+        var buyerBefore = 0;
+        await Server.WaitAssertion(() => buyerBefore = _account.Balance);
+
+        var (stockDelta, _) = await AttemptPurchaseObserved();
+        Assert.That(stockDelta, Is.EqualTo(1));
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(foreign.Balance, Is.EqualTo(1000 - _itemPrice),
+                "A foreign card in the ID slot must charge the card's account, not the holder's mind account.");
+            Assert.That(_account.Balance, Is.EqualTo(buyerBefore),
+                "The holder's own account must stay untouched.");
+        });
+    }
+
+    [Test]
+    public async Task PurchasePaysFromForeignCardInWallet()
+    {
+        await SetupBuyerWithAccount(500);
+        var (foreign, card) = await SpawnForeignAccount(1000);
+        await EquipWalletWithCard(card);
+
+        var buyerBefore = 0;
+        await Server.WaitAssertion(() => buyerBefore = _account.Balance);
+
+        var (stockDelta, _) = await AttemptPurchaseObserved();
+        Assert.That(stockDelta, Is.EqualTo(1));
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(foreign.Balance, Is.EqualTo(1000 - _itemPrice),
+                "A foreign card inside a wallet must charge the card's account, not the holder's mind account.");
+            Assert.That(_account.Balance, Is.EqualTo(buyerBefore),
+                "The holder's own account must stay untouched.");
+        });
+    }
+
 }

@@ -22,6 +22,7 @@ bank-ui-history-deposit = Cash deposit
 bank-ui-history-withdraw = Cash withdrawal
 bank-ui-history-payroll = Salary
 bank-ui-history-purchase = Purchase
+bank-ui-history-payment-terminal = Card payment
 
 bank-ui-status-success = Operation completed.
 bank-ui-status-invalid-amount = Enter a positive amount.
@@ -43,10 +44,15 @@ bank-atm-end-session = End session
 bank-atm-status-wrong-pin = Incorrect PIN.
 bank-atm-status-not-authorized = The session is not authorized.
 bank-atm-status-no-card = Insert your ID card first.
-bank-atm-status-card-mismatch = This card does not belong to your account.
+bank-atm-status-card-mismatch = This card is not linked to a bank account.
 bank-atm-status-ready = Ready.
 bank-atm-status-enter-pin = Enter your card PIN.
 bank-atm-status-insert-card = Insert your ID card to begin.
+bank-atm-change-pin = Change card PIN
+bank-atm-new-pin = New 4-digit PIN
+bank-atm-change-pin-button = Change PIN
+bank-atm-pin-changed = PIN changed.
+bank-atm-status-invalid-pin = The PIN must be four digits.
 
 bank-atm-window-title = Bank ATM
 bank-atm-header = Central Bank
@@ -98,6 +104,13 @@ bank-ui-transfer-error-failed = The transfer could not be completed.
 
 bank-transfer-notification-title = Incoming transfer
 bank-transfer-notification-body = You received { $amount } cr from { $sender }.
+
+bank-cartridge-no-card = Insert an ID card into the PDA to use the bank app.
+bank-cartridge-card-unlinked = This ID card is not linked to a bank account.
+bank-cartridge-card = Card: { $owner }
+bank-cartridge-pin-prompt = Enter the card PIN to unlock this account.
+bank-cartridge-pin-placeholder = 4-digit PIN
+bank-cartridge-authorize = Unlock account
 
 ent-BankATM = bank ATM
     .desc = A wall-mounted terminal for personal bank accounts.

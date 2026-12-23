@@ -26,10 +26,12 @@ public sealed partial class CargoSystem
         _cfg.OnValueChanged(CCVars.AllowPrimaryCutAdjustment, enabled => { _allowPrimaryCutAdjustment = enabled; }, true);
     }
 
+    // VG-Tweak Start
     /// <summary>
-    ///     VG-Tweak: lets a crew member deposit credits from their personal bank
-    ///     account into the station budget, or withdraw station funds onto their
-    ///     account. Withdrawals of large sums require console access.
+    ///     VG-Tweak: lets a crew member deposit credits from the bank account
+    ///     bound to the ID card they present into the station budget, or withdraw
+    ///     station funds onto that same card's account. Withdrawals of large sums
+    ///     require console access.
     /// </summary>
     private void OnStationFunds(Entity<CargoOrderConsoleComponent> ent, ref CargoConsoleStationFundsMessage args)
     {
@@ -48,14 +50,14 @@ public sealed partial class CargoSystem
         switch (args.Action)
         {
             case CargoStationFundsAction.Deposit:
-                if (!_bank.TryGetPlayerAccount(actor, out var mindUid, out var account))
+                if (!_bank.TryGetPresentedAccount(actor, out _, out var account))
                 {
                     _popup.PopupCursor(Loc.GetString("cargo-console-no-account"), actor);
                     PlayDenySound(ent);
                     return;
                 }
 
-                if (!_bank.Withdraw((mindUid, account), args.Amount, "station-deposit", GetNetEntity(station), primaryAccount))
+                if (!_bank.Withdraw(account, args.Amount, "station-deposit", GetNetEntity(station), primaryAccount))
                 {
                     _popup.PopupCursor(Loc.GetString("cargo-console-station-insufficient-funds"), actor);
                     PlayDenySound(ent);
@@ -86,7 +88,7 @@ public sealed partial class CargoSystem
                     return;
                 }
 
-                if (!_bank.TryGetPlayerAccount(actor, out mindUid, out account))
+                if (!_bank.TryGetPresentedAccount(actor, out _, out account))
                 {
                     _popup.PopupCursor(Loc.GetString("cargo-console-no-account"), actor);
                     PlayDenySound(ent);
@@ -94,13 +96,14 @@ public sealed partial class CargoSystem
                 }
 
                 UpdateBankAccount((station, bank), -args.Amount, primaryAccount);
-                _bank.Deposit((mindUid, account), args.Amount, "station-withdraw", GetNetEntity(station), primaryAccount);
+                _bank.Deposit(account, args.Amount, "station-withdraw", GetNetEntity(station), primaryAccount);
                 _audio.PlayPvs(ApproveSound, ent);
                 _adminLogger.Add(LogType.Action, LogImpact.Medium,
                     $"{ToPrettyString(actor):player} withdrew {args.Amount} credits from station {ToPrettyString(station)}.");
                 break;
         }
     }
+    // VG-Tweak End
 
     private void OnWithdrawFunds(Entity<CargoOrderConsoleComponent> ent, ref CargoConsoleWithdrawFundsMessage args)
     {

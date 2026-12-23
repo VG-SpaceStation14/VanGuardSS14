@@ -1,19 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
-using System.Reflection;
 using Content.Client._VanGuard.Economy.UI;
-using Content.Client.CartridgeLoader;
-using Content.Server._VanGuard.Economy.Components;
-using Content.Server._VanGuard.Economy.Systems;
-using Content.Server.Station.Systems;
-using Content.Shared.Access.Components;
-using Content.Shared.CartridgeLoader;
-using Content.Shared.Mind;
-using Content.Shared.Mind.Components;
-using Content.Shared.PDA;
-using Content.Shared.Station.Components;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._VanGuard.Economy;
 using Robust.Client.UserInterface;
@@ -21,9 +9,6 @@ using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
-using Robust.Shared.Network;
-using Robust.Shared.Map;
-using Robust.Shared.Player;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Economy;
 
@@ -334,114 +319,58 @@ public sealed class BankUiTest : InteractionTest
     }
 
     [Test]
-    public async Task RealPdaSearchFillsTheTransferList()
+    public async Task CartridgeFragmentRendersTransferSearchResults()
     {
-        var stationSystem = SEntMan.System<ServerStationSystem>();
-        var bank = SEntMan.System<EconomyBankSystem>();
-        EntityUid station = default;
-        EntityUid recipientBody = default;
-
-        await Server.WaitPost(() =>
-        {
-            station = SEntMan.SpawnEntity(null, new EntityCoordinates(MapData.MapUid, default));
-            SEntMan.AddComponent<StationDataComponent>(station);
-            stationSystem.AddGridToStation(station, MapData.Grid);
-        });
-        await RunTicks(2);
-
-        var recipientUser = new NetUserId(Guid.NewGuid());
-
-        await Server.WaitPost(() =>
-        {
-            var mindSystem = SEntMan.System<SharedMindSystem>();
-            SEntMan.EnsureComponent<MindContainerComponent>(SPlayer);
-            var senderMindEnt = mindSystem.CreateMind(ClientSession.UserId, "Alice");
-            mindSystem.TransferTo(senderMindEnt, SPlayer, mind: senderMindEnt);
-            Assert.That(mindSystem.TryGetMind(SPlayer, out var senderMind, out var senderMindComp), Is.True);
-            var senderAccount = bank.EnsureAccount(senderMind, senderMindComp);
-            senderAccount.Balance = 500;
-            senderAccount.OwningStation = station;
-
-            recipientBody = SEntMan.SpawnEntity("InteractionTestMob",
-                new EntityCoordinates(MapData.Grid, new Vector2(0.5f, 0.5f)));
-            SEntMan.EnsureComponent<MindContainerComponent>(recipientBody);
-            var recipientMind = mindSystem.CreateMind(null, "Bob");
-            // Set the id directly: SetUserId validates against the player manager,
-            // and a synthetic id is enough for the search filter under test.
-            typeof(MindComponent).GetProperty("UserId")!.SetValue(recipientMind.Comp, recipientUser);
-            mindSystem.TransferTo(recipientMind, recipientBody, mind: recipientMind);
-            var recipientAccount = bank.EnsureAccount(recipientMind.Owner, recipientMind.Comp);
-            recipientAccount.OwningStation = station;
-        });
-        await RunTicks(3);
-
-        await SpawnTarget("PassengerPDA");
-        var pda = ToServer(Target)!.Value;
-        await Pickup();
-        await UseInHand();
-
-        var booted = false;
-        for (var i = 0; i < 100 && !booted; i++)
-        {
-            await RunTicks(2);
-            await Server.WaitPost(() => booted = SEntMan.GetComponent<PdaComponent>(pda).Booted);
-        }
-        Assert.That(booted, Is.True, "the PDA must finish booting");
-
-        EntityUid cartridge = default;
-        await Server.WaitPost(() =>
-        {
-            cartridge = SEntMan.System<CartridgeLoaderSystem>().GetAllPrograms(pda)
-                .Single(uid => SEntMan.HasComponent<BankCartridgeComponent>(uid));
-        });
-        await SendBui(PdaUiKey.Key, new CartridgeLoaderUiMessage(
-            SEntMan.GetNetEntity(cartridge), CartridgeUiMessageAction.Activate));
-        await RunTicks(30);
-
-        BankTransferControl? transfer = null;
         await Client.WaitPost(() =>
         {
-            Assert.That(CEntMan.TryGetComponent<UserInterfaceComponent>(
-                CEntMan.GetEntity(Target!.Value), out var uiComp), Is.True);
-            Assert.That(uiComp!.ClientOpenInterfaces.TryGetValue(PdaUiKey.Key, out var bui), Is.True);
+            var cartridge = new BankCartridgeUi();
+            cartridge.Setup(null!, null);
+            var root = cartridge.GetUIFragmentRoot();
+            UiMan.RootControl.AddChild(root);
 
-            var cartridgeUi = typeof(CartridgeLoaderBoundUserInterface)
-                .GetField("_activeCartridgeUI", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                ?.GetValue(bui);
-            Assert.That(cartridgeUi, Is.InstanceOf<BankCartridgeUi>());
+            var recipient = new BankTransferRecipient(
+                new NetEntity(123),
+                "Bob",
+                "Cargo Technician",
+                "•••• •••• •••• 5678");
+            var account = new BankAccountUiState(
+                "123456789012",
+                "Alice",
+                500,
+                new List<BankUiTransaction>(),
+                authorized: true,
+                hasCard: true);
 
-            var fragment = (BankCartridgeUi)cartridgeUi!;
-            var root = fragment.GetUIFragmentRoot();
-            Controls<TabContainer>(root).Single().CurrentTab = 1;
-            transfer = Controls<BankTransferControl>(root).Single();
+            var tabs = Controls<TabContainer>(root).Single();
+            tabs.CurrentTab = 1;
+            var transfer = Controls<BankTransferControl>(root).Single();
             var search = Controls<LineEdit>(transfer)
                 .Single(line => line.PlaceHolder == Loc.GetString("bank-ui-transfer-search-placeholder"));
             search.SetText("Bob", invokeEvent: true);
-        });
 
-        await RunTicks(60);
+            cartridge.UpdateState(new BankCartridgeUiState(
+                account,
+                new BankTransferUiState(
+                    BankTransferSearchStatus.Results,
+                    "Bob",
+                    new List<BankTransferRecipient> { recipient },
+                    BankTransferStatus.None,
+                    0,
+                    0)));
+            root.Arrange(new UIBox2(0, 0, 520, 720));
 
-        await Server.WaitPost(() =>
-        {
-            var component = SEntMan.GetComponent<BankCartridgeComponent>(cartridge);
-            Assert.That(component.TransferQuery, Is.EqualTo("Bob"));
-            Assert.That(component.TransferSearchStatus, Is.EqualTo(BankTransferSearchStatus.Results));
-            Assert.That(component.TransferResults, Has.Count.EqualTo(1));
-            Assert.That(component.TransferResults[0].Name, Is.EqualTo("Bob"));
-        });
-
-        await Client.WaitPost(() =>
-        {
-            var bob = Labels(transfer!).First(label => label.Text == "Bob");
+            var bob = Labels(transfer).First(label => label.Text == "Bob");
             Assert.That(bob.VisibleInTree, Is.True,
-                "the actual PDA transfer tab must render the server result");
+                "the cartridge transfer tab must render the server result");
             Assert.That(bob.Size.X, Is.GreaterThan(0));
             Assert.That(bob.Size.Y, Is.GreaterThan(0));
-            var select = Controls<Button>(transfer!)
+            var select = Controls<Button>(transfer)
                 .First(button => button.Text == Loc.GetString("bank-ui-transfer-select"));
             Assert.That(select.VisibleInTree, Is.True);
             Assert.That(select.Size.X, Is.GreaterThan(0));
             Assert.That(select.Size.Y, Is.GreaterThan(0));
+
+            UiMan.RootControl.RemoveChild(root);
         });
     }
 

@@ -34,8 +34,32 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
     private readonly Queue<(string AccountId, int RequestId)> _requestOrder = new();
     private long _nextTransferId = 1;
 
+    /// <summary>
+    ///     Convenience overload for a player who is physically presenting an ID
+    ///     card. It resolves the account from that card, never from the mind.
+    /// </summary>
     public BankTransactionStatus Process(
         EntityUid user,
+        BankTransactionRequest request,
+        out BankAccountUiState? state)
+    {
+        if (!_bank.TryGetPresentedAccount(user, out _, out var account))
+        {
+            state = null;
+            return BankTransactionStatus.NoAccount;
+        }
+
+        return Process(user, account, request, out state);
+    }
+
+    /// <summary>
+    ///     Executes a deposit or withdrawal against the supplied account. The
+    ///     caller must resolve the account from the card/session accepted by its
+    ///     device; this method never derives an account from the user's mind.
+    /// </summary>
+    public BankTransactionStatus Process(
+        EntityUid user,
+        Entity<EconomyAccountComponent> account,
         BankTransactionRequest request,
         out BankAccountUiState? state)
     {
@@ -47,10 +71,7 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
             return BankTransactionStatus.InvalidAmount;
         }
 
-        if (!_bank.TryGetPlayerAccount(user, out var mindUid, out var account))
-            return BankTransactionStatus.NoAccount;
-
-        var key = (account.AccountId, request.RequestId);
+        var key = (account.Comp.AccountId, request.RequestId);
         if (_processed.TryGetValue(key, out var cached))
         {
             // A retry must never perform the operation a second time. Rebuild
@@ -62,7 +83,7 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
                 ? request with { Amount = cachedAmount }
                 : request;
 
-            state = BuildState((mindUid, account), BankTransactionStatus.DuplicateRequest,
+            state = BuildState(account, BankTransactionStatus.DuplicateRequest,
                 displayRequest, cash: GetHeldCash(user));
             if (cached.TransactionStatus is not { } cachedStatus)
                 return BankTransactionStatus.InvalidRequest;
@@ -78,7 +99,7 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
             var cash = GetHeldCash(user);
             if (cash <= 0)
             {
-                state = BuildState((mindUid, account), BankTransactionStatus.NoCash,
+                state = BuildState(account, BankTransactionStatus.NoCash,
                     request with { Amount = 0 }, cash: 0);
                 return BankTransactionStatus.NoCash;
             }
@@ -91,13 +112,13 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
         var status = effectiveRequest.Operation switch
         {
             BankOperation.Deposit or BankOperation.DepositAll =>
-                Deposit(user, (mindUid, account), effectiveRequest.Amount),
-            BankOperation.Withdraw => Withdraw(user, (mindUid, account), effectiveRequest.Amount),
+                Deposit(user, account, effectiveRequest.Amount),
+            BankOperation.Withdraw => Withdraw(user, account, effectiveRequest.Amount),
             _ => BankTransactionStatus.InvalidRequest,
         };
 
         Remember(key, new BankRequestOutcome(status, null, effectiveRequest.Amount));
-        state = BuildState((mindUid, account), status, effectiveRequest, cash: GetHeldCash(user));
+        state = BuildState(account, status, effectiveRequest, cash: GetHeldCash(user));
         return status;
     }
 
@@ -108,7 +129,8 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
         bool hasCard = true,
         bool authorized = true,
         string cardOwnerName = "",
-        int cash = 0)
+        int cash = 0,
+        BankPinChangeStatus pinChangeStatus = BankPinChangeStatus.None)
     {
         var transactions = account.Comp.History
             .TakeLast(20)
@@ -135,13 +157,13 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
             hasCard,
             authorized,
             cardOwnerName,
-            cash);
+            cash,
+            pinChangeStatus);
     }
 
     /// <summary>
-    ///     Executes a player-to-player transfer after resolving and re-validating
-    ///     both accounts. The request key is shared with ATM operations so the
-    ///     same account/request id can never execute twice.
+    ///     Convenience overload for a player who is physically presenting an ID
+    ///     card. The transfer always starts from the card's own account.
     /// </summary>
     public BankTransferStatus Transfer(
         EntityUid user,
@@ -152,29 +174,43 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
     {
         result = default;
 
+        if (!_bank.TryGetPresentedAccount(user, out _, out var senderAccount))
+            return BankTransferStatus.NoAccount;
+
+        return Transfer(user, senderAccount, recipient, amount, requestId, out result);
+    }
+
+    /// <summary>
+    ///     Executes a player-to-player transfer after resolving and re-validating
+    ///     both accounts. The sender account must come from the card/session the
+    ///     device authenticated; the acting body is only used for the station
+    ///     boundary and the recipient search. The request key is shared with ATM
+    ///     operations so the same account/request id can never execute twice.
+    /// </summary>
+    public BankTransferStatus Transfer(
+        EntityUid user,
+        Entity<EconomyAccountComponent> senderAccount,
+        NetEntity recipient,
+        int amount,
+        int requestId,
+        out BankTransferResult result)
+    {
+        result = default;
+
         if (requestId <= 0)
             return BankTransferStatus.InvalidRequest;
 
-        if (!_bank.TryGetPlayerAccount(user, out var senderMindUid, out var senderAccount)
-            || !EconomyBankSystem.IsValidAccountId(senderAccount.AccountId))
-        {
+        if (!EconomyBankSystem.IsValidAccountId(senderAccount.Comp.AccountId))
             return BankTransferStatus.NoAccount;
-        }
 
-        if (!TryComp<MindComponent>(senderMindUid, out var senderMind)
-            || senderMind.OwnedEntity is not { } senderBody
-            || !Exists(senderBody)
-            || !TryComp<MindContainerComponent>(senderBody, out var senderContainer)
-            || senderContainer.Mind != senderMindUid)
-        {
+        if (!Exists(user))
             return BankTransferStatus.NoAccount;
-        }
 
-        var senderStation = GetStation(senderBody);
+        var senderStation = GetStation(user);
         if (senderStation == null)
             return BankTransferStatus.NoAccount;
 
-        var key = (senderAccount.AccountId, requestId);
+        var key = (senderAccount.Comp.AccountId, requestId);
         if (_processed.TryGetValue(key, out var cached))
         {
             if (cached.TransferStatus is not { } cachedStatus)
@@ -191,15 +227,15 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
         if (!TryGetEntity(recipient, out var recipientMindUid))
             return RememberTransferFailure(key, BankTransferStatus.RecipientNotFound);
 
-        if (recipientMindUid.Value == senderMindUid)
-            return RememberTransferFailure(key, BankTransferStatus.SelfTransfer);
-
         if (!Exists(recipientMindUid.Value)
             || !TryComp<EconomyAccountComponent>(recipientMindUid.Value, out var recipientAccount)
             || !EconomyBankSystem.IsValidAccountId(recipientAccount.AccountId))
         {
             return RememberTransferFailure(key, BankTransferStatus.RecipientNoAccount);
         }
+
+        if (string.Equals(recipientAccount.AccountId, senderAccount.Comp.AccountId, StringComparison.Ordinal))
+            return RememberTransferFailure(key, BankTransferStatus.SelfTransfer);
 
         if (!TryComp<MindComponent>(recipientMindUid.Value, out var recipientMind)
             || (recipientMind.UserId == null && recipientMind.OriginalOwnerUserId == null)
@@ -212,21 +248,18 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
             return RememberTransferFailure(key, BankTransferStatus.RecipientNotFound);
         }
 
-        if (string.Equals(recipientAccount.AccountId, senderAccount.AccountId, StringComparison.Ordinal))
-            return RememberTransferFailure(key, BankTransferStatus.SelfTransfer);
-
         if (GetStation(recipientBody) != senderStation)
             return RememberTransferFailure(key, BankTransferStatus.RecipientNotOnStation);
 
-        if (senderAccount.Balance < amount)
+        if (senderAccount.Comp.Balance < amount)
             return RememberTransferFailure(key, BankTransferStatus.InsufficientFunds);
 
-        var senderName = GetName(senderMind, senderAccount);
+        var senderName = GetName(senderAccount);
         var recipientName = GetName(recipientMind, recipientAccount);
         var transferId = _nextTransferId;
 
         if (!_bank.TransferAtomic(
-                (senderMindUid, senderAccount),
+                senderAccount,
                 (recipientMindUid.Value, recipientAccount),
                 amount,
                 "bank-transfer-out",
@@ -287,6 +320,17 @@ public sealed partial class EconomyBankTransactionSystem : EntitySystem
     {
         if (!string.IsNullOrWhiteSpace(mind.CharacterName))
             return mind.CharacterName!;
+
+        return account.OwnerName;
+    }
+
+    private string GetName(EconomyAccountComponent account)
+    {
+        if (TryComp<MindComponent>(account.Owner, out var mind)
+            && !string.IsNullOrWhiteSpace(mind.CharacterName))
+        {
+            return mind.CharacterName!;
+        }
 
         return account.OwnerName;
     }

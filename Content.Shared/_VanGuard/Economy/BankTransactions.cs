@@ -49,6 +49,16 @@ public enum BankTransactionStatus : byte
     NoCard,
     CardMismatch,
     Loading,
+    InvalidPin,
+}
+
+[Serializable, NetSerializable]
+public enum BankPinChangeStatus : byte
+{
+    None,
+    Success,
+    InvalidPin,
+    NotAuthorized,
 }
 
 [Serializable, NetSerializable]
@@ -76,7 +86,8 @@ public sealed class BankAccountUiState(
     bool hasCard = false,
     bool authorized = true,
     string cardOwnerName = "",
-    int cash = 0) : BoundUserInterfaceState
+    int cash = 0,
+    BankPinChangeStatus pinChangeStatus = BankPinChangeStatus.None) : BoundUserInterfaceState
 {
     public readonly string? AccountId = accountId;
     public readonly string OwnerName = ownerName;
@@ -90,6 +101,7 @@ public sealed class BankAccountUiState(
     public readonly bool Authorized = authorized;
     public readonly string CardOwnerName = cardOwnerName;
     public readonly int Cash = cash;
+    public readonly BankPinChangeStatus PinChangeStatus = pinChangeStatus;
 }
 
 [Serializable, NetSerializable]
@@ -200,9 +212,21 @@ public sealed class BankCartridgeTransferMessage(
 }
 
 [Serializable, NetSerializable]
+public sealed class BankCartridgeAuthMessage(string pin) : CartridgeMessageEvent
+{
+    public readonly string Pin = pin;
+}
+
+[Serializable, NetSerializable]
 public sealed class BankAtmAuthMessage(string pin) : BoundUserInterfaceMessage
 {
     public readonly string Pin = pin;
+}
+
+[Serializable, NetSerializable]
+public sealed class BankAtmChangePinMessage(string newPin) : BoundUserInterfaceMessage
+{
+    public readonly string NewPin = newPin;
 }
 
 [Serializable, NetSerializable]
