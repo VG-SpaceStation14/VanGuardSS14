@@ -122,10 +122,10 @@ namespace Content.Client.Actions
                 OnActionRemoved?.Invoke(action);
             }
 
-            // VG-Tweak: server-side order is already deterministic. Sorting the new
-            // actions here would only matter for actions granted in the same tick and
-            // is a no-op when only one new action is added, so the call is kept for
-            // behavioural compatibility but no longer drives the order.
+            // Sorting the new actions here would only matter for actions granted in
+            // the same tick and is a no-op when only one new action is added, so the
+            // call is kept for behavioural compatibility but no longer drives the
+            // order.
             _added.Sort(ActionComparer);
 
             foreach (var action in _added)
