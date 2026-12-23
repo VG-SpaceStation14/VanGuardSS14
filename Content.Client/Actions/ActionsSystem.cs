@@ -83,25 +83,36 @@ namespace Content.Client.Actions
             var (uid, comp) = ent;
             _added.Clear();
             _removed.Clear();
-            var stateEnts = EnsureEntitySet<ActionsComponent>(state.Actions, uid);
-            foreach (var act in comp.Actions)
+            // VG-Tweak Start: server-side Actions list now preserves grant order, so the
+            // client's mirror is updated as an ordered list rather than a Set. Existing
+            // actions that are still in the state are kept in their current slot to avoid
+            // visually shuffling the hotbar when the state replicates.
+            var stateEnts = EnsureEntityList<ActionsComponent>(state.Actions, uid);
+            var stateSet = new HashSet<EntityUid>(stateEnts);
+
+            for (var i = comp.Actions.Count - 1; i >= 0; i--)
             {
-                if (!stateEnts.Contains(act) && !IsClientSide(act))
-                    _removed.Add(act);
+                var existing = comp.Actions[i];
+                if (!stateSet.Contains(existing) && !IsClientSide(existing))
+                {
+                    _removed.Add(existing);
+                    comp.Actions.RemoveAt(i);
+                }
             }
-            comp.Actions.ExceptWith(_removed);
 
             foreach (var actionId in stateEnts)
             {
                 if (!actionId.IsValid())
                     continue;
 
-                if (!comp.Actions.Add(actionId))
+                if (comp.Actions.Contains(actionId))
                     continue;
 
-                if (GetAction(actionId) is {} action)
+                comp.Actions.Add(actionId);
+                if (GetAction(actionId) is { } action)
                     _added.Add(action);
             }
+            // VG-Tweak End
 
             if (_playerManager.LocalEntity != uid)
                 return;
@@ -111,6 +122,10 @@ namespace Content.Client.Actions
                 OnActionRemoved?.Invoke(action);
             }
 
+            // VG-Tweak: server-side order is already deterministic. Sorting the new
+            // actions here would only matter for actions granted in the same tick and
+            // is a no-op when only one new action is added, so the call is kept for
+            // behavioural compatibility but no longer drives the order.
             _added.Sort(ActionComparer);
 
             foreach (var action in _added)
