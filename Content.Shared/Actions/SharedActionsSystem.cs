@@ -95,15 +95,24 @@ public abstract partial class SharedActionsSystem : EntitySystem
 
     private void OnShutdown(Entity<ActionsComponent> ent, ref ComponentShutdown args)
     {
-        foreach (var actionId in ent.Comp.Actions)
+        // VG-Tweak Start: snapshot the list before iterating because RemoveAction mutates
+        // Actions. With the original HashSet this happened to work due to HashSet's
+        // iteration order, but switching to a List exposes a latent modification-during-
+        // enumeration bug.
+        var snapshot = ent.Comp.Actions.ToArray();
+        foreach (var actionId in snapshot)
         {
             RemoveAction((ent, ent), actionId);
         }
+        // VG-Tweak End
     }
 
     private void OnGetState(Entity<ActionsComponent> ent, ref ComponentGetState args)
     {
-        args.State = new ActionsComponentState(GetNetEntitySet(ent.Comp.Actions));
+        // VG-Tweak Start: convert the ordered action list to a net-entity list for replication.
+        // Using GetNetEntityList preserves the server's grant order end-to-end.
+        args.State = new ActionsComponentState(GetNetEntityList(ent.Comp.Actions));
+        // VG-Tweak End
     }
 
     /// <summary>
@@ -745,7 +754,11 @@ public abstract partial class SharedActionsSystem : EntitySystem
         performer.Comp ??= EnsureComp<ActionsComponent>(performer);
         ent.Comp.AttachedEntity = performer;
         DirtyField(ent, ent.Comp, nameof(ActionComponent.AttachedEntity));
-        performer.Comp.Actions.Add(ent);
+        // VG-Tweak Start: Actions is now an ordered list. Use Contains to preserve
+        // existing semantics (no duplicate grants) without losing grant order.
+        if (!performer.Comp.Actions.Contains(ent))
+            performer.Comp.Actions.Add(ent);
+        // VG-Tweak End
         Dirty(performer, performer.Comp);
         ActionAdded((performer, performer.Comp), (ent, ent.Comp));
         return true;
