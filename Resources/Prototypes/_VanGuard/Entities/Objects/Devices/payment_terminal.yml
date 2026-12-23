@@ -1,0 +1,27 @@
+- type: entity
+  parent: BaseItem
+  id: BankPaymentTerminal
+  name: payment terminal
+  description: A handheld terminal for charging a customer's ID card and crediting the account bound to it.
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Objects/Devices/payment_terminal.rsi
+    layers:
+    - state: base
+    - state: screen
+      shader: unshaded
+  - type: Item
+    size: Small
+  - type: Clothing
+    quickEquip: false
+    slots:
+    - Belt
+  - type: Anchorable
+  - type: BankPaymentTerminal
+  - type: ActivatableUI
+    key: enum.BankPaymentTerminalUiKey.Key
+    singleUser: true
+  - type: UserInterface
+    interfaces:
+      enum.BankPaymentTerminalUiKey.Key:
+        type: BankPaymentTerminalBoundUserInterface
