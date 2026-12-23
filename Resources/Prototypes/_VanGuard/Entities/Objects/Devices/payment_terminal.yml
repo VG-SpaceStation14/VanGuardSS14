@@ -5,10 +5,11 @@
   description: A handheld terminal for charging a customer's ID card and crediting the account bound to it.
   components:
   - type: Sprite
-    sprite: _VanGuard/Objects/Devices/payment_terminal.rsi
+    # Reuse the project's existing CC-BY-SA-3.0 handheld tablet sprite.
+    sprite: Objects/Devices/tablets.rsi
     layers:
-    - state: base
-    - state: screen
+    - state: tablet
+    - state: generic
       shader: unshaded
   - type: Item
     size: Small
