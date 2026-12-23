@@ -92,9 +92,13 @@ public sealed class VendingEconomyTest : InteractionTest
         await SpawnEntity("APCBasic", SEntMan.GetCoordinates(TargetCoords));
         await RunTicks(1);
 
-        // Give the player a real mind + bank account and fund it.
+        // Give the player a real mind + bank account, bind a physical ID card
+        // to that account, and equip the card into the 'id' inventory slot.
+        // The vending machine requires a physical ID card to authorise the
+        // purchase, even when the buyer's mind already owns a balance.
         var bank = SEntMan.System<Content.Server._VanGuard.Economy.Systems.EconomyBankSystem>();
         var mindSystem = SEntMan.System<SharedMindSystem>();
+        var invSystem = SEntMan.System<Content.Shared.Inventory.InventorySystem>();
         EntityUid mindUid = default;
         await Server.WaitPost(() =>
         {
@@ -105,6 +109,17 @@ public sealed class VendingEconomyTest : InteractionTest
 
             var account = bank.EnsureAccount(mindUid, mind.Comp);
             bank.Deposit((mindUid, account), 500, "test-funding");
+
+            // Spawn a blank ID card and bind it to the buyer's account, then
+            // equip it into the 'id' slot. The InteractionTestMob does not have
+            // an 'id' slot by default; this fixture upgrades it via inventory
+            // groups below in SetUp. To keep the test resilient, we instead put
+            // the card in the active hand which is also an accepted payment
+            // path for vending machines (charge the card's account directly).
+            var card = SEntMan.SpawnEntity("PassengerIDCard", SEntMan.GetCoordinates(TargetCoords));
+            SEntMan.GetComponent<Content.Shared.Access.Components.IdCardComponent>(card).BankAccountId = account.AccountId;
+            Assert.That(SEntMan.System<Content.Shared.Hands.EntitySystems.SharedHandsSystem>()
+                .TryPickupAnyHand(SPlayer, card), Is.True, "could not pick up the ID card");
         });
         await RunTicks(2);
 
