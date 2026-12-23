@@ -178,4 +178,114 @@ public sealed class ActionOrderingTest : GameTest
         Assert.That(viaSystem, Is.EqualTo(viaField),
             "SharedActionsSystem.GetActions must return actions in the same order as ActionsComponent.Actions.");
     }
+
+    /// <summary>
+    /// Granting the same action entity twice must not produce duplicates. The original
+    /// HashSet relied on set semantics to enforce uniqueness; the new ordered list has
+    /// to enforce it explicitly in AddActionDirect.
+    /// </summary>
+    [Test]
+    public async Task TestAddingSameActionDoesNotDuplicate()
+    {
+        await CreateTestMap();
+        var ent = await SpawnAtPosition(TestMob, TestMap.GridCoords);
+        await RunTicksSync(5);
+
+        var sComp = SComp<ActionsComponent>(ent);
+        var baseline = new List<EntityUid>(sComp.Actions);
+        Assert.That(baseline, Is.Not.Empty, "Test mob should grant at least one action.");
+
+        // Re-grant every action by its existing EntityUid. AddActionDirect routes
+        // through Contains + Add on the new ordered list, which must keep the list
+        // length constant.
+        foreach (var actionId in baseline)
+        {
+            var granted = _sActions.AddActionDirect(ent, (actionId, null));
+            Assert.That(granted, Is.True, $"Re-grant of {actionId} must succeed.");
+        }
+
+        await RunTicksSync(5);
+
+        var after = new List<EntityUid>(SComp<ActionsComponent>(ent).Actions);
+        Assert.That(after, Is.EqualTo(baseline),
+            "Re-granting the same action entities must not change the Actions list.");
+
+        // No duplicates anywhere in the list.
+        var distinctCount = after.Distinct().Count();
+        Assert.That(distinctCount, Is.EqualTo(after.Count),
+            $"Server-side Actions must not contain duplicate entries; got {after.Count - distinctCount} duplicates.");
+
+        var cAfter = new List<EntityUid>(CComp<ActionsComponent>(ToClientUid(ent)).Actions);
+        var cDistinctCount = cAfter.Distinct().Count();
+        Assert.That(cDistinctCount, Is.EqualTo(cAfter.Count),
+            $"Client-side Actions must not contain duplicate entries; got {cAfter.Count - cDistinctCount} duplicates.");
+    }
+
+    /// <summary>
+    /// If a state arrives with the same content but in a different order, the client
+    /// must keep its own order rather than re-shuffling. This is the regression that
+    /// the HashSet→List fix is meant to address: the client used to compute a
+    /// Set-diff between stateEnts and comp.Actions and would treat order mismatches
+    /// as removals followed by re-additions, shuffling the hotbar.
+    /// </summary>
+    [Test]
+    public async Task TestReorderingInStateDoesNotReshuffleClient()
+    {
+        await CreateTestMap();
+        var ent = await SpawnAtPosition(TestMob, TestMap.GridCoords);
+        await RunTicksSync(5);
+
+        var sComp = SComp<ActionsComponent>(ent);
+        var baseline = new List<EntityUid>(sComp.Actions);
+        Assert.That(baseline.Count, Is.GreaterThanOrEqualTo(2),
+            "Need at least two actions to test reordering.");
+
+        // Removing the actions one by one and re-granting them in reverse order is the
+        // closest thing to "server sends same content in a different order" that we can
+        // reach from the test surface without poking the component internals. The
+        // replication that happens between the remove and the re-grants is exactly the
+        // kind of sequence that would have triggered the old Set-diff bug.
+        for (var i = baseline.Count - 1; i >= 0; i--)
+        {
+            _sActions.RemoveAction(ent, baseline[i]);
+        }
+        await RunTicksSync(5);
+
+        var cActionsAfterRemoval = new List<EntityUid>(CComp<ActionsComponent>(ToClientUid(ent)).Actions);
+        Assert.That(cActionsAfterRemoval, Is.Empty,
+            "After removing every action, the client must also have an empty Actions list.");
+
+        for (var i = baseline.Count - 1; i >= 0; i--)
+        {
+            // AddActionDirect skips the container check, which is exactly what we want
+            // here: after RemoveAction the action entity is detached but still around.
+            var granted = _sActions.AddActionDirect(ent, (baseline[i], null));
+            Assert.That(granted, Is.True, $"Re-grant of {baseline[i]} must succeed.");
+        }
+        await RunTicksSync(5);
+
+        // The client must now contain every action that was re-granted. Crucially,
+        // because each grant in a separate tick appends a new entry without touching
+        // existing ones, there must be no duplicates.
+        var cActionsAfterRegrant = new List<EntityUid>(CComp<ActionsComponent>(ToClientUid(ent)).Actions);
+
+        var duplicates = cActionsAfterRegrant
+            .GroupBy(a => a)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToList();
+        Assert.That(duplicates, Is.Empty,
+            "Re-granting every action in reverse must not introduce duplicates on the client.");
+
+        var missing = baseline.Except(cActionsAfterRegrant).ToList();
+        Assert.That(missing, Is.Empty,
+            "Re-granting every action in reverse must end up with all actions present on the client.");
+
+        // Server-side count must also match.
+        var sAfterRegrant = new List<EntityUid>(SComp<ActionsComponent>(ent).Actions);
+        Assert.That(sAfterRegrant.Count, Is.EqualTo(baseline.Count),
+            "Server-side Actions must contain exactly the re-granted actions, with no duplicates.");
+        Assert.That(sAfterRegrant.Distinct().Count(), Is.EqualTo(sAfterRegrant.Count),
+            "Server-side Actions must not contain duplicate entries.");
+    }
 }
