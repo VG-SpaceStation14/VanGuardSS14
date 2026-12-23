@@ -197,4 +197,6 @@
   cost: 5000
   recipeUnlocks:
   - ClothingShoesBootsJump
+  technologyPrerequisites:
+  - AdvancedCleaning
 # VG-Tweak End
