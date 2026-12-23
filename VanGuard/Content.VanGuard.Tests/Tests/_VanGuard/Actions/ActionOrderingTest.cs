@@ -2,28 +2,26 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
-using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
-namespace Content.IntegrationTests.Tests.Actions;
+namespace Content.IntegrationTests.Tests._VanGuard.Actions;
 
 /// <summary>
-/// Regression tests for action ordering.
+/// Regression tests for the VanGuard hotbar-action ordering fix.
 /// <para>
-///     Historically the order in which actions were displayed on the player's hotbar was unstable:
-///     the server stored granted actions in a <c>HashSet&lt;EntityUid&gt;</c> whose iteration order is
-///     implementation-defined and changes when the set rehashes, while the client's <c>OnHandleState</c>
-///     used Set-diff to compute removed/added actions. If the server's iteration order differed from the
-///     client's, existing actions were "removed" and "re-added" during replication, shuffling them to the
-///     end of the bar (or otherwise out of their original positions).
+///     Upstream stored granted actions in a <c>HashSet&lt;EntityUid&gt;</c> whose iteration order is
+///     implementation-defined and changes when the set rehashes. The client's <c>OnHandleState</c> used a
+///     Set-diff to compute removed/added actions; if the server's iteration order differed from the client's,
+///     existing actions were "removed" and "re-added" during replication, shuffling them to the end of the
+///     bar (or otherwise out of their original positions). The fix stores actions as an ordered list and
+///     preserves existing slots on the client.
 /// </para>
 /// <para>
-///     The fix stores granted actions as an ordered <c>List&lt;EntityUid&gt;</c> on the server and updates
-///     the client's diff logic to preserve existing positions. These tests guard against regressions of
-///     either piece of that fix.
+///     These tests live in <c>VanGuard/Content.VanGuard.Tests</c> per the project's testing rules:
+///     VanGuard-specific tests must not be added to the shared <c>Content.IntegrationTests</c> project.
 /// </para>
 /// </summary>
 [TestOf(typeof(SharedActionsSystem))]
