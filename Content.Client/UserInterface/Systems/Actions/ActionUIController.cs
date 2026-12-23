@@ -258,8 +258,33 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
         if (_actions.Contains(action))
             return;
 
-        _actions.Add(action);
+        // VG-Tweak Start: actions can arrive after the hotbar was initially populated.
+        // Insert them according to the existing priority contract instead of appending in
+        // network-arrival order.
+        InsertByPriority(action);
+        // VG-Tweak End
     }
+
+    // VG-Tweak Start: insert a late action after every existing action of equal or lower
+    // priority. Searching from the end keeps the player's manual rearrangement intact and
+    // only changes the slot the newly arriving action takes.
+    private void InsertByPriority(Entity<ActionComponent> action)
+    {
+        for (var i = _actions.Count - 1; i >= 0; i--)
+        {
+            if (_actionsSystem?.GetAction(_actions[i], false) is not { } existing)
+                continue;
+
+            if (existing.Comp.Priority > action.Comp.Priority)
+                continue;
+
+            _actions.Insert(i + 1, action);
+            return;
+        }
+
+        _actions.Insert(0, action);
+    }
+    // VG-Tweak End
 
     private void OnActionRemoved(EntityUid actionId)
     {

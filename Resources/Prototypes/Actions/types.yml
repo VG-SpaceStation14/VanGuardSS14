@@ -78,6 +78,10 @@
   description: AAAAAAAAAAAAAAAAAAAAAAAAA
   components:
   - type: Action
+    # VG-Tweak Start: keep the standard scream action ahead of species-specific
+    # actions that arrive later with the default priority.
+    priority: -99
+    # VG-Tweak End
     useDelay: 10
     checkCanInteract: false
   - type: Sprite
@@ -461,6 +465,10 @@
   description: Start or stop wagging your tail.
   components:
   - type: Action
+    # VG-Tweak Start: keep the tail action directly after Combat Mode and Scream,
+    # even if it is re-granted after other species actions with the default priority.
+    priority: -98
+    # VG-Tweak End
     itemIconStyle: NoItem
     useDelay: 1 # emote spam
     checkCanInteract: false
