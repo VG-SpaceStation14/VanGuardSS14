@@ -33,9 +33,6 @@ public sealed class ActionOrderingTest : GameTest
     private static readonly EntProtoId CombatModeToggleAction = "ActionCombatModeToggle";
     private static readonly EntProtoId MappingEntityAction = "BaseMappingEntityAction";
 
-    [SidedDependency(Side.Server)] private readonly SharedActionsSystem _sActions = default!;
-    [SidedDependency(Side.Client)] private readonly SharedActionsSystem _cActions = default!;
-
     /// <summary>
     /// After spawning a regular mob, both the server and client should see the granted actions in the
     /// exact same order, and that order must be stable across replications.
@@ -47,13 +44,21 @@ public sealed class ActionOrderingTest : GameTest
         var ent = await SpawnAtPosition(TestMob, TestMap.GridCoords);
         await RunTicksSync(5);
 
-        var sComp = SComp<ActionsComponent>(ent);
-
-        // Read order twice with a few ticks in between; the state is replicated every tick so if the
-        // order is unstable the second sample is likely to differ from the first.
-        var first = new List<EntityUid>(sComp.Actions);
+        var first = new List<EntityUid>();
+        var second = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            first.Clear();
+            first.AddRange(sComp.Actions);
+        });
         await RunTicksSync(5);
-        var second = new List<EntityUid>(sComp.Actions);
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            second.Clear();
+            second.AddRange(sComp.Actions);
+        });
 
         Assert.That(second, Is.EqualTo(first),
             "Server ActionsComponent.Actions must keep the same order across replications.");
@@ -79,23 +84,37 @@ public sealed class ActionOrderingTest : GameTest
         var ent = await SpawnAtPosition(TestMob, TestMap.GridCoords);
         await RunTicksSync(5);
 
-        var sComp = SComp<ActionsComponent>(ent);
-
-        // Grab the initial order. This includes the combat-mode toggle and any other actions granted
-        // by mob spawn.
-        var baseline = new List<EntityUid>(sComp.Actions);
+        var baseline = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            baseline.Clear();
+            baseline.AddRange(sComp.Actions);
+        });
         Assert.That(baseline, Is.Not.Empty, "Test mob should grant at least one action.");
 
-        // Grant two more actions in a deterministic order and tick the simulation so the dirty state
-        // replicates to the client.
-        var extra1 = _sActions.AddAction(ent, new EntProtoId(CombatModeToggleAction + "Off"));
+        // Grant two more actions in a deterministic order. Spawning the underlying action
+        // entities must happen on the server's main thread, hence WaitAssertion.
+        EntityUid? extra1 = null;
+        EntityUid? extra2 = null;
+        await Server.WaitAssertion(() =>
+        {
+            var sActions = Server.System<SharedActionsSystem>();
+            extra1 = sActions.AddAction(ent, new EntProtoId(CombatModeToggleAction + "Off"));
+            extra2 = sActions.AddAction(ent, MappingEntityAction);
+        });
         Assert.That(extra1, Is.Not.Null, "Failed to add the first extra action.");
-        var extra2 = _sActions.AddAction(ent, MappingEntityAction);
         Assert.That(extra2, Is.Not.Null, "Failed to add the second extra action.");
 
         await RunTicksSync(5);
 
-        var after = new List<EntityUid>(sComp.Actions);
+        var after = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            after.Clear();
+            after.AddRange(sComp.Actions);
+        });
 
         // The baseline actions must still appear, in their original order, at the head of the list.
         for (var i = 0; i < baseline.Count; i++)
@@ -108,14 +127,13 @@ public sealed class ActionOrderingTest : GameTest
         // The newly granted actions must be appended at the end, in the order they were granted.
         Assert.That(after.Count, Is.GreaterThanOrEqualTo(baseline.Count + 2),
             "Both extra actions should have been appended to the list.");
-        Assert.That(after[baseline.Count], Is.EqualTo(extra1),
+        Assert.That(after[baseline.Count], Is.EqualTo(extra1!.Value),
             "First granted extra action should appear before the second.");
-        Assert.That(after[baseline.Count + 1], Is.EqualTo(extra2),
+        Assert.That(after[baseline.Count + 1], Is.EqualTo(extra2!.Value),
             "Second granted extra action should appear after the first.");
 
         // Client should mirror this exactly.
-        var cEnt = ToClientUid(ent);
-        var cAfter = new List<EntityUid>(CComp<ActionsComponent>(cEnt).Actions);
+        var cAfter = new List<EntityUid>(CComp<ActionsComponent>(ToClientUid(ent)).Actions);
         Assert.That(cAfter, Is.EqualTo(after),
             "Client ActionsComponent.Actions should mirror the server after appending new actions.");
     }
@@ -130,19 +148,30 @@ public sealed class ActionOrderingTest : GameTest
         var ent = await SpawnAtPosition(TestMob, TestMap.GridCoords);
         await RunTicksSync(5);
 
-        var sComp = SComp<ActionsComponent>(ent);
-
         // Add a few marker actions so we can verify that removal in the middle preserves order.
-        var a = _sActions.AddAction(ent, new EntProtoId(CombatModeToggleAction + "Off"));
-        var b = _sActions.AddAction(ent, MappingEntityAction);
-        var c = _sActions.AddAction(ent, CombatModeToggleAction);
+        EntityUid? a = null;
+        EntityUid? b = null;
+        EntityUid? c = null;
+        await Server.WaitAssertion(() =>
+        {
+            var sActions = Server.System<SharedActionsSystem>();
+            a = sActions.AddAction(ent, new EntProtoId(CombatModeToggleAction + "Off"));
+            b = sActions.AddAction(ent, MappingEntityAction);
+            c = sActions.AddAction(ent, CombatModeToggleAction);
+        });
         Assert.That(a, Is.Not.Null);
         Assert.That(b, Is.Not.Null);
         Assert.That(c, Is.Not.Null);
 
         await RunTicksSync(5);
 
-        var before = new List<EntityUid>(sComp.Actions);
+        var before = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            before.Clear();
+            before.AddRange(sComp.Actions);
+        });
         var bIndex = before.IndexOf(b!.Value);
         Assert.That(bIndex, Is.GreaterThan(0),
             "Sanity check: marker action b should not be at index 0.");
@@ -150,10 +179,20 @@ public sealed class ActionOrderingTest : GameTest
             "Sanity check: marker action b should not be the last action.");
 
         // Remove the action that lives in the middle.
-        _sActions.RemoveAction(ent, b.Value);
+        await Server.WaitAssertion(() =>
+        {
+            var sActions = Server.System<SharedActionsSystem>();
+            sActions.RemoveAction(ent, b.Value);
+        });
         await RunTicksSync(5);
 
-        var after = new List<EntityUid>(sComp.Actions);
+        var after = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            after.Clear();
+            after.AddRange(sComp.Actions);
+        });
         var expected = new List<EntityUid>(before);
         expected.Remove(b.Value);
 
@@ -171,9 +210,17 @@ public sealed class ActionOrderingTest : GameTest
         var ent = await SpawnAtPosition(TestMob, TestMap.GridCoords);
         await RunTicksSync(5);
 
-        var sComp = SComp<ActionsComponent>(ent);
-        var viaField = new List<EntityUid>(sComp.Actions);
-        var viaSystem = new List<EntityUid>(_sActions.GetActions(ent).Select(a => a.Owner));
+        var viaField = new List<EntityUid>();
+        var viaSystem = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            var sActions = Server.System<SharedActionsSystem>();
+            viaField.Clear();
+            viaField.AddRange(sComp.Actions);
+            viaSystem.Clear();
+            viaSystem.AddRange(sActions.GetActions(ent).Select(a => a.Owner));
+        });
 
         Assert.That(viaSystem, Is.EqualTo(viaField),
             "SharedActionsSystem.GetActions must return actions in the same order as ActionsComponent.Actions.");
@@ -191,22 +238,37 @@ public sealed class ActionOrderingTest : GameTest
         var ent = await SpawnAtPosition(TestMob, TestMap.GridCoords);
         await RunTicksSync(5);
 
-        var sComp = SComp<ActionsComponent>(ent);
-        var baseline = new List<EntityUid>(sComp.Actions);
+        var baseline = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            baseline.Clear();
+            baseline.AddRange(sComp.Actions);
+        });
         Assert.That(baseline, Is.Not.Empty, "Test mob should grant at least one action.");
 
         // Re-grant every action by its existing EntityUid. AddActionDirect routes
         // through Contains + Add on the new ordered list, which must keep the list
         // length constant.
-        foreach (var actionId in baseline)
+        await Server.WaitAssertion(() =>
         {
-            var granted = _sActions.AddActionDirect(ent, (actionId, null));
-            Assert.That(granted, Is.True, $"Re-grant of {actionId} must succeed.");
-        }
+            var sActions = Server.System<SharedActionsSystem>();
+            foreach (var actionId in baseline)
+            {
+                var granted = sActions.AddActionDirect(ent, (actionId, null));
+                Assert.That(granted, Is.True, $"Re-grant of {actionId} must succeed.");
+            }
+        });
 
         await RunTicksSync(5);
 
-        var after = new List<EntityUid>(SComp<ActionsComponent>(ent).Actions);
+        var after = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            after.Clear();
+            after.AddRange(sComp.Actions);
+        });
         Assert.That(after, Is.EqualTo(baseline),
             "Re-granting the same action entities must not change the Actions list.");
 
@@ -235,8 +297,13 @@ public sealed class ActionOrderingTest : GameTest
         var ent = await SpawnAtPosition(TestMob, TestMap.GridCoords);
         await RunTicksSync(5);
 
-        var sComp = SComp<ActionsComponent>(ent);
-        var baseline = new List<EntityUid>(sComp.Actions);
+        var baseline = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            baseline.Clear();
+            baseline.AddRange(sComp.Actions);
+        });
         Assert.That(baseline.Count, Is.GreaterThanOrEqualTo(2),
             "Need at least two actions to test reordering.");
 
@@ -245,23 +312,31 @@ public sealed class ActionOrderingTest : GameTest
         // reach from the test surface without poking the component internals. The
         // replication that happens between the remove and the re-grants is exactly the
         // kind of sequence that would have triggered the old Set-diff bug.
-        for (var i = baseline.Count - 1; i >= 0; i--)
+        await Server.WaitAssertion(() =>
         {
-            _sActions.RemoveAction(ent, baseline[i]);
-        }
+            var sActions = Server.System<SharedActionsSystem>();
+            for (var i = baseline.Count - 1; i >= 0; i--)
+            {
+                sActions.RemoveAction(ent, baseline[i]);
+            }
+        });
         await RunTicksSync(5);
 
         var cActionsAfterRemoval = new List<EntityUid>(CComp<ActionsComponent>(ToClientUid(ent)).Actions);
         Assert.That(cActionsAfterRemoval, Is.Empty,
             "After removing every action, the client must also have an empty Actions list.");
 
-        for (var i = baseline.Count - 1; i >= 0; i--)
+        await Server.WaitAssertion(() =>
         {
-            // AddActionDirect skips the container check, which is exactly what we want
-            // here: after RemoveAction the action entity is detached but still around.
-            var granted = _sActions.AddActionDirect(ent, (baseline[i], null));
-            Assert.That(granted, Is.True, $"Re-grant of {baseline[i]} must succeed.");
-        }
+            var sActions = Server.System<SharedActionsSystem>();
+            for (var i = baseline.Count - 1; i >= 0; i--)
+            {
+                // AddActionDirect skips the container check, which is exactly what we want
+                // here: after RemoveAction the action entity is detached but still around.
+                var granted = sActions.AddActionDirect(ent, (baseline[i], null));
+                Assert.That(granted, Is.True, $"Re-grant of {baseline[i]} must succeed.");
+            }
+        });
         await RunTicksSync(5);
 
         // The client must now contain every action that was re-granted. Crucially,
@@ -282,7 +357,13 @@ public sealed class ActionOrderingTest : GameTest
             "Re-granting every action in reverse must end up with all actions present on the client.");
 
         // Server-side count must also match.
-        var sAfterRegrant = new List<EntityUid>(SComp<ActionsComponent>(ent).Actions);
+        var sAfterRegrant = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var sComp = SComp<ActionsComponent>(ent);
+            sAfterRegrant.Clear();
+            sAfterRegrant.AddRange(sComp.Actions);
+        });
         Assert.That(sAfterRegrant.Count, Is.EqualTo(baseline.Count),
             "Server-side Actions must contain exactly the re-granted actions, with no duplicates.");
         Assert.That(sAfterRegrant.Distinct().Count(), Is.EqualTo(sAfterRegrant.Count),
