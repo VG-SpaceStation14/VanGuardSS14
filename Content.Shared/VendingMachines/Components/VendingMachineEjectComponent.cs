@@ -42,6 +42,12 @@ public sealed partial class VendingMachineEjectComponent : Component
 
     public bool ThrowNextItem;
 
+    // VG-Tweak Start: remember the buyer while the eject animation is playing so the
+    // server-side EjectItem can hand the spawned item directly to their hand. Mirrors
+    // NextItemToEject/ThrowNextItem, which are similarly non-replicated view state.
+    public EntityUid? NextBuyer;
+    // VG-Tweak End
+
     /// <summary>
     /// While disabled by EMP it randomly ejects items.
     /// </summary>

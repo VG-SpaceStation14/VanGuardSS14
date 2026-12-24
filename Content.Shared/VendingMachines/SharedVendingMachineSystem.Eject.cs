@@ -169,6 +169,9 @@ public abstract partial class SharedVendingMachineSystem
         ejectComponent.EjectEnd = Timing.CurTime + ejectComponent.EjectDelay;
         ejectComponent.NextItemToEject = entry.ID;
         ejectComponent.ThrowNextItem = throwItem;
+        // VG-Tweak Start: stash the buyer so EjectItem can hand the spawned item to them.
+        ejectComponent.NextBuyer = user;
+        // VG-Tweak End
 
         if (TryComp(uid, out SpeakOnUIClosedComponent? speakComponent))
             _speakOn.TrySetFlag((uid, speakComponent));
