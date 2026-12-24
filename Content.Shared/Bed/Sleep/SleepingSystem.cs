@@ -140,6 +140,12 @@ public sealed partial class SleepingSystem : EntitySystem
             return;
         }
 
+        // VG-Tweak Start: authoritative state already carries the matching component
+        // deletions. Cleaning up again while applying that state deletes them twice.
+        if (_gameTiming.ApplyingState)
+            return;
+        // VG-Tweak End
+
         _stun.TryUnstun(ent.Owner);
         _stun.TryStanding(ent.Owner);
 

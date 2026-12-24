@@ -343,6 +343,12 @@ public abstract partial class SharedStunSystem : EntitySystem
 
     private void OnStunStatusRemoved(Entity<StunnedStatusEffectComponent> entity, ref StatusEffectRemovedEvent args)
     {
+        // VG-Tweak Start: StunnedComponent is part of the replicated state batch being applied.
+        // Removing it locally as well would delete the same component twice on the client.
+        if (GameTiming.ApplyingState)
+            return;
+        // VG-Tweak End
+
         TryUnstun(args.Target);
     }
 
