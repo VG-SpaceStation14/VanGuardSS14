@@ -16,8 +16,8 @@
   position: 1, 1
   name: research-technology-critter-mechs
   icon:
-    sprite: Objects/Specific/Mech/mecha.rsi
-    state: hamtr
+    sprite: Objects/Specific/Mech/Mechs/hamtr.rsi
+    state: base
   discipline: Mech
   tier: 2
   cost: 5000
@@ -39,8 +39,8 @@
   position: 1, 0
   name: research-technology-ripley-aplu
   icon:
-    sprite: Objects/Specific/Mech/mecha.rsi
-    state: ripley
+    sprite: Objects/Specific/Mech/Mechs/ripley.rsi
+    state: base
   discipline: Mech
   tier: 2
   cost: 5000
@@ -61,13 +61,14 @@
   position: 2, 1
   name: research-technology-honk-mech
   icon:
-    sprite: Objects/Specific/Mech/mecha.rsi
-    state: honker
+    sprite: Objects/Specific/Mech/Mechs/honker.rsi
+    state: base
   discipline: Mech
   tier: 2
   cost: 5000
   recipeUnlocks:
   - HonkerHarness
+  - HonkerHead
   - HonkerLArm
   - HonkerRArm
   - HonkerLLeg

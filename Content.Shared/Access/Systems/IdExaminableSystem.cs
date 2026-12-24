@@ -55,7 +55,7 @@ public sealed partial class IdExaminableSystem : EntitySystem
         if (_inventorySystem.TryGetSlotEntity(uid, "id", out var idUid) &&
             _idCard.TryGetIdCard(idUid.Value, out var id))
         {
-            return GetNameAndJob(id.Comp);
+            return GetNameAndJob(id.Value.Comp);
         }
         // VG-Tweak End
 

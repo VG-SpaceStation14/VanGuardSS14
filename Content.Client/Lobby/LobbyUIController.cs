@@ -152,9 +152,9 @@ public sealed partial class LobbyUIController : UIController, IOnStateEntered<Lo
     }
 
     /// <summary>
-    /// Reloads every single character setup control.
+    /// Reloads the character setup controls and returns their view.
     /// </summary>
-    public void ReloadCharacterSetup()
+    public CharacterSetupGui ReloadCharacterSetup()
     {
         RefreshLobbyPreview();
         PreviewPanel?.UpdateCharacterSelector();
@@ -171,6 +171,8 @@ public sealed partial class LobbyUIController : UIController, IOnStateEntered<Lo
             selectedProfile,
             preferences?.SelectedCharacterIndex);
         // VG-Tweak End
+
+        return characterGui;
     }
 
     /// <summary>

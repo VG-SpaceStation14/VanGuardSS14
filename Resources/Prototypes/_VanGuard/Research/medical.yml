@@ -36,7 +36,7 @@
   position: 1, 1
   name: research-technology-mechanized-treatment
   icon:
-    sprite: Mobs/Silicon/chassis.rsi
+    sprite: Mobs/Silicon/Chassis/medical.rsi
     state: medical
   discipline: Medical
   tier: 2

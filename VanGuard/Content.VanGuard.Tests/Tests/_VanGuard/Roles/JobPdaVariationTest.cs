@@ -160,7 +160,7 @@ public sealed class JobPdaVariationTest : GameTest
     {
         Assert.That(SEntMan.System<IdCardSystem>().TryFindIdCard(mob, out var card), Is.True,
             "The mob should have an ID card");
-        return card.Owner;
+        return card!.Value.Owner;
     }
 
     private string GetPdaPrototype(EntityUid pda) =>

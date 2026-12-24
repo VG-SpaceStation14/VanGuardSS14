@@ -18,6 +18,7 @@ using Content.Shared.Light;
 using Content.Shared.Light.EntitySystems;
 using Content.Shared.PDA;
 using Content.Shared.PDA.Ringer;
+using Content.Shared.Station.Events;
 using Content.Shared.Store.Components;
 using Content.Shared.VoiceMask;
 using Robust.Server.Containers;
@@ -98,7 +99,7 @@ namespace Content.Server.PDA
                 {
                     // VG-Tweak Start: the ID card may have moved from the PDA to a wallet.
                     // The PDA still belongs to the renamed player, so keep its owner name in sync.
-                    if (comp.ContainedId == idCard || comp.PdaOwner == ev.Uid)
+                    if (comp.ContainedId == idCard.Value || comp.PdaOwner == ev.Uid)
                     {
                         SetOwner(uid, comp, ev.Uid, ev.NewName);
                     }

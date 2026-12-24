@@ -43,7 +43,7 @@ public abstract partial class SharedJobStatusSystem : EntitySystem
             {
                 if (_idCard.TryGetIdCard(item, out var id))
                 {
-                    iconId = id.Comp.JobIcon;
+                    iconId = id.Value.Comp.JobIcon;
                     break;
                 }
             }

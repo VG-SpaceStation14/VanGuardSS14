@@ -16,6 +16,7 @@
 
 - type: accessGroup
   id: Medical
+  name: id-card-access-group-medical
   tags:
   - ChiefMedicalOfficer
   - Medical

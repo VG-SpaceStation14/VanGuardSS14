@@ -21,12 +21,15 @@ public sealed partial class NanoChatUi : UIFragment
 
     public override void Setup(BoundUserInterface userInterface, EntityUid? fragmentOwner)
     {
-        _fragment?.Dispose();
-        _fragment = new NanoChatUiFragment();
+        // The cartridge BUI owns disposable controls; Setup may run again on the
+        // same UIFragment instance, so do not dispose the previous control here.
+        _fragment = userInterface != null
+            ? userInterface.CreateDisposableControl<NanoChatUiFragment>()
+            : new NanoChatUiFragment();
         _fragment.OnMessageSent += (type, number, content, job) =>
         {
             var message = new NanoChatUiMessageEvent(type, number, content, job);
-            userInterface.SendMessage(new CartridgeUiMessage(message));
+            userInterface?.SendMessage(new CartridgeUiMessage(message));
         };
     }
 

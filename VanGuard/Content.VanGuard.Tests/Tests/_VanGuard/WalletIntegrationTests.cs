@@ -165,7 +165,7 @@ public sealed class WalletIntegrationTests : GameTest
                 Assert.That(pda.ContainedId, Is.Null, "The round-start PDA still contains the ID card.");
 
                 Assert.That(idCards.TryFindIdCard(tester, out var foundCard), Is.True);
-                Assert.That(foundCard.Owner, Is.EqualTo(idItem.Value));
+                Assert.That(foundCard.Value.Owner, Is.EqualTo(idItem.Value));
                 Assert.That(itemSlots.TryGetSlot(idItem.Value, "wallet-id", out _), Is.False);
                 Assert.That(CountInTree<IdCardComponent>(tester), Is.EqualTo(1), "The round-start layout must contain exactly one ID card.");
             }
@@ -210,7 +210,7 @@ public sealed class WalletIntegrationTests : GameTest
                 Assert.That(SEntMan.GetComponent<PdaComponent>(beltItem.Value).ContainedId, Is.Null);
 
                 Assert.That(idCards.TryFindIdCard(tester, out var foundCard), Is.True);
-                Assert.That(foundCard.Owner, Is.EqualTo(idSlot!.Item.Value));
+                Assert.That(foundCard.Value.Owner, Is.EqualTo(idSlot!.Item.Value));
 
                 Assert.That(accessReader.FindAccessTags(tester).Any(tag => tag.Id == "Cargo"), Is.True);
                 Assert.That(CountInTree<IdCardComponent>(tester), Is.EqualTo(1), "The round-start layout must contain exactly one ID card.");

@@ -433,7 +433,7 @@ public sealed partial class AdminSystem : EntitySystem
             {
                 // VG-Tweak Start: resolve IDs through generic holders.
                 if (_idCard.TryGetIdCard(item, out var idCard) &&
-                    TryComp(idCard.Owner, out StationRecordKeyStorageComponent? keyStorage) &&
+                    TryComp(idCard.Value.Owner, out StationRecordKeyStorageComponent? keyStorage) &&
                     keyStorage.Key is { } key &&
                     _stationRecords.TryGetRecord(key, out GeneralStationRecord? record))
                 // VG-Tweak End

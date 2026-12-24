@@ -6,7 +6,7 @@ namespace Content.Server.Anomaly.Effects;
 
 public sealed partial class ShuffleParticlesAnomalySystem : EntitySystem
 {
-    [Dependency] private AnomalySystem _anomaly = default!;
+    [Dependency] private ServerAnomalySystem _anomaly = default!;
     [Dependency] private IRobustRandom _random = default!;
 
     public override void Initialize()

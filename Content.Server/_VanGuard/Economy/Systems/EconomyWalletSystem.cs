@@ -55,11 +55,12 @@ public sealed partial class EconomyWalletSystem : EntitySystem
 
         EnsureStartingBalance(args.Mind.Owner, args.Mind.Comp, account);
 
-        if (!_idCard.TryFindIdCard(ent, out var idCard) || idCard.Comp.BankAccountId == account.AccountId)
+        if (!_idCard.TryFindIdCard(ent, out var idCard) || idCard.Value.Comp.BankAccountId == account.AccountId)
             return;
 
-        idCard.Comp.BankAccountId = account.AccountId;
-        Dirty(idCard);
+        var card = idCard.Value;
+        card.Comp.BankAccountId = account.AccountId;
+        Dirty(card);
     }
 
     private void OnRoleAdded(RoleAddedEvent args)

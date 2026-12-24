@@ -66,7 +66,7 @@ public sealed partial class RadioJobIconSystem : EntitySystem
         if (!_idCard.TryGetIdCard(item.Value, out var card))
             return false;
 
-        idCard = card.Comp;
+        idCard = card.Value.Comp;
         return true;
     }
 }

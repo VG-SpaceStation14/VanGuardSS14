@@ -97,10 +97,11 @@ public sealed partial class EconomyPayrollSystem : EntitySystem
         if (!_idCard.TryFindIdCard(recipient, out var idCard))
             return;
 
-        if (idCard.Comp.BankAccountId != accountId)
+        var card = idCard.Value;
+        if (card.Comp.BankAccountId != accountId)
         {
-            idCard.Comp.BankAccountId = accountId;
-            Dirty(idCard);
+            card.Comp.BankAccountId = accountId;
+            Dirty(card);
         }
 
         var popupText = Loc.GetString("payroll-popup-received", ("amount", amount));

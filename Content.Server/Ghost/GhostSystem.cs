@@ -9,6 +9,7 @@ using Content.Server.Roles.Jobs;
 using Content.Shared.Actions;
 using Content.Shared.Body;
 using Content.Shared.CCVar;
+using Content.Shared.Chat;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
@@ -80,6 +81,11 @@ namespace Content.Server.Ghost
         [Dependency] private NameModifierSystem _nameMod = default!;
         [Dependency] private GhostSpriteStateSystem _ghostState = default!;
 
+        private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(5);
+        private TimeSpan _lastUpdateTime = TimeSpan.Zero;
+
+        private bool _hasFollowedPlayers;
+
         //VG-Tweak Start - new organ-based humanoid appearance
         [Dependency] private VisualBodySystem _visualBody = default!;
         [Dependency] private HumanoidProfileSystem _humanoidProfile = default!;
@@ -119,6 +125,7 @@ namespace Content.Server.Ghost
             SubscribeNetworkEvent<GhostnadoRequestEvent>(OnGhostnadoRequest);
             SubscribeNetworkEvent<WarpToRandomFollowedRequestEvent>(OnWarpToRandomFollowedRequest);
             SubscribeNetworkEvent<WarpToRandomRequestEvent>(OnWarpToRandomRequest);
+            SubscribeNetworkEvent<GhostChatWarpRequest>(OnGhostChatWarpRequest);
 
             SubscribeLocalEvent<GhostComponent, ToggleGhostHearingActionEvent>(OnGhostHearingAction);
             SubscribeLocalEvent<GhostComponent, InsertIntoEntityStorageAttemptEvent>(OnEntityStorageInsertAttempt);
@@ -127,6 +134,30 @@ namespace Content.Server.Ghost
             SubscribeLocalEvent<ToggleGhostVisibilityToAllEvent>(OnToggleGhostVisibilityToAll);
 
             SubscribeLocalEvent<GhostComponent, GetVisMaskEvent>(OnGhostVis);
+        }
+
+        public override void Update(float frameTime)
+        {
+            base.Update(frameTime);
+
+            if (_lastUpdateTime + UpdateInterval > GameTiming.CurTime)
+                return;
+
+            _lastUpdateTime = GameTiming.CurTime;
+
+            var hasFollowedPlayers = _followerSystem.GetMostGhostFollowed() is not null;
+            if (hasFollowedPlayers == _hasFollowedPlayers)
+                return;
+
+            _hasFollowedPlayers = hasFollowedPlayers;
+
+            foreach (var session in _player.Sessions)
+            {
+                if (session.AttachedEntity is not { Valid: true } uid || !_ghostQuery.HasComp(uid))
+                    continue;
+
+                RaiseNetworkEvent(new GhostnadoResponseEvent(hasFollowedPlayers), session);
+            }
         }
 
         private void OnGhostVis(Entity<GhostComponent> ent, ref GetVisMaskEvent args)
@@ -400,6 +431,20 @@ namespace Content.Server.Ghost
             return true;
         }
 
+        private void OnGhostChatWarpRequest(GhostChatWarpRequest msg, EntitySessionEventArgs args)
+        {
+            var warpEntity = msg.WarpEntity;
+            var warpTarget = GetEntity(warpEntity);
+
+            if (!CanGhostWarp(args.SenderSession, out var player))
+                return;
+
+            if (!CheckCanChatWarp(player, warpTarget))
+                return;
+
+            _follower.StartFollowingEntity(player, warpTarget);
+        }
+
         private void OnGhostWarpsRequest(GhostWarpsRequestEvent msg, EntitySessionEventArgs args)
         {
             if (!CanGhostWarp(args.SenderSession, out var player))
@@ -442,12 +487,9 @@ namespace Content.Server.Ghost
                 return;
             }
 
-            if (_followerSystem.GetMostGhostFollowed() is not {} target)
-                return;
-
-            // If there is a ghostnado happening you almost definitely wanna join it, so we automatically follow instead of just warping.
-            _followerSystem.StartFollowingEntity(player, target);
+            SendGhostnadoResponse(player, args.SenderSession, msg.Warp);
         }
+
         /// <summary>
         /// Request to warp to a random player with at least one ghost follower.
         /// </summary>
@@ -460,10 +502,21 @@ namespace Content.Server.Ghost
             }
 
             var following = _followerQuery.CompOrNull(player)?.Following;
-            if (_followerSystem.GetRandomGhostFollowed(except:following) is not {} target)
+            if (_followerSystem.GetRandomGhostFollowed(except: following) is not { } target)
                 return;
 
-            _followerSystem.StartFollowingEntity(player, target);
+            SendGhostnadoResponse(player, args.SenderSession, msg.Warp, target);
+        }
+
+        private void SendGhostnadoResponse(EntityUid player, ICommonSession session, bool warp, EntityUid? target = null)
+        {
+            target ??= _followerSystem.GetMostGhostFollowed();
+
+            if (warp && target is not null)
+                _followerSystem.StartFollowingEntity(player, target.Value);
+
+            var response = new GhostnadoResponseEvent(target is not null);
+            RaiseNetworkEvent(response, session);
         }
 
         /// <summary>
@@ -662,6 +715,37 @@ namespace Content.Server.Ghost
             return ghost;
         }
 
+        /// <summary>
+        /// Checks whether the given entity is capable of ghosting.
+        /// </summary>
+        /// <param name="uid">The entity.</param>
+        /// <param name="mindId">Their mind.</param>
+        /// <returns>True if the entity is capable of ghosting, otherwise False.</returns>
+        public bool CanEntityGhost(EntityUid uid, EntityUid? mindId = null)
+        {
+            // If no mind was provided we just use the last mind of the entity.
+            // Technically that is still what decides ghosting at that point.
+            if (mindId == null && _mind.TryGetLastMind(uid, out var mind))
+            {
+                if (mind.Value.Comp.PreventGhosting)
+                    return false;
+
+                mindId = mind.Value.Owner;
+            }
+
+            // Mindless entities, funnily enough, cannot ghost.
+            if (mindId == null)
+                return false;
+
+            var entityCancelEv = new GhostAttemptEvent(mindId.Value);
+            RaiseLocalEvent(uid, ref entityCancelEv);
+
+            if (entityCancelEv.Cancelled)
+                return false;
+
+            return true;
+        }
+
         public bool OnGhostAttempt(EntityUid mindId, bool canReturnGlobal, bool viaCommand = false, bool forced = false, MindComponent? mind = null)
         {
             if (!Resolve(mindId, ref mind))
@@ -677,14 +761,8 @@ namespace Content.Server.Ghost
                     _adminLog.Add(LogType.Mind, $"{ToPrettyString(playerEntity.Value):player} is attempting to ghost via command");
             }
 
-            if (playerEntity != null && !forced)
-            {
-                var entityCancelEv = new GhostAttemptEvent(mindId);
-                RaiseLocalEvent(playerEntity.Value, ref entityCancelEv);
-
-                if (entityCancelEv.Cancelled)
-                    return false;
-            }
+            if (playerEntity != null && !forced && !CanEntityGhost(playerEntity.Value, mindId))
+                return false;
 
             var handleEv = new GhostAttemptHandleEvent(mind, canReturnGlobal);
             RaiseLocalEvent(handleEv);

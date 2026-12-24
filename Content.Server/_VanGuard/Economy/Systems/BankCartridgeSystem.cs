@@ -371,9 +371,9 @@ public sealed partial class BankCartridgeSystem : EntitySystem
                 jobTitle = job.LocalizedName;
             }
             else if (_idCard.TryFindIdCard(body, out var idCard)
-                && !string.IsNullOrWhiteSpace(idCard.Comp.LocalizedJobTitle))
+                && !string.IsNullOrWhiteSpace(idCard.Value.Comp.LocalizedJobTitle))
             {
-                jobTitle = idCard.Comp.LocalizedJobTitle;
+                jobTitle = idCard.Value.Comp.LocalizedJobTitle;
             }
 
             results.Add(new BankTransferRecipient(
@@ -442,7 +442,7 @@ public sealed partial class BankCartridgeSystem : EntitySystem
         if (!_idCard.TryFindIdCard(recipientBody, out var idCard))
             return;
 
-        var cardUid = idCard.Owner;
+        var cardUid = idCard.Value.Owner;
         var pdaQuery = EntityQueryEnumerator<PdaComponent, CartridgeLoaderComponent>();
         while (pdaQuery.MoveNext(out var pdaUid, out var pda, out var loader))
         {

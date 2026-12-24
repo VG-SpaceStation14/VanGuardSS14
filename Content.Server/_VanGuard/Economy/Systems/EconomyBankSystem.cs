@@ -165,7 +165,14 @@ public sealed partial class EconomyBankSystem : EntitySystem
     /// </summary>
     public bool TryFindPresentedCard(EntityUid holder, out Entity<IdCardComponent> card)
     {
-        return _idCard.TryFindIdCard(holder, out card);
+        if (!_idCard.TryFindIdCard(holder, out var found))
+        {
+            card = default;
+            return false;
+        }
+
+        card = found.Value;
+        return true;
     }
 
     /// <summary>
@@ -196,9 +203,13 @@ public sealed partial class EconomyBankSystem : EntitySystem
     {
         account = default;
 
-        if (!_idCard.TryGetIdCard(loader, out card))
+        if (!_idCard.TryGetIdCard(loader, out var found))
+        {
+            card = default;
             return false;
+        }
 
+        card = found.Value;
         return TryGetCardAccount(card.Owner, out account);
     }
 

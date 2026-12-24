@@ -44,7 +44,7 @@ public sealed partial class BindableLockSystem : EntitySystem
         }
         else if (_idCard.TryGetIdCard(used, out var card))
         {
-            if (TryComp<StationRecordKeyStorageComponent>(card.Owner, out var pdaKeyStorage) && pdaKeyStorage.Key != null)
+            if (TryComp<StationRecordKeyStorageComponent>(card.Value.Owner, out var pdaKeyStorage) && pdaKeyStorage.Key != null)
                 key = pdaKeyStorage.Key;
         }
 

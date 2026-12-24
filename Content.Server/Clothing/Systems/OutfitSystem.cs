@@ -67,7 +67,7 @@ public sealed partial class OutfitSystem : EntitySystem
                 if (slot.Name == "id" &&
                     _idCard.TryGetIdCard(equipmentEntity, out var idCard))
                 {
-                    idCard.Comp.FullName = Comp<MetaDataComponent>(target).EntityName;
+                    idCard.Value.Comp.FullName = Comp<MetaDataComponent>(target).EntityName;
                 }
                 // VG-Tweak End
 

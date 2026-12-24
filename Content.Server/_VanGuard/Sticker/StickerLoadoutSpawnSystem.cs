@@ -76,7 +76,7 @@ public sealed partial class StickerLoadoutSpawnSystem : EntitySystem
         // VG-Tweak: the ID card may now be inside a wallet or another ID holder.
         if (_idCard.TryFindIdCard(mob, out var idCard))
         {
-            _sticker.SetSticker(idCard.Owner, sticker);
+            _sticker.SetSticker(idCard.Value.Owner, sticker);
             return;
         }
 

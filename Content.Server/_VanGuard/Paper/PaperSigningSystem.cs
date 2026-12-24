@@ -95,8 +95,8 @@ public sealed partial class PaperSigningSystem : EntitySystem
 
     private string GetSignatureName(EntityUid entity)
     {
-        if (_idCard.TryFindIdCard(entity, out var idCard) && !string.IsNullOrWhiteSpace(idCard.Comp.FullName))
-            return idCard.Comp.FullName;
+        if (_idCard.TryFindIdCard(entity, out var idCard) && !string.IsNullOrWhiteSpace(idCard.Value.Comp.FullName))
+            return idCard.Value.Comp.FullName;
 
         return Name(entity);
     }
