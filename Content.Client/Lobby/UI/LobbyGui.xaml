@@ -12,7 +12,7 @@
 
     <Control Name="MainContainer" Access="Public" VerticalExpand="True" HorizontalExpand="True">
         <BoxContainer Orientation="Vertical" Margin="12 12 12 12" SeparationOverride="8" VerticalExpand="True" HorizontalExpand="True">
-            <!-- VG-Tweak: VanGuard lobby top bar -->
+            <!-- VG-Tweak Start: VanGuard lobby top bar -->
             <PanelContainer Name="TopPanel" Access="Public" StyleClasses="vg-panel-translucent" HorizontalExpand="True">
                 <BoxContainer Orientation="Horizontal" Margin="8 6" SeparationOverride="8" VerticalAlignment="Center">
                     <TextureRect Name="Logo"
@@ -63,29 +63,40 @@
 
                     <PanelContainer Name="ActionPanel" StyleClasses="vg-panel-translucent" VerticalAlignment="Bottom">
                         <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="6">
-                            <PanelContainer StyleClasses="vg-panel-translucent" MinHeight="34" HorizontalExpand="True">
-                                <Label Name="StartTime"
-                                       Access="Public"
-                                       StyleClasses="LabelBig"
-                                       Align="Center"
-                                       VerticalAlignment="Center"
-                                       Margin="5" />
-                            </PanelContainer>
-                            <!-- VG-Tweak Start: Vanguard character actions -->
-                            <Button Name="ReadyButton"
-                                    Access="Public"
-                                    ToggleMode="True"
-                                    Text="{Loc 'lobby-state-ready-button-ready-up-state'}"
-                                    HorizontalExpand="True"
-                                    MinHeight="40"
-                                    StyleClasses="ButtonBig" />
-                            <cc:UICommandButton Command="observe"
-                                                Name="ObserveButton"
-                                                Access="Public"
-                                                Text="{Loc 'ui-lobby-observe-button'}"
-                                                HorizontalExpand="True"
-                                                MinHeight="32"
-                                                WindowType="{x:Type lobbyUi:ObserveWarningWindow}" />
+                            <!-- VG-Tweak Start: the round join controls live in one
+                                 panel so they can move into the character setup header. -->
+                            <BoxContainer Name="JoinRoundStripeBack"
+                                          Orientation="Vertical"
+                                          HorizontalExpand="True"
+                                          SeparationOverride="6">
+                                <BoxContainer Name="JoinRoundPanel"
+                                              Orientation="Vertical"
+                                              HorizontalExpand="True"
+                                              SeparationOverride="6">
+                                    <PanelContainer StyleClasses="vg-panel-translucent" MinHeight="34" HorizontalExpand="True">
+                                        <Label Name="StartTime"
+                                               Access="Public"
+                                               StyleClasses="LabelBig"
+                                               Align="Center"
+                                               VerticalAlignment="Center"
+                                               Margin="5" />
+                                    </PanelContainer>
+                                    <Button Name="ReadyButton"
+                                            Access="Public"
+                                            ToggleMode="True"
+                                            Text="{Loc 'lobby-state-ready-button-ready-up-state'}"
+                                            HorizontalExpand="True"
+                                            MinHeight="40"
+                                            StyleClasses="ButtonBig" />
+                                    <cc:UICommandButton Command="observe"
+                                                        Name="ObserveButton"
+                                                        Access="Public"
+                                                        Text="{Loc 'ui-lobby-observe-button'}"
+                                                        HorizontalExpand="True"
+                                                        MinHeight="32"
+                                                        WindowType="{x:Type lobbyUi:ObserveWarningWindow}" />
+                                </BoxContainer>
+                            </BoxContainer>
                             <controls:Separator StyleClasses="LowDivider" Margin="0 2" />
                             <!-- VG-Tweak End -->
                             <!-- VG-Tweak: Sponsor Button -->

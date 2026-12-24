@@ -15,6 +15,7 @@
 
 - type: accessGroup
   id: Silicon
+  name: id-card-access-group-silicon
   tags:
   - StationAi
   - Borg

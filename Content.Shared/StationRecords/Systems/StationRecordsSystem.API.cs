@@ -22,7 +22,7 @@ public sealed partial class StationRecordsSystem
         var keyStorageEntity = idUid;
         if (_idCard.TryGetIdCard(idUid, out var id))
         {
-            keyStorageEntity = id.Owner;
+            keyStorageEntity = id.Value.Owner;
         }
         // VG-Tweak End
 

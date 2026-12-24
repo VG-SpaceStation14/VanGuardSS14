@@ -1,7 +1,7 @@
 using System.Linq;
 using Content.Server.Chat.Systems;
 using Content.Server._VanGuard.Economy.Components;
-using Content.Server.Station.Events;
+using Content.Shared.Station.Events;
 using Content.Shared.Materials;
 using Robust.Shared.Prototypes;
 

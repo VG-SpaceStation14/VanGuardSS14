@@ -21,7 +21,6 @@ public sealed partial class VendingMachineMenu : FancyWindow
     [Dependency] private IPrototypeManager _prototypeManager = default!;
 
     private readonly SpriteSystem _spriteSystem;
-    private readonly Dictionary<VendorItemKey, (ListContainerButton Button, VendingMachineItem Item)> _listItems = new();
     private readonly Dictionary<VendorItemKey, uint> _amounts = new();
     private readonly Dictionary<VendorItemKey, int> _prices = new(); // VG-Tweak: prices are shown on item rows
     private VendingMachineInventoryCategory? _selectedCategory;
@@ -63,7 +62,6 @@ public sealed partial class VendingMachineMenu : FancyWindow
         var amount = GetAmount(key);
         var item = new VendingMachineItem(protoID, GetItemText(itemName, amount), price, allForFree);
 
-        _listItems[key] = (button, item);
         button.AddChild(item);
         button.AddStyleClass(StyleClass.ButtonSquare);
         button.Disabled = !_enabled || amount == 0;
@@ -84,8 +82,6 @@ public sealed partial class VendingMachineMenu : FancyWindow
 
     private void PopulateInventory()
     {
-        _listItems.Clear();
-
         var categoryName = _selectedCategory?.Name ?? "vending-machine-category-all";
         SearchBar.PlaceHolder = CategoryPanel.Visible
             ? _loc.GetString("vending-machine-component-search-category-filter", ("category", _loc.GetString(categoryName)))
@@ -204,20 +200,7 @@ public sealed partial class VendingMachineMenu : FancyWindow
     {
         _enabled = enabled;
         CacheAmounts(inventory);
-
-        foreach (var (key, control) in _listItems)
-        {
-            if (control.Button.Disposed ||
-                control.Button.Data is not VendorItemsListData { ItemName: var itemName })
-            {
-                continue;
-            }
-
-            var amount = GetAmount(key);
-
-            control.Item.SetText(GetItemText(itemName, amount));
-            control.Button.Disabled = !enabled || amount == 0;
-        }
+        PopulateInventory();
     }
 
     private uint GetAmount(VendorItemKey key)

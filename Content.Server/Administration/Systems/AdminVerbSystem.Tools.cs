@@ -820,7 +820,7 @@ public sealed partial class AdminVerbSystem
             // VG-Tweak Start: resolve IDs through generic holders.
             else if (_idCard.TryGetIdCard(slotEntity.Value, out var card))
             {
-                return card.Owner;
+                return card.Value.Owner;
             }
             // VG-Tweak End
         }
@@ -835,7 +835,7 @@ public sealed partial class AdminVerbSystem
 
                 // VG-Tweak Start: resolve IDs through generic holders.
                 if (_idCard.TryGetIdCard(held, out var heldCard))
-                    return heldCard.Owner;
+                    return heldCard.Value.Owner;
                 // VG-Tweak End
             }
         }

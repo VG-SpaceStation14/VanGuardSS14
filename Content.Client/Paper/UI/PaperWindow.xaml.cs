@@ -321,16 +321,15 @@ namespace Content.Client.Paper.UI
                 LoadLanguageSegments(editableSegments, editableText);
             }
 
+            // VG-Tweak Start: language system - keep the selector and the undo
+            // baseline in sync while editing. Upstream no longer pads the page
+            // with newlines for stamps, so that loop is intentionally omitted.
             if (isEditing)
                 UpdateLanguageSelector();
 
             if (!isEditing)
                 _lastInputText = state.Text;
-
-            for (var i = 0; i <= state.StampedBy.Count * 3 + 1; i++)
-            {
-                msg.AddMarkupPermissive("\r\n");
-            }
+            // VG-Tweak End
             WrittenTextLabel.SetMessage(msg, UserFormattableTags.BaseAllowedTags, _writtenTextColor);
 
             WrittenTextLabel.Visible = !isEditing && state.Text.Length > 0;

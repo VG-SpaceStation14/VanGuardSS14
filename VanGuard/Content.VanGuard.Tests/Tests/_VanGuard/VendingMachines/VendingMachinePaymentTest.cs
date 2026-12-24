@@ -425,7 +425,7 @@ public sealed class VendingMachinePaymentTest : InteractionTest
         {
             var idSys = SEntMan.System<SharedIdCardSystem>();
             Assert.That(idSys.TryFindIdCard(SPlayer, out var ic), Is.True);
-            Assert.That(ic.Comp.BankAccountId, Is.EqualTo(victimAccount.AccountId),
+            Assert.That(ic!.Value.Comp.BankAccountId, Is.EqualTo(victimAccount.AccountId),
                 "The active-hand card must be the victim's card.");
         });
 

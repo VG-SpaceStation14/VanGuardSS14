@@ -51,24 +51,40 @@ public sealed partial class OrganFailureSystem : EntitySystem
             if (body.Organs == null || _mobState.IsDead(uid))
                 continue;
 
-            if (!_anatomy.TryGetOrganInPart(uid, "Torso", Heart, out _)
-                || !_anatomy.TryGetOrganInPart(uid, "Torso", Lungs, out _))
+            // Species only suffer failure of organs their body plan actually contains.
+            // Synthetic and non-organic species (for example IPC) have no heart, lungs,
+            // liver or kidneys, so those organs are not "missing" for them.
+            if (ShouldFailMissingOrgan(uid, Heart) && !_anatomy.TryGetOrganInPart(uid, "Torso", Heart, out _)
+                || ShouldFailMissingOrgan(uid, Lungs) && !_anatomy.TryGetOrganInPart(uid, "Torso", Lungs, out _))
             {
                 Hurt(uid, Asphyxiation, 4);
             }
 
-            if (!_anatomy.TryGetOrganInPart(uid, "Torso", Liver, out _)
-                || !_anatomy.TryGetOrganInPart(uid, "Torso", Kidneys, out _))
+            if (ShouldFailMissingOrgan(uid, Liver) && !_anatomy.TryGetOrganInPart(uid, "Torso", Liver, out _)
+                || ShouldFailMissingOrgan(uid, Kidneys) && !_anatomy.TryGetOrganInPart(uid, "Torso", Kidneys, out _))
             {
                 Hurt(uid, Poison, 2);
             }
 
-            if (!_anatomy.TryGetOrganInPart(uid, "Head", Brain, out _))
+            if (ShouldFailMissingOrgan(uid, Brain) && !_anatomy.TryGetOrganInPart(uid, "Head", Brain, out _))
             {
                 Hurt(uid, Asphyxiation, 8);
                 _mobState.ChangeMobState(uid, MobState.Dead);
             }
         }
+    }
+
+    /// <summary>
+    ///     Whether this body is expected to have the organ at all. Species that do not
+    ///     include the organ in their initial body plan must not be treated as missing it.
+    /// </summary>
+    private bool ShouldFailMissingOrgan(EntityUid body, ProtoId<OrganCategoryPrototype> category)
+    {
+        if (!TryComp<InitialBodyComponent>(body, out var initialBody))
+            return true;
+
+        var organs = initialBody.Organs;
+        return organs.ContainsKey(category);
     }
 
     private void Hurt(EntityUid body, ProtoId<DamageTypePrototype> type, float amount)

@@ -1,6 +1,6 @@
 #nullable enable
 using System.Numerics;
-using Content.Server.Atmos.EntitySystems;
+using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Atmos.Components;
 using Content.IntegrationTests.Fixtures;
 using NUnit.Framework;
@@ -105,7 +105,7 @@ public sealed class BurningSmokeTest : GameTest
         await Server.WaitPost(() =>
         {
             var flammable = SEntMan.GetComponent<FlammableComponent>(paper);
-            SEntMan.System<FlammableSystem>().SetFireStacks(paper, 5f, flammable, ignite: true);
+            SEntMan.System<FlammableSystem>().SetFireStacks((paper, flammable), 5f, ignite: true);
         });
     }
 

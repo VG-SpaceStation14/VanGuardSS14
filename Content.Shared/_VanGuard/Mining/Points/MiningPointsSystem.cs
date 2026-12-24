@@ -51,10 +51,10 @@ public sealed partial class MiningPointsSystem : EntitySystem
         if (!_idCard.TryFindIdCard(user, out var idCard))
             return null;
 
-        if (!_query.TryComp(idCard, out var comp))
+        if (!_query.TryComp(idCard.Value, out var comp))
             return null;
 
-        return (idCard, comp);
+        return (idCard.Value, comp);
     }
 
     /// <summary>

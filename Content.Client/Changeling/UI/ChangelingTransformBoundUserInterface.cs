@@ -1,8 +1,4 @@
-using System.Linq;
-// VG-Tweak Start
-using Content.Client._VanGuard.Styling;
-// VG-Tweak End
-using Content.Client.Stylesheets.Palette;
+using Content.Client.Stylesheets;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.Changeling.Components;
 using Content.Shared.Changeling.Systems;
@@ -16,15 +12,8 @@ namespace Content.Client.Changeling.UI;
 public sealed partial class ChangelingTransformBoundUserInterface(EntityUid owner, Enum uiKey) : BoundUserInterface(owner, uiKey)
 {
     [Dependency] private SharedChangelingIdentitySystem _identity = default!;
+
     private SimpleRadialMenu? _menu;
-    private static readonly Color SelectedOptionBackground = Palettes.Green.Element.WithAlpha(128);
-    // VG-Tweak Start
-    private static readonly Color DisabledOptionBackground = VgPalette.SurfaceDisabled.WithAlpha(128);
-    // VG-Tweak End
-    private static readonly Color SelectedOptionHoverBackground = Palettes.Green.HoveredElement.WithAlpha(128);
-    // VG-Tweak Start
-    private static readonly Color DisabledOptionHoverBackground = VgPalette.SurfaceHover.WithAlpha(128);
-    // VG-Tweak End
 
     protected override void Open()
     {
@@ -71,12 +60,13 @@ public sealed partial class ChangelingTransformBoundUserInterface(EntityUid owne
                 continue;
 
             // Options for selecting identities.
+            var isSelected = currentIdentity == identity.Identity;
             var option = new RadialMenuActionOption<NetEntity>(SendIdentitySelect, EntMan.GetNetEntity(identity.Identity.Value))
             {
                 IconSpecifier = RadialMenuIconSpecifier.With(identity.Identity.Value),
                 ToolTip = Loc.GetString("changeling-transform-bui-select-entity", ("entity", identity.Identity)),
-                BackgroundColor = (currentIdentity == identity.Identity) ? SelectedOptionBackground : null, // mark as selected
-                HoverBackgroundColor = (currentIdentity == identity.Identity) ? SelectedOptionHoverBackground : null,
+                IsSelected = isSelected,
+                IsDisabled = isSelected
             };
             buttons.Add(option);
 
@@ -90,12 +80,12 @@ public sealed partial class ChangelingTransformBoundUserInterface(EntityUid owne
             var dropOption = new RadialMenuActionOption<NetEntity>(SendIdentityDrop, EntMan.GetNetEntity(identity.Identity.Value))
             {
                 IconSpecifier = RadialMenuIconSpecifier.With(identity.Identity.Value),
-                ToolTip = (currentIdentity == identity.Identity)
+                ToolTip = isSelected
                     ? Loc.GetString("changeling-transform-bui-drop-identity-cannot-drop")
                     : Loc.GetString("changeling-transform-bui-drop-identity-entity", ("entity", identity.Identity)),
-                BackgroundColor = droppable ? null : DisabledOptionBackground, // cannot drop your current identity
-                HoverBackgroundColor = droppable ? null : DisabledOptionHoverBackground
+                IsDisabled = !droppable
             };
+
             dropButtons.Add(dropOption);
         }
 

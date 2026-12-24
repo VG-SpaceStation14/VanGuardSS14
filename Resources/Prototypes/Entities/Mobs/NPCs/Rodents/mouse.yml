@@ -86,7 +86,7 @@
     bloodReferenceSolution:
       reagents:
       - ReagentId: Blood
-        Quantity: 50
+        Quantity: 100
   - type: Respirator
     damage:
       types:
@@ -269,7 +269,7 @@
     bloodReferenceSolution:
       reagents:
       - ReagentId: UnstableMutagen
-        Quantity: 50
+        Quantity: 100
   - type: Solution
     solution:
       reagents:

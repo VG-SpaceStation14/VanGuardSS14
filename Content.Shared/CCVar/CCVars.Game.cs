@@ -498,4 +498,10 @@ public sealed partial class CCVars
     public static readonly CVarDef<bool> LobbyAutoVotes =
         CVarDef.Create("game.lobby_auto_votes", true);
     // VG-Tweak End
+
+    /// <summary>
+    /// Whether or not to automatically start a map vote on round end. Bypasses votes being enabled.
+    /// </summary>
+    public static readonly CVarDef<bool> GameLobbyAutoVote =
+        CVarDef.Create("game.lobby_auto_vote", false, CVar.SERVERONLY);
 }

@@ -65570,7 +65570,6 @@ entities:
         - source: Timer
           sink: AutoClose
     - type: Stealth
-    - type: StealthOnMove
   - uid: 8250
     components:
     - type: MetaData
@@ -65584,8 +65583,6 @@ entities:
       energy: 2.5
       color: '#39A1FFFF'
     - type: Stealth
-      lastVisibility: 1.1
-    - type: StealthOnMove
     missingComponents:
     - Rotatable
     - SignalTimer

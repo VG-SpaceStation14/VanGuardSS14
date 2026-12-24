@@ -40,14 +40,16 @@ public sealed partial class BankCartridgeUi : UIFragment
     public override void Setup(BoundUserInterface userInterface, EntityUid? fragmentOwner)
     {
         _ui = userInterface;
-        _root = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Vertical,
-            SeparationOverride = 8,
-            Margin = new Thickness(8),
-            HorizontalExpand = true,
-            VerticalExpand = true,
-        };
+        // The cartridge BUI owns disposable controls now, so let it dispose the root.
+        // UI tests construct the fragment without a BUI, so keep a plain fallback.
+        _root = userInterface != null
+            ? userInterface.CreateDisposableControl<BoxContainer>()
+            : new BoxContainer();
+        _root.Orientation = BoxContainer.LayoutOrientation.Vertical;
+        _root.SeparationOverride = 8;
+        _root.Margin = new Thickness(8);
+        _root.HorizontalExpand = true;
+        _root.VerticalExpand = true;
 
         var header = new BoxContainer
         {

@@ -1,6 +1,6 @@
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Atmos.Components;
-using Content.Server.Atmos.EntitySystems;
+using Content.Shared.Atmos.EntitySystems;
 using Robust.Shared.Timing;
 
 namespace Content.Server._VanGuard.Wetness;
