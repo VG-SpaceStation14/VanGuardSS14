@@ -5,6 +5,12 @@ using Content.Server._VanGuard.Economy.Systems;
 using Content.Server.VendingMachines.Components;
 using Content.Server.Vocalization.Systems;
 using Content.Shared.Cargo;
+// VG-Tweak Start: needed to hand vended items to the buyer
+using Content.Shared._VanGuard.Animation.ItemMove;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands.EntitySystems;
+using Robust.Shared.Map;
+// VG-Tweak End
 using Content.Shared.Damage.Systems;
 using Content.Shared.Emp;
 using Content.Shared.Throwing;
@@ -29,6 +35,10 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
     // VG-Tweak Start: UI system used to push the buyer's balance to the open vending UI
     [Dependency] private UserInterfaceSystem _ui = default!;
     // VG-Tweak End
+    // VG-Tweak Start: hand the vended item directly to the buyer's free hand with an animation
+    [Dependency] private SharedHandsSystem _handsSystem = default!;
+    [Dependency] private SharedItemMoveAnimationSystem _itemAnimations = default!;
+    // VG-Tweak End
 
     private const float WallVendEjectDistanceFromWall = 1f;
 
@@ -48,6 +58,9 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
         if (ejectComponent.NextItemToEject is not { } item)
         {
             ejectComponent.ThrowNextItem = false;
+            // VG-Tweak Start: clear the stashed buyer along with the other transient eject state.
+            ejectComponent.NextBuyer = null;
+            // VG-Tweak End
             return;
         }
 
@@ -55,26 +68,59 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
         var xform = Transform(uid);
         var spawnCoordinates = xform.Coordinates;
 
-        //Make sure the wallvends spawn outside of the wall.
+        // Make sure the wallvends spawn outside of the wall.
         if (TryComp<WallMountComponent>(uid, out var wallMountComponent))
         {
             var offset = (wallMountComponent.Direction + xform.LocalRotation - Math.PI / 2).ToVec() * WallVendEjectDistanceFromWall;
             spawnCoordinates = spawnCoordinates.Offset(offset);
         }
 
-        var ent = Spawn(item, spawnCoordinates);
-
-        if (ejectComponent.ThrowNextItem)
+        // VG-Tweak Start: if a known buyer has a free hand, hand them the item directly and
+        // play the existing ItemMove animation so it visibly flies from the machine to them.
+        // Falls back to the original world-spawn / throw behaviour otherwise, so no items are
+        // lost and other ejection paths (force, no buyer, full hands) keep working.
+        var handedOut = false;
+        var buyer = ejectComponent.NextBuyer;
+        if (!forceEject && buyer is { } buyerUid && Exists(buyerUid) && TryComp<HandsComponent>(buyerUid, out var hands))
         {
-            var range = ejectComponent.NonLimitedEjectRange;
-            var direction = new Vector2(_random.NextFloat(-range, range), _random.NextFloat(-range, range));
-            _throwingSystem.TryThrow(ent, direction, ejectComponent.NonLimitedEjectForce);
+            if (_handsSystem.TryGetEmptyHand((buyerUid, hands), out _))
+            {
+                var spawned = Spawn(item, spawnCoordinates);
+                if (_handsSystem.TryPickupAnyHand(buyerUid, spawned, handsComp: hands))
+                {
+                    // Spawn the visual at the vending machine's origin so the pickup animation
+                    // travels from the machine to the buyer instead of popping in the hand.
+                    _itemAnimations.Play(spawned,
+                        ItemMoveAnimationKind.Pickup,
+                        new EntityCoordinates(uid, Vector2.Zero),
+                        Transform(buyerUid).Coordinates,
+                        xform.LocalRotation,
+                        buyerUid,
+                        Vector2.Zero);
+                    handedOut = true;
+                }
+            }
         }
+
+        if (!handedOut)
+        {
+            var ent = Spawn(item, spawnCoordinates);
+
+            if (ejectComponent.ThrowNextItem)
+            {
+                var range = ejectComponent.NonLimitedEjectRange;
+                var direction = new Vector2(_random.NextFloat(-range, range), _random.NextFloat(-range, range));
+                _throwingSystem.TryThrow(ent, direction, ejectComponent.NonLimitedEjectForce);
+            }
+        }
+        // VG-Tweak End
 
         ejectComponent.NextItemToEject = null;
         ejectComponent.ThrowNextItem = false;
+        // VG-Tweak Start: buyer has either received the item or fallen back to world spawn.
+        ejectComponent.NextBuyer = null;
+        // VG-Tweak End
     }
-
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
@@ -311,6 +357,10 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
         {
             ejectComponent.NextItemToEject = item.ID;
             ejectComponent.ThrowNextItem = throwItem;
+            // VG-Tweak Start: forceEject (e.g. EMP random eject) has no buyer, so make sure
+            // any stale buyer stashed from a previous normal eject is cleared.
+            ejectComponent.NextBuyer = null;
+            // VG-Tweak End
             var entry = GetEntry(uid, item.ID, item.Type, vendComponent);
             if (entry != null)
             {
