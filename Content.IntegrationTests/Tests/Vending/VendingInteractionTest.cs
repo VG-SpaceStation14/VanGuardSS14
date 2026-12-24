@@ -8,6 +8,8 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands;
 using Content.Shared.VendingMachines;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -148,11 +150,24 @@ public sealed class VendingInteractionTest : InteractionTest
 
         // Make sure the stock decreased
         Assert.That(items.First().Amount, Is.EqualTo(4), "Stocked item count did not decrease.");
-        // Make sure the dispensed item was spawned in to the world
-        await AssertEntityLookup(
-            (APCProtoId, 1),
-            (VendedItemProtoId, 1)
-        );
+        // VG-Tweak Start: the dispensed item is handed directly to the buyer's free hand
+        // instead of being spawned into the world, so assert that it ended up in their hands
+        // (the InteractionTestMob has exactly one hand, named "hand_right").
+        await Server.WaitAssertion(() =>
+        {
+            // SPlayer is the server-side EntityUid directly (see InteractionTest.cs), so no
+            // cross-world mapping is needed - that mapping can fail mid-test and is what
+            // surfaced the original "Entity 0" debug assertion.
+            Assert.That(SEntMan.TryGetComponent<HandsComponent>(SPlayer, out var hands),
+                "Buyer must have a HandsComponent.");
+            var playerHands = new Entity<HandsComponent?>(SPlayer, hands);
+            Assert.That(HandSys.GetHandCount(playerHands), Is.EqualTo(1),
+                "The buyer must have exactly one hand holding the vended item.");
+            Assert.That(HandSys.TryGetHeldItem(playerHands, "hand_right", out var held), Is.True,
+                "Vended item must end up in the buyer's free hand (hand_right).");
+            Assert.That(held, Is.Not.Null, "Vended item must end up in the buyer's free hand.");
+        });
+        // VG-Tweak End
     }
 
     [Test]
