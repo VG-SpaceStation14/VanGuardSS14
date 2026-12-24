@@ -18,6 +18,8 @@ using Content.Shared.Humanoid.Prototypes;
 using Content.Shared.Preferences;
 using Content.Shared.HealthExaminable;
 using Content.Shared.MedicalScanner;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Components;
 using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
@@ -511,6 +513,26 @@ public sealed class AnatomyMedicineTest : GameTest
         {
             Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.GreaterThan(0f),
                 "a body without a heart should suffocate");
+        });
+    }
+
+    [Test]
+    [TestCase("MobIpc")]
+    [TestCase("MobDiona")]
+    [TestCase("MobSlimePerson")]
+    [TestCase("MobSkeletonPerson")]
+    public async Task SpeciesWithoutOrganicVitalOrgansDoNotSufferOrganFailure(string prototype)
+    {
+        var mob = await SpawnMob(prototype);
+
+        await Server.WaitRunTicks(400);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(_damageable.GetTotalDamage(mob).Float(), Is.EqualTo(0f).Within(0.01f),
+                $"{prototype} must not receive organ-failure damage for organs its species does not have");
+            Assert.That(SEntMan.GetComponent<MobStateComponent>(mob).CurrentState, Is.EqualTo(MobState.Alive),
+                $"{prototype} must not be killed by organ failure for organs its species does not have");
         });
     }
 
