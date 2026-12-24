@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.IntegrationTests.Tests._VanGuard.Medicine;
@@ -92,6 +93,57 @@ public sealed class SleepCleanupTest : GameTest
             Assert.That(CEntMan.HasComponent<SleepingComponent>(clientMob!.Value), Is.False);
             Assert.That(CEntMan.HasComponent<StunnedComponent>(clientMob.Value), Is.False);
             Assert.That(CEntMan.HasComponent<SpamEmitSoundComponent>(clientMob.Value), Is.False);
+        });
+    }
+
+    private sealed class SleepStateListenerSystem : EntitySystem
+    {
+        public readonly List<(EntityUid Uid, bool FellAsleep)> Events = new();
+
+        public override void Initialize()
+        {
+            base.Initialize();
+            SubscribeLocalEvent<MetaDataComponent, SleepStateChangedEvent>(OnSleepStateChanged);
+        }
+
+        private void OnSleepStateChanged(Entity<MetaDataComponent> ent, ref SleepStateChangedEvent args)
+        {
+            Events.Add((ent.Owner, args.FellAsleep));
+        }
+    }
+
+    [Test]
+    public async Task DeletingSleepingMobSkipsWakeCleanup()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid mob = default;
+
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            SEntMan.DisableEnvironmentalDamage(mob);
+            Assert.That(_status.TryAddStatusEffectDuration(
+                mob,
+                SleepingSystem.StatusEffectForcedSleeping,
+                TimeSpan.FromSeconds(5)), Is.True);
+        });
+        await RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<SleepingComponent>(mob), Is.True,
+                "the mob should be asleep before deletion");
+            Server.System<SleepStateListenerSystem>().Events.Clear();
+        });
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(mob));
+        await RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var events = Server.System<SleepStateListenerSystem>().Events;
+            Assert.That(events.Exists(e => e.Uid == mob && !e.FellAsleep), Is.False,
+                "terminating a sleeping mob must not run wake cleanup");
         });
     }
 

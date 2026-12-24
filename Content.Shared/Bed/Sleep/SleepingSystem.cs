@@ -166,6 +166,13 @@ public sealed partial class SleepingSystem : EntitySystem
 
     private void OnComponentRemoved(Entity<SleepingComponent> ent, ref ComponentRemove args)
     {
+        // VG-Tweak Start: when the entity is terminating, skip wake cleanup. Removing
+        // other components or starting a stand-up DoAfter here races the engine's
+        // component disposal during entity/map flushing.
+        if (TerminatingOrDeleted(ent.Owner))
+            return;
+        // VG-Tweak End
+
         _actionsSystem.RemoveAction(ent.Owner, ent.Comp.WakeAction);
 
         var ev = new SleepStateChangedEvent(false);
