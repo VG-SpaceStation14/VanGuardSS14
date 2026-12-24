@@ -24,45 +24,55 @@ public static class AnatomyTextures
 
     private static readonly Dictionary<string, Texture?> TextureCache = new();
 
+    // Static caches are shared by all client instances in the test process. Integration
+    // tests can run several clients concurrently, so all access must be serialized.
+    private static readonly object CacheLock = new();
+
     public static Texture? GetTexture(string path)
     {
-        if (TextureCache.TryGetValue(path, out var cached))
-            return cached;
-
-        Texture? texture = null;
-        try
+        lock (CacheLock)
         {
-            texture = IoCManager.Resolve<IResourceCache>().GetResource<TextureResource>(new ResPath(path)).Texture;
-        }
-        catch (Exception)
-        {
-            texture = null;
-        }
+            if (TextureCache.TryGetValue(path, out var cached))
+                return cached;
 
-        TextureCache[path] = texture;
-        return texture;
+            Texture? texture = null;
+            try
+            {
+                texture = IoCManager.Resolve<IResourceCache>().GetResource<TextureResource>(new ResPath(path)).Texture;
+            }
+            catch (Exception)
+            {
+                texture = null;
+            }
+
+            TextureCache[path] = texture;
+            return texture;
+        }
     }
 
     public static Texture? Get(string rsi, string state)
     {
         var key = (rsi, state);
-        if (Cache.TryGetValue(key, out var cached))
-            return cached;
-
-        Texture? texture = null;
-        try
+        lock (CacheLock)
         {
-            var ent = IoCManager.Resolve<IEntityManager>();
-            texture = ent.System<SpriteSystem>().Frame0(new SpriteSpecifier.Rsi(new ResPath(rsi), state));
-        }
-        catch (Exception)
-        {
-            // Missing states are treated as absent art rather than a crash; the doll simply skips them.
-            texture = null;
-        }
+            if (Cache.TryGetValue(key, out var cached))
+                return cached;
 
-        Cache[key] = texture;
-        return texture;
+            Texture? texture = null;
+            try
+            {
+                var ent = IoCManager.Resolve<IEntityManager>();
+                texture = ent.System<SpriteSystem>().Frame0(new SpriteSpecifier.Rsi(new ResPath(rsi), state));
+            }
+            catch (Exception)
+            {
+                // Missing states are treated as absent art rather than a crash; the doll simply skips them.
+                texture = null;
+            }
+
+            Cache[key] = texture;
+            return texture;
+        }
     }
 
     /// <summary>
