@@ -89,6 +89,114 @@ namespace Content.Server.Database
         }
         // VG-Tweak End
 
+        // VG-Tweak Start: SS14-owned voice profiles and temporary drafts
+        public async Task<VoiceProfile?> GetVoiceProfileAsync(
+            string voiceId,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            return await db.DbContext.VoiceProfile
+                .AsNoTracking()
+                .SingleOrDefaultAsync(p => p.VoiceId == voiceId, cancel);
+        }
+
+        public async Task<List<VoiceProfile>> GetVoiceProfilesAsync(
+            NetUserId owner,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            return await db.DbContext.VoiceProfile
+                .AsNoTracking()
+                .Where(p => p.Owner == owner.UserId)
+                .OrderBy(p => p.CreatedAt)
+                .ToListAsync(cancel);
+        }
+
+        public async Task<VoiceProfile> AddVoiceProfileAsync(
+            VoiceProfile profile,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            db.DbContext.VoiceProfile.Add(profile);
+            await db.DbContext.SaveChangesAsync(cancel);
+            return profile;
+        }
+
+        public async Task<VoiceProfile?> UpdateVoiceDraftAsync(
+            NetUserId owner,
+            VoiceProfile recipe,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            var row = await db.DbContext.VoiceProfile.SingleOrDefaultAsync(
+                p => p.VoiceId == recipe.VoiceId && p.Owner == owner.UserId && p.IsDraft,
+                cancel);
+            if (row == null)
+                return null;
+
+            row.BaseSpeaker = recipe.BaseSpeaker;
+            row.Sex = recipe.Sex;
+            row.PitchSemitones = recipe.PitchSemitones;
+            row.Tempo = recipe.Tempo;
+            row.WarmthDb = recipe.WarmthDb;
+            row.BrightnessDb = recipe.BrightnessDb;
+            row.ResonanceDb = recipe.ResonanceDb;
+            await db.DbContext.SaveChangesAsync(cancel);
+            return row;
+        }
+
+        public async Task<bool> RenameVoiceProfileAsync(
+            NetUserId owner,
+            string voiceId,
+            string name,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            var row = await db.DbContext.VoiceProfile.SingleOrDefaultAsync(
+                p => p.VoiceId == voiceId && p.Owner == owner.UserId,
+                cancel);
+            if (row == null)
+                return false;
+
+            row.Name = name;
+            await db.DbContext.SaveChangesAsync(cancel);
+            return true;
+        }
+
+        public async Task<bool> DeleteVoiceProfileAsync(
+            NetUserId owner,
+            string voiceId,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            var row = await db.DbContext.VoiceProfile.SingleOrDefaultAsync(
+                p => p.VoiceId == voiceId && p.Owner == owner.UserId,
+                cancel);
+            if (row == null)
+                return false;
+
+            db.DbContext.VoiceProfile.Remove(row);
+            await db.DbContext.SaveChangesAsync(cancel);
+            return true;
+        }
+
+        public async Task<int> DeleteExpiredVoiceDraftsAsync(
+            DateTime now,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            var rows = await db.DbContext.VoiceProfile
+                .Where(p => p.IsDraft && p.ExpiresAt != null && p.ExpiresAt <= now)
+                .ToListAsync(cancel);
+            if (rows.Count == 0)
+                return 0;
+
+            db.DbContext.VoiceProfile.RemoveRange(rows);
+            await db.DbContext.SaveChangesAsync(cancel);
+            return rows.Count;
+        }
+        // VG-Tweak End
+
         /// <summary>
         /// Only intended for use in unit tests - drops the organ marking data from a profile in the given slot
         /// </summary>

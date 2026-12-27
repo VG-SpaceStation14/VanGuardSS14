@@ -5,8 +5,7 @@ namespace Content.Shared._VanGuard.VoiceProfiles;
 
 /// <summary>
 ///     Client-side description of the parameters that make up a voice recipe.
-///     The recipe itself lives in TTS; SS14 stores this only as a UI cache /
-///     draft description.
+///     The recipe is stored by SS14; TTS only receives it for synthesis.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class VoiceProfileRecipeData
@@ -47,12 +46,12 @@ public enum VoiceProfileError : byte
     SlotNotFound,
     NotOwner,
     InvalidName,
+    StorageUnavailable,
 }
 
 /// <summary>
 ///     Full state pushed to the client after a state request or a profile
-///     operation.  Slots and cooldowns are owned by SS14; the draft recipe is a
-///     copy of the TTS draft returned for editing.
+///     operation.  Slots, recipes, drafts and cooldowns are owned by SS14.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class VoiceProfileStateEvent : EntityEventArgs

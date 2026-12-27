@@ -20,6 +20,9 @@ namespace Content.Server.Database
 
         public DbSet<Preference> Preference { get; set; } = null!;
         public DbSet<Profile> Profile { get; set; } = null!;
+        // VG-Tweak Start: SS14-owned voice recipes and temporary drafts
+        public DbSet<VoiceProfile> VoiceProfile { get; set; } = null!;
+        // VG-Tweak End
         public DbSet<AssignedUserId> AssignedUserId { get; set; } = null!;
         public DbSet<Player> Player { get; set; } = default!;
         public DbSet<Admin> Admin { get; set; } = null!;
@@ -57,6 +60,17 @@ namespace Content.Server.Database
             modelBuilder.Entity<Preference>()
                 .HasIndex(p => p.UserId)
                 .IsUnique();
+
+            // VG-Tweak Start: voice profiles live in the main SS14 database
+            modelBuilder.Entity<VoiceProfile>()
+                .HasKey(p => p.VoiceId);
+            modelBuilder.Entity<VoiceProfile>()
+                .HasIndex(p => p.Owner);
+            modelBuilder.Entity<VoiceProfile>()
+                .HasIndex(p => new { p.Owner, p.IsDraft });
+            modelBuilder.Entity<VoiceProfile>()
+                .HasIndex(p => p.ExpiresAt);
+            // VG-Tweak End
 
             modelBuilder.Entity<Profile>()
                 .HasIndex(p => new {p.Slot, PrefsId = p.PreferenceId})
@@ -410,6 +424,26 @@ namespace Content.Server.Database
     /// <summary>
     /// Corresponds to a single role's loadout inside the DB.
     /// </summary>
+    public class VoiceProfile
+    {
+        // VG-Tweak Start: voice profile recipe stored by SS14.  Public voices are
+        // identified by VoiceId; Owner controls management, not synthesis.
+        public string VoiceId { get; set; } = null!;
+        public Guid Owner { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string BaseSpeaker { get; set; } = null!;
+        public string Sex { get; set; } = null!;
+        public double PitchSemitones { get; set; }
+        public double Tempo { get; set; } = 1.0;
+        public double WarmthDb { get; set; }
+        public double BrightnessDb { get; set; }
+        public double ResonanceDb { get; set; }
+        public bool IsDraft { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime? ExpiresAt { get; set; }
+        // VG-Tweak End
+    }
+
     public class ProfileRoleLoadout
     {
         public int Id { get; set; }

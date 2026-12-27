@@ -2,11 +2,15 @@
 using System;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
+using Content.Server.Database;
 using Content.Server._VanGuard.VoiceProfiles;
 using Content.Server.Corvax.TTS;
 using Content.Shared.Corvax.CCCVars;
 using NUnit.Framework;
 using Robust.Shared.Configuration;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Network;
+using DbVoiceProfile = Content.Server.Database.VoiceProfile;
 
 namespace Content.IntegrationTests.Tests._VanGuard.VoiceProfiles;
 
@@ -19,7 +23,7 @@ namespace Content.IntegrationTests.Tests._VanGuard.VoiceProfiles;
 public sealed class VoiceProfileLiveTtsTest : GameTest
 {
     [Test]
-    public async Task ClientCreatesProfileAndRendersAudioThroughTts()
+    public async Task ServerResolvesStoredRecipeAndRendersAudioThroughTts()
     {
         var baseUrl = Environment.GetEnvironmentVariable("VG_TTS_LIVE_URL");
         if (string.IsNullOrWhiteSpace(baseUrl))
@@ -33,48 +37,55 @@ public sealed class VoiceProfileLiveTtsTest : GameTest
             cfg.SetCVar(CCCVars.TTSApiToken, "test");
         });
 
-        var api = Server.ResolveDependency<VoiceProfileApiClient>();
-        var owner = "integration-" + Guid.NewGuid().ToString("N");
-
-        var draftResult = await api.RandomDraftAsync(owner, "Male", null);
-        Assert.That(draftResult.IsOk, Is.True, "TTS must create a random draft");
-        var draft = draftResult.Value?.Profile;
-        Assert.That(draft, Is.Not.Null);
-        Assert.That(draft!.VoiceId, Does.StartWith("vd_"));
-
-        var saveResult = await api.SaveDraftAsync(owner, draft.VoiceId, "Integration voice");
-        Assert.That(saveResult.IsOk, Is.True, "TTS must save the draft");
-        var saved = saveResult.Value?.Profile;
-        Assert.That(saved, Is.Not.Null);
-        Assert.That(saved!.VoiceId, Does.StartWith("vp_"));
-
-        var tts = Server.ResolveDependency<TTSManager>();
-        var audio = await tts.ConvertTextToSpeech(
-            "aidar",
-            "<speak>Проверка интеграции.</speak>",
-            string.Empty,
-            saved.VoiceId);
-
-        Assert.That(audio, Is.Not.Null);
-        Assert.That(audio, Is.Not.Empty);
-        Assert.That(audio![..4], Is.EqualTo(new byte[] { (byte) 'O', (byte) 'g', (byte) 'g', (byte) 'S' }));
-
-        var deleteResult = await api.DeleteProfileAsync(owner, saved.VoiceId);
-        Assert.That(deleteResult.IsOk, Is.True, "TTS must delete the profile");
-
-        var fallbackAudio = await tts.ConvertTextToSpeech(
-            "aidar",
-            "<speak>Проверка резервного голоса.</speak>",
-            string.Empty,
-            saved.VoiceId);
-        Assert.That(fallbackAudio, Is.Not.Null, "a deleted profile must fall back to the legacy speaker");
-        Assert.That(fallbackAudio!.Length, Is.GreaterThan(4));
-
-        await Server.WaitPost(() =>
+        var owner = new NetUserId(Guid.NewGuid());
+        var recipe = VoiceProfileRandomizer.RandomRecipe("Male", new Random(1234));
+        var stored = new DbVoiceProfile
         {
-            cfg.SetCVar(CCCVars.TTSApiUrl, string.Empty);
-            cfg.SetCVar(CCCVars.TTSApiToken, string.Empty);
-            cfg.SetCVar(CCCVars.TTSEnabled, false);
-        });
+            VoiceId = VoiceProfileIdGenerator.NewProfileId(),
+            Owner = owner.UserId,
+            Name = "Integration voice",
+            BaseSpeaker = recipe.BaseSpeaker,
+            Sex = recipe.Sex,
+            PitchSemitones = recipe.PitchSemitones,
+            Tempo = recipe.Tempo,
+            WarmthDb = recipe.WarmthDb,
+            BrightnessDb = recipe.BrightnessDb,
+            ResonanceDb = recipe.ResonanceDb,
+            IsDraft = false,
+            CreatedAt = DateTime.UtcNow,
+        };
+
+        var db = Server.ResolveDependency<IServerDbManager>();
+        await db.AddVoiceProfileAsync(stored);
+
+        try
+        {
+            var systems = Server.ResolveDependency<IEntitySystemManager>();
+            var profiles = systems.GetEntitySystem<VoiceProfileSystem>();
+            var resolved = await profiles.GetRecipeAsync(stored.VoiceId);
+            Assert.That(resolved, Is.Not.Null, "SS14 must resolve the stored main-database recipe");
+
+            var tts = Server.ResolveDependency<TTSManager>();
+            var audio = await tts.ConvertTextToSpeech(
+                "aidar",
+                "<speak>Проверка интеграции.</speak>",
+                string.Empty,
+                stored.VoiceId,
+                resolved);
+
+            Assert.That(audio, Is.Not.Null);
+            Assert.That(audio, Is.Not.Empty);
+            Assert.That(audio![..4], Is.EqualTo(new byte[] { (byte) 'O', (byte) 'g', (byte) 'g', (byte) 'S' }));
+        }
+        finally
+        {
+            await db.DeleteVoiceProfileAsync(owner, stored.VoiceId);
+            await Server.WaitPost(() =>
+            {
+                cfg.SetCVar(CCCVars.TTSApiUrl, string.Empty);
+                cfg.SetCVar(CCCVars.TTSApiToken, string.Empty);
+                cfg.SetCVar(CCCVars.TTSEnabled, false);
+            });
+        }
     }
 }

@@ -57,6 +57,16 @@ namespace Content.Server.Database
         Task SaveTtsVoiceDataAsync(NetUserId userId, string data);
         // VG-Tweak End
 
+        // VG-Tweak Start: voice profiles are stored in the main SS14 database
+        Task<VoiceProfile?> GetVoiceProfileAsync(string voiceId, CancellationToken cancel = default);
+        Task<List<VoiceProfile>> GetVoiceProfilesAsync(NetUserId owner, CancellationToken cancel = default);
+        Task<VoiceProfile> AddVoiceProfileAsync(VoiceProfile profile, CancellationToken cancel = default);
+        Task<VoiceProfile?> UpdateVoiceDraftAsync(NetUserId owner, VoiceProfile recipe, CancellationToken cancel = default);
+        Task<bool> RenameVoiceProfileAsync(NetUserId owner, string voiceId, string name, CancellationToken cancel = default);
+        Task<bool> DeleteVoiceProfileAsync(NetUserId owner, string voiceId, CancellationToken cancel = default);
+        Task<int> DeleteExpiredVoiceDraftsAsync(DateTime now, CancellationToken cancel = default);
+        // VG-Tweak End
+
         // Single method for two operations for transaction.
         Task DeleteSlotAndSetSelectedIndex(NetUserId userId, int deleteSlot, int newSlot);
         Task<Preference?> GetPlayerPreferencesAsync(NetUserId userId, CancellationToken cancel);
@@ -536,6 +546,50 @@ namespace Content.Server.Database
         {
             DbWriteOpsMetric.Inc();
             return RunDbCommand(() => _db.SaveTtsVoiceDataAsync(userId, data));
+        }
+        // VG-Tweak End
+
+        // VG-Tweak Start
+        public Task<VoiceProfile?> GetVoiceProfileAsync(string voiceId, CancellationToken cancel = default)
+        {
+            DbReadOpsMetric.Inc();
+            return RunDbCommand(() => _db.GetVoiceProfileAsync(voiceId, cancel));
+        }
+
+        public Task<List<VoiceProfile>> GetVoiceProfilesAsync(NetUserId owner, CancellationToken cancel = default)
+        {
+            DbReadOpsMetric.Inc();
+            return RunDbCommand(() => _db.GetVoiceProfilesAsync(owner, cancel));
+        }
+
+        public Task<VoiceProfile> AddVoiceProfileAsync(VoiceProfile profile, CancellationToken cancel = default)
+        {
+            DbWriteOpsMetric.Inc();
+            return RunDbCommand(() => _db.AddVoiceProfileAsync(profile, cancel));
+        }
+
+        public Task<VoiceProfile?> UpdateVoiceDraftAsync(NetUserId owner, VoiceProfile recipe, CancellationToken cancel = default)
+        {
+            DbWriteOpsMetric.Inc();
+            return RunDbCommand(() => _db.UpdateVoiceDraftAsync(owner, recipe, cancel));
+        }
+
+        public Task<bool> RenameVoiceProfileAsync(NetUserId owner, string voiceId, string name, CancellationToken cancel = default)
+        {
+            DbWriteOpsMetric.Inc();
+            return RunDbCommand(() => _db.RenameVoiceProfileAsync(owner, voiceId, name, cancel));
+        }
+
+        public Task<bool> DeleteVoiceProfileAsync(NetUserId owner, string voiceId, CancellationToken cancel = default)
+        {
+            DbWriteOpsMetric.Inc();
+            return RunDbCommand(() => _db.DeleteVoiceProfileAsync(owner, voiceId, cancel));
+        }
+
+        public Task<int> DeleteExpiredVoiceDraftsAsync(DateTime now, CancellationToken cancel = default)
+        {
+            DbWriteOpsMetric.Inc();
+            return RunDbCommand(() => _db.DeleteExpiredVoiceDraftsAsync(now, cancel));
         }
         // VG-Tweak End
 

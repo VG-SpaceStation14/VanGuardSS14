@@ -74,3 +74,4 @@ tts-base-voice-eugene = Евгений
 tts-base-voice-baya = Бая
 tts-base-voice-kseniya = Ксения
 tts-base-voice-xenia = Ксения (Xenia)
+tts-voice-profile-error-storage = Не удалось прочитать или сохранить голосовые данные.

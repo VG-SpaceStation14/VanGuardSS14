@@ -28,6 +28,7 @@ public sealed class VoiceProfileLocalizationTest : GameTest
                 "tts-voice-profile-status-saved",
                 "tts-voice-profile-cooldown",
                 "tts-voice-profile-error-unavailable",
+                "tts-voice-profile-error-storage",
                 "tts-voice-profile-slots-count",
                 "tts-base-voice-aidar",
             };

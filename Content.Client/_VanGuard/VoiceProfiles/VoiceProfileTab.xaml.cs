@@ -761,6 +761,7 @@ public sealed partial class VoiceProfileTab : Control
             VoiceProfileError.SlotNotFound => "tts-voice-profile-error-slot",
             VoiceProfileError.NotOwner => "tts-voice-profile-error-owner",
             VoiceProfileError.InvalidName => "tts-voice-profile-error-name",
+            VoiceProfileError.StorageUnavailable => "tts-voice-profile-error-storage",
             _ => "tts-voice-profile-error-unavailable",
         });
     }

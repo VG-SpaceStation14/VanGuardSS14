@@ -69,8 +69,8 @@ public sealed class VoiceProfilePolicyTest
     public void SlotAllocationFindsLowestFreeSlotAndHandlesDowngrade()
     {
         var data = new VoiceProfileAccountData();
-        data.Slots.Add(new StoredVoiceProfileSlot { Slot = 0, Name = "A", VoiceId = "vp_a" });
-        data.Slots.Add(new StoredVoiceProfileSlot { Slot = 2, Name = "B", VoiceId = "vp_b" });
+        data.Slots.Add(new StoredVoiceProfileSlot { Slot = 0, VoiceId = "vp_a" });
+        data.Slots.Add(new StoredVoiceProfileSlot { Slot = 2, VoiceId = "vp_b" });
 
         Assert.Multiple(() =>
         {

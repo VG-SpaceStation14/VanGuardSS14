@@ -4,23 +4,18 @@ using System.Linq;
 namespace Content.Server._VanGuard.VoiceProfiles;
 
 /// <summary>
-///     SS14-owned metadata for a saved voice slot.  The audio recipe itself is
-///     stored by the TTS service and identified by <see cref="VoiceId"/>.
+///     SS14-owned metadata for a saved voice slot.  The recipe itself is stored
+///     in the main SS14 database and identified by <see cref="VoiceId"/>.
 /// </summary>
 public sealed class StoredVoiceProfileSlot
 {
     public int Slot { get; set; }
-    public string Name { get; set; } = string.Empty;
     public string VoiceId { get; set; } = string.Empty;
-    public string BaseSpeaker { get; set; } = string.Empty;
-    public string Sex { get; set; } = string.Empty;
-    public string CreatedAt { get; set; } = string.Empty;
 }
 
 /// <summary>
 ///     Account-level state serialized into the preference row.  SS14 is the
-///     source of truth for slots and the randomization cooldown; TTS only
-///     stores recipes and drafts.
+///     source of truth for slots, recipes, drafts and the randomization cooldown.
 /// </summary>
 public sealed class VoiceProfileAccountData
 {
@@ -41,22 +36,4 @@ public sealed class VoiceProfileAccountData
 
         return -1;
     }
-}
-
-public enum VoiceProfileApiStatus
-{
-    Ok,
-    NotFound,
-    Forbidden,
-    Unavailable,
-}
-
-public sealed class VoiceProfileApiResult<T>
-{
-    public VoiceProfileApiStatus Status { get; init; }
-    public T? Value { get; init; }
-    public int StatusCode { get; init; }
-    public string? Error { get; init; }
-
-    public bool IsOk => Status == VoiceProfileApiStatus.Ok;
 }

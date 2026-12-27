@@ -43,6 +43,7 @@ public sealed partial class TTSSystem : EntitySystem
     [Dependency] private IRobustRandom _rng = default!;
     // VG-Tweak Start
     [Dependency] private ISharedSponsorsManager _sponsors = default!;
+    [Dependency] private VoiceProfileSystem _voiceProfiles = default!;
     // VG-Tweak End
 
     private readonly HashSet<string> _sampleText = new()
@@ -240,8 +241,11 @@ public sealed partial class TTSSystem : EntitySystem
         var ssmlTraits = SoundTraits.RateFast | SoundTraits.PitchMedium;
         var textSsml = ToSsmlText(textSanitized, ssmlTraits);
 
-        // VG-Tweak Start
-        var soundData = await _ttsManager.ConvertTextToSpeech(speaker, textSsml, effect, voiceProfileId);
+        // VG-Tweak Start: SS14 resolves the recipe; TTS is stateless
+        var voiceRecipe = await ResolveVoiceRecipeAsync(voiceProfileId);
+        if (voiceRecipe == null)
+            voiceProfileId = null;
+        var soundData = await _ttsManager.ConvertTextToSpeech(speaker, textSsml, effect, voiceProfileId, voiceRecipe);
         // VG-Tweak End
         // var soundData = await _ttsManager.ConvertTextToSpeech(speaker, textSsml); // VG-Tweak
 
@@ -561,6 +565,15 @@ public sealed partial class TTSSystem : EntitySystem
         return filter;
     }
 
+    // VG-Tweak Start: SS14 resolves recipes from its main database
+    private async Task<VoiceProfileRecipeData?> ResolveVoiceRecipeAsync(string? voiceProfileId)
+    {
+        if (string.IsNullOrWhiteSpace(voiceProfileId))
+            return null;
+        return await _voiceProfiles.GetRecipeAsync(voiceProfileId);
+    }
+    // VG-Tweak End
+
     // ReSharper disable once InconsistentNaming
     // VG-Tweak Start
     private async Task<byte[]?> GenerateTTS(
@@ -591,8 +604,11 @@ public sealed partial class TTSSystem : EntitySystem
         }
 
         var textSsml = ToSsmlText(textSanitized, ssmlTraits);
-        // VG-Tweak Start
-        return await _ttsManager.ConvertTextToSpeech(speaker, textSsml, effect, voiceProfileId);
+        // VG-Tweak Start: SS14 resolves the recipe; TTS is stateless
+        var voiceRecipe = await ResolveVoiceRecipeAsync(voiceProfileId);
+        if (voiceRecipe == null)
+            voiceProfileId = null;
+        return await _ttsManager.ConvertTextToSpeech(speaker, textSsml, effect, voiceProfileId, voiceRecipe);
         // VG-Tweak End
         // return await _ttsManager.ConvertTextToSpeech(speaker, textSsml); // VG-Tweak
     }

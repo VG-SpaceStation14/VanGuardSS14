@@ -1434,6 +1434,77 @@ namespace Content.Server.Database.Migrations.Sqlite
                     b.ToTable("uploaded_resource_log", (string)null);
                 });
 
+            // VG-Tweak Start: SS14 voice profile storage
+            modelBuilder.Entity("Content.Server.Database.VoiceProfile", b =>
+                {
+                    b.Property<string>("VoiceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("voice_id");
+
+                    b.Property<string>("BaseSpeaker")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("base_speaker");
+
+                    b.Property<double>("BrightnessDb")
+                        .HasColumnType("REAL")
+                        .HasColumnName("brightness_db");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("expires_at");
+
+                    b.Property<bool>("IsDraft")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_draft");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("Owner")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("owner");
+
+                    b.Property<double>("PitchSemitones")
+                        .HasColumnType("REAL")
+                        .HasColumnName("pitch_semitones");
+
+                    b.Property<double>("ResonanceDb")
+                        .HasColumnType("REAL")
+                        .HasColumnName("resonance_db");
+
+                    b.Property<string>("Sex")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sex");
+
+                    b.Property<double>("Tempo")
+                        .HasColumnType("REAL")
+                        .HasColumnName("tempo");
+
+                    b.Property<double>("WarmthDb")
+                        .HasColumnType("REAL")
+                        .HasColumnName("warmth_db");
+
+                    b.HasKey("VoiceId")
+                        .HasName("PK_voice_profile");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("Owner");
+
+                    b.HasIndex("Owner", "IsDraft");
+
+                    b.ToTable("voice_profile", (string)null);
+                });
+            // VG-Tweak End
+
             modelBuilder.Entity("Content.Server.Database.Whitelist", b =>
                 {
                     b.Property<Guid>("UserId")

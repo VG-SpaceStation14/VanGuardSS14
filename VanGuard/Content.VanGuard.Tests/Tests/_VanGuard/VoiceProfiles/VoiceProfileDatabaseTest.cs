@@ -13,6 +13,7 @@ using Robust.Shared.Log;
 using Robust.Shared.Network;
 using Robust.Shared.Serialization.Manager;
 using Robust.UnitTesting;
+using DbVoiceProfile = Content.Server.Database.VoiceProfile;
 
 namespace Content.IntegrationTests.Tests._VanGuard.VoiceProfiles;
 
@@ -71,4 +72,67 @@ public sealed class VoiceProfileDatabaseTest : GameTest
 
         await pair.CleanReturnAsync();
     }
+    [Test]
+    public async Task VoiceProfileTableIsOwnerScopedAndDraftExpiryIsEnforced()
+    {
+        var pair = await PoolManager.GetServerClient();
+        var db = GetDb(pair.Server);
+        var owner = new NetUserId(Guid.NewGuid());
+        var other = new NetUserId(Guid.NewGuid());
+        var voiceId = "vp_db_test";
+        var now = DateTime.UtcNow;
+
+        var draft = new DbVoiceProfile
+        {
+            VoiceId = voiceId,
+            Owner = owner.UserId,
+            Name = string.Empty,
+            BaseSpeaker = "aidar",
+            Sex = "Male",
+            PitchSemitones = 1,
+            Tempo = 1.03,
+            WarmthDb = 1.5,
+            BrightnessDb = -1,
+            ResonanceDb = 0,
+            IsDraft = true,
+            CreatedAt = now,
+            ExpiresAt = now.AddHours(1),
+        };
+        await db.AddVoiceProfileAsync(draft);
+
+        var fetched = await db.GetVoiceProfileAsync(voiceId);
+        Assert.That(fetched, Is.Not.Null);
+        Assert.That(fetched!.Owner, Is.EqualTo(owner.UserId));
+        Assert.That((await db.GetVoiceProfilesAsync(owner)).Count, Is.EqualTo(1));
+
+        draft.PitchSemitones = 2;
+        Assert.That(await db.UpdateVoiceDraftAsync(owner, draft), Is.Not.Null);
+        Assert.That((await db.GetVoiceProfileAsync(voiceId))!.PitchSemitones, Is.EqualTo(2));
+
+        Assert.That(await db.RenameVoiceProfileAsync(owner, voiceId, "Renamed"), Is.True);
+        Assert.That(await db.RenameVoiceProfileAsync(other, voiceId, "Stolen"), Is.False);
+        Assert.That(await db.DeleteVoiceProfileAsync(other, voiceId), Is.False);
+
+        var expired = new DbVoiceProfile
+        {
+            VoiceId = "vd_expired",
+            Owner = owner.UserId,
+            Name = string.Empty,
+            BaseSpeaker = "aidar",
+            Sex = "Male",
+            Tempo = 1,
+            IsDraft = true,
+            CreatedAt = now.AddDays(-1),
+            ExpiresAt = now.AddMinutes(-1),
+        };
+        await db.AddVoiceProfileAsync(expired);
+        Assert.That(await db.DeleteExpiredVoiceDraftsAsync(now), Is.EqualTo(1));
+        Assert.That(await db.GetVoiceProfileAsync(expired.VoiceId), Is.Null);
+
+        Assert.That(await db.DeleteVoiceProfileAsync(owner, voiceId), Is.True);
+        Assert.That(await db.GetVoiceProfileAsync(voiceId), Is.Null);
+
+        await pair.CleanReturnAsync();
+    }
+
 }

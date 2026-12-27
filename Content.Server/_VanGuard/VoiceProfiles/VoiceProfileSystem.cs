@@ -1,31 +1,33 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Corvax.Interfaces.Shared;
 using Content.Server.Database;
-using Content.Shared.Corvax.CCCVars;
 using Content.Shared._VanGuard.VoiceProfiles;
+using Content.Shared.Corvax.CCCVars;
 using Robust.Shared.Configuration;
 using Robust.Shared.Log;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
+using DbVoiceProfile = Content.Server.Database.VoiceProfile;
 
 namespace Content.Server._VanGuard.VoiceProfiles;
 
 /// <summary>
-///     SS14-side owner of voice profile slots, ownership checks, sponsor limits
-///     and the randomization cooldown.  TTS only stores immutable recipes and
-///     the names of temporary drafts.
+///     SS14-side owner of voice profiles, slots, ownership checks, sponsor
+///     limits and the randomization cooldown.  Recipes and temporary drafts are
+///     stored in the main SS14 database; TTS is a stateless renderer.
 /// </summary>
 public sealed partial class VoiceProfileSystem : EntitySystem
 {
     [Dependency] private IServerDbManager _db = default!;
     [Dependency] private ISharedSponsorsManager _sponsors = default!;
-    [Dependency] private VoiceProfileApiClient _api = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
 
     private ISawmill _sawmill = default!;
@@ -39,25 +41,14 @@ public sealed partial class VoiceProfileSystem : EntitySystem
 
     private const int MaxSlotNameLength = 64;
     private const string DateFormat = "O";
+    private const int MaxDraftsPerOwner = 8;
+    private static readonly TimeSpan DraftTtl = TimeSpan.FromHours(24);
 
     public override void Initialize()
     {
+        // No TTS or database access here.  A server with tts.enabled=false must
+        // start normally; voice data is loaded lazily on client/UI demand.
         _sawmill = Logger.GetSawmill("tts.voice_profiles");
-        // Warm the renderer version used in the TTSManager cache key.  Failure
-        // is not fatal; the old value remains in use until the first response.
-        _ = RefreshMetaAsync();
-    }
-
-    private async Task RefreshMetaAsync()
-    {
-        try
-        {
-            await _api.RefreshMetaAsync();
-        }
-        catch (Exception e)
-        {
-            _sawmill.Warning($"Could not refresh TTS voice pipeline metadata: {e}");
-        }
     }
 
     private SemaphoreSlim GetLock(NetUserId userId)
@@ -109,12 +100,63 @@ public sealed partial class VoiceProfileSystem : EntitySystem
         }
     }
 
-    private static string OwnerId(ICommonSession session) => session.UserId.UserId.ToString();
-
-    private static VoiceProfileRecipeData ToRecipeData(VoiceProfileApiRecipe recipe)
+    private static VoiceProfileRecipeData ToRecipeData(DbVoiceProfile profile)
     {
         return new VoiceProfileRecipeData
         {
+            BaseSpeaker = profile.BaseSpeaker,
+            Sex = profile.Sex,
+            PitchSemitones = (float) profile.PitchSemitones,
+            Tempo = (float) profile.Tempo,
+            WarmthDb = (float) profile.WarmthDb,
+            BrightnessDb = (float) profile.BrightnessDb,
+            ResonanceDb = (float) profile.ResonanceDb,
+        };
+    }
+
+    private static string RecipeFingerprint(VoiceProfileRecipeData recipe)
+    {
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{recipe.BaseSpeaker}|{recipe.Sex}|{recipe.PitchSemitones:0.##}|{recipe.Tempo:0.##}|{recipe.WarmthDb:0.##}|{recipe.BrightnessDb:0.##}|{recipe.ResonanceDb:0.##}");
+    }
+
+    private static bool IsExpired(DbVoiceProfile profile, DateTime now)
+    {
+        return profile.IsDraft && profile.ExpiresAt is { } expires && expires <= now;
+    }
+
+    private async Task<string> NewVoiceIdAsync(bool draft)
+    {
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            var id = draft ? VoiceProfileIdGenerator.NewDraftId() : VoiceProfileIdGenerator.NewProfileId();
+            if (await _db.GetVoiceProfileAsync(id) == null)
+                return id;
+        }
+
+        throw new InvalidOperationException("Could not allocate a unique voice profile id");
+    }
+
+    private async Task<DbVoiceProfile> AddDraftAsync(
+        NetUserId userId,
+        VoiceProfileRecipeData recipe,
+        DateTime now,
+        IReadOnlyList<DbVoiceProfile>? owned = null)
+    {
+        var rows = owned ?? await _db.GetVoiceProfilesAsync(userId);
+        var drafts = rows.Where(p => p.IsDraft).OrderBy(p => p.CreatedAt).ToList();
+        while (drafts.Count >= MaxDraftsPerOwner)
+        {
+            await _db.DeleteVoiceProfileAsync(userId, drafts[0].VoiceId);
+            drafts.RemoveAt(0);
+        }
+
+        var draft = new DbVoiceProfile
+        {
+            VoiceId = await NewVoiceIdAsync(true),
+            Owner = userId.UserId,
+            Name = string.Empty,
             BaseSpeaker = recipe.BaseSpeaker,
             Sex = recipe.Sex,
             PitchSemitones = recipe.PitchSemitones,
@@ -122,11 +164,13 @@ public sealed partial class VoiceProfileSystem : EntitySystem
             WarmthDb = recipe.WarmthDb,
             BrightnessDb = recipe.BrightnessDb,
             ResonanceDb = recipe.ResonanceDb,
+            IsDraft = true,
+            CreatedAt = now,
+            ExpiresAt = now + DraftTtl,
         };
+        await _db.AddVoiceProfileAsync(draft);
+        return draft;
     }
-
-    private static VoiceProfileRecipeData ToRecipeData(VoiceProfileApiProfile profile)
-        => ToRecipeData(profile.Recipe);
 
     private async Task<VoiceProfileStateEvent> BuildStateAsync(
         ICommonSession session,
@@ -139,54 +183,85 @@ public sealed partial class VoiceProfileSystem : EntitySystem
         var tier = _sponsors.GetServerTier(userId);
         var enabled = IsEnabled();
         var maxSlots = VoiceProfilePolicy.GetSlots(tier);
+        var now = DateTime.UtcNow;
 
-        var ev = new VoiceProfileStateEvent
+        await _db.DeleteExpiredVoiceDraftsAsync(now);
+        var owned = await _db.GetVoiceProfilesAsync(userId);
+        var byId = owned.ToDictionary(profile => profile.VoiceId);
+
+        var activeSlots = new List<StoredVoiceProfileSlot>();
+        var slots = new List<VoiceProfileSlotData>();
+        var accountChanged = false;
+
+        foreach (var slot in data.Slots.OrderBy(item => item.Slot))
+        {
+            if (byId.TryGetValue(slot.VoiceId, out var profile) && !profile.IsDraft)
+            {
+                activeSlots.Add(slot);
+                slots.Add(new VoiceProfileSlotData
+                {
+                    Slot = slot.Slot,
+                    Name = profile.Name,
+                    VoiceId = profile.VoiceId,
+                    BaseSpeaker = profile.BaseSpeaker,
+                    Sex = profile.Sex,
+                });
+            }
+            else
+            {
+                accountChanged = true;
+            }
+        }
+
+        if (activeSlots.Count != data.Slots.Count)
+        {
+            data.Slots = activeSlots;
+            accountChanged = true;
+        }
+
+        VoiceProfileRecipeData? draftRecipe = null;
+        if (!string.IsNullOrWhiteSpace(data.DraftVoiceId))
+        {
+            if (byId.TryGetValue(data.DraftVoiceId, out var draft)
+                && draft.IsDraft
+                && !IsExpired(draft, now))
+            {
+                var recipe = ToRecipeData(draft);
+                if (VoiceProfileRecipeRules.IsValid(recipe))
+                {
+                    draftRecipe = recipe;
+                }
+                else
+                {
+                    data.DraftVoiceId = null;
+                    accountChanged = true;
+                }
+            }
+            else
+            {
+                data.DraftVoiceId = null;
+                accountChanged = true;
+            }
+        }
+
+        if (accountChanged)
+            await SaveAccountAsync(userId, data);
+
+        return new VoiceProfileStateEvent
         {
             Enabled = enabled,
             FineTuning = enabled && VoiceProfilePolicy.CanFineTune(tier),
             MaxSlots = maxSlots,
-            UsedSlots = data.Slots.Count,
+            UsedSlots = activeSlots.Count,
             CooldownSeconds = GetCooldownSeconds(data),
             DraftVoiceId = data.DraftVoiceId ?? string.Empty,
-            Slots = data.Slots
-                .OrderBy(item => item.Slot)
-                .Select(item => new VoiceProfileSlotData
-                {
-                    Slot = item.Slot,
-                    Name = item.Name,
-                    VoiceId = item.VoiceId,
-                    BaseSpeaker = item.BaseSpeaker,
-                    Sex = item.Sex,
-                })
-                .ToArray(),
+            DraftRecipe = draftRecipe,
+            Slots = slots.ToArray(),
             BaseVoices = VoiceProfilePolicy.BaseSpeakers,
             Error = error,
             SavedVoiceId = savedVoiceId,
             SavedSlot = savedSlot,
         };
-
-        if (enabled && !string.IsNullOrWhiteSpace(data.DraftVoiceId))
-        {
-            var draftResult = await _api.GetProfileAsync(data.DraftVoiceId);
-            if (draftResult.Status == VoiceProfileApiStatus.Ok && draftResult.Value?.Profile != null)
-            {
-                ev.DraftRecipe = ToRecipeData(draftResult.Value.Profile);
-            }
-            else if (draftResult.Status == VoiceProfileApiStatus.NotFound)
-            {
-                // A temporary recipe expired.  It is no longer usable, so drop
-                // the SS14 pointer rather than repeatedly querying a dead id.
-                data.DraftVoiceId = null;
-                ev.DraftVoiceId = string.Empty;
-                await SaveAccountAsync(userId, data);
-            }
-            else if (draftResult.Status == VoiceProfileApiStatus.Unavailable && error == VoiceProfileError.None)
-            {
-                ev.Error = VoiceProfileError.TtsUnavailable;
-            }
-        }
-
-        return ev;
     }
 
     private int GetCooldownSeconds(VoiceProfileAccountData data)
@@ -232,12 +307,12 @@ public sealed partial class VoiceProfileSystem : EntitySystem
         catch (Exception e)
         {
             _sawmill.Error($"Voice profile operation failed for {userId}: {e}");
-            // Best effort: tell the client the service is unavailable instead
-            // of letting an async-void network handler crash the server tick.
+            // Best effort: tell the client instead of letting an async-void
+            // network handler take down the server tick.
             try
             {
                 var data = await LoadAccountAsync(userId);
-                await SendStateAsync(session, data, VoiceProfileError.TtsUnavailable);
+                await SendStateAsync(session, data, VoiceProfileError.StorageUnavailable);
             }
             catch
             {
@@ -247,6 +322,38 @@ public sealed partial class VoiceProfileSystem : EntitySystem
         finally
         {
             gate.Release();
+        }
+    }
+
+    /// <summary>
+    ///     Resolve a public voice id to a recipe for speech/preview.  This is
+    ///     intentionally not owner-restricted: management is owner-scoped, use
+    ///     of an existing public voice id is not.
+    /// </summary>
+    public async Task<VoiceProfileRecipeData?> GetRecipeAsync(string voiceId)
+    {
+        try
+        {
+            var profile = await _db.GetVoiceProfileAsync(voiceId);
+            if (profile == null)
+                return null;
+
+            var now = DateTime.UtcNow;
+            if (IsExpired(profile, now))
+            {
+                await _db.DeleteVoiceProfileAsync(new NetUserId(profile.Owner), profile.VoiceId);
+                return null;
+            }
+
+            var recipe = ToRecipeData(profile);
+            return VoiceProfileRecipeRules.IsValid(recipe) ? recipe : null;
+        }
+        catch (Exception e)
+        {
+            // Speech must degrade to the legacy speaker, never take down the
+            // server tick because the main database is unavailable.
+            _sawmill.Error($"Could not resolve voice profile {voiceId}: {e}");
+            return null;
         }
     }
 
@@ -286,14 +393,22 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
-            var result = await _api.RandomDraftAsync(OwnerId(session), ev.Sex, null);
-            if (result.Status != VoiceProfileApiStatus.Ok || result.Value?.Profile == null)
-            {
-                await SendStateAsync(session, data, VoiceProfileError.TtsUnavailable);
-                return;
-            }
+            var now = DateTime.UtcNow;
+            await _db.DeleteExpiredVoiceDraftsAsync(now);
+            var owned = await _db.GetVoiceProfilesAsync(userId);
+            var recent = owned
+                .OrderByDescending(profile => profile.CreatedAt)
+                .Take(64)
+                .Select(profile => RecipeFingerprint(ToRecipeData(profile)))
+                .ToHashSet();
 
-            data.DraftVoiceId = result.Value.Profile.VoiceId;
+            var rng = new Random(RandomNumberGenerator.GetInt32(int.MaxValue));
+            var recipe = VoiceProfileRandomizer.RandomRecipe(ev.Sex, rng);
+            for (var attempt = 0; attempt < 16 && recent.Contains(RecipeFingerprint(recipe)); attempt++)
+                recipe = VoiceProfileRandomizer.RandomRecipe(ev.Sex, rng);
+
+            var draft = await AddDraftAsync(userId, recipe, now, owned);
+            data.DraftVoiceId = draft.VoiceId;
             data.LastRandomizedAt = DateTimeOffset.UtcNow.ToString(DateFormat);
             await SaveAccountAsync(userId, data);
             await SendStateAsync(session, data);
@@ -320,24 +435,41 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
+            if (!VoiceProfileRecipeRules.IsValid(ev.Recipe))
+            {
+                await SendStateAsync(session, data, VoiceProfileError.InvalidRecipe);
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(data.DraftVoiceId))
             {
                 await SendStateAsync(session, data, VoiceProfileError.NoDraft);
                 return;
             }
 
-            var result = await _api.ConfigureDraftAsync(OwnerId(session), data.DraftVoiceId, ev.Recipe);
-            if (result.Status == VoiceProfileApiStatus.NotFound)
+            var now = DateTime.UtcNow;
+            var draft = await _db.GetVoiceProfileAsync(data.DraftVoiceId);
+            if (draft == null || draft.Owner != userId.UserId || !draft.IsDraft || IsExpired(draft, now))
             {
+                if (draft != null && draft.Owner == userId.UserId)
+                    await _db.DeleteVoiceProfileAsync(userId, draft.VoiceId);
                 data.DraftVoiceId = null;
                 await SaveAccountAsync(userId, data);
                 await SendStateAsync(session, data, VoiceProfileError.DraftExpired);
                 return;
             }
 
-            if (result.Status != VoiceProfileApiStatus.Ok)
+            var recipe = VoiceProfileRecipeRules.Clone(ev.Recipe);
+            draft.BaseSpeaker = recipe.BaseSpeaker;
+            draft.Sex = recipe.Sex;
+            draft.PitchSemitones = recipe.PitchSemitones;
+            draft.Tempo = recipe.Tempo;
+            draft.WarmthDb = recipe.WarmthDb;
+            draft.BrightnessDb = recipe.BrightnessDb;
+            draft.ResonanceDb = recipe.ResonanceDb;
+            if (await _db.UpdateVoiceDraftAsync(userId, draft) == null)
             {
-                await SendStateAsync(session, data, VoiceProfileError.TtsUnavailable);
+                await SendStateAsync(session, data, VoiceProfileError.DraftExpired);
                 return;
             }
 
@@ -372,14 +504,24 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
-            var result = await _api.RandomDraftAsync(OwnerId(session), slot.Sex, slot.VoiceId);
-            if (result.Status != VoiceProfileApiStatus.Ok || result.Value?.Profile == null)
+            var source = await _db.GetVoiceProfileAsync(slot.VoiceId);
+            if (source == null || source.IsDraft || source.Owner != userId.UserId)
             {
-                await SendStateAsync(session, data, VoiceProfileError.TtsUnavailable);
+                await SendStateAsync(session, data, VoiceProfileError.SlotNotFound);
                 return;
             }
 
-            data.DraftVoiceId = result.Value.Profile.VoiceId;
+            var recipe = ToRecipeData(source);
+            if (!VoiceProfileRecipeRules.IsValid(recipe))
+            {
+                await SendStateAsync(session, data, VoiceProfileError.InvalidRecipe);
+                return;
+            }
+
+            var now = DateTime.UtcNow;
+            await _db.DeleteExpiredVoiceDraftsAsync(now);
+            var draft = await AddDraftAsync(userId, recipe, now);
+            data.DraftVoiceId = draft.VoiceId;
             await SaveAccountAsync(userId, data);
             await SendStateAsync(session, data);
         });
@@ -401,8 +543,8 @@ public sealed partial class VoiceProfileSystem : EntitySystem
             var tier = _sponsors.GetServerTier(userId);
             var maxSlots = VoiceProfilePolicy.GetSlots(tier);
 
-            // A downgrade never deletes existing profiles.  It does block new
-            // saves and replacements until the account is back within its limit.
+            // A downgrade never deletes existing profiles.  It blocks new saves
+            // and replacements until the account is back within its limit.
             if (data.Slots.Count > maxSlots)
             {
                 await SendStateAsync(session, data, VoiceProfileError.QuotaExceeded);
@@ -424,8 +566,26 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
-            var target = ev.Slot;
+            var now = DateTime.UtcNow;
+            var draft = await _db.GetVoiceProfileAsync(data.DraftVoiceId);
+            if (draft == null || draft.Owner != userId.UserId || !draft.IsDraft || IsExpired(draft, now))
+            {
+                if (draft != null && draft.Owner == userId.UserId)
+                    await _db.DeleteVoiceProfileAsync(userId, draft.VoiceId);
+                data.DraftVoiceId = null;
+                await SaveAccountAsync(userId, data);
+                await SendStateAsync(session, data, VoiceProfileError.DraftExpired);
+                return;
+            }
 
+            var recipe = ToRecipeData(draft);
+            if (!VoiceProfileRecipeRules.IsValid(recipe))
+            {
+                await SendStateAsync(session, data, VoiceProfileError.InvalidRecipe);
+                return;
+            }
+
+            var target = ev.Slot;
             if (target == -1)
             {
                 target = data.LowestFreeSlot(maxSlots);
@@ -459,32 +619,27 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
-            var result = await _api.SaveDraftAsync(OwnerId(session), data.DraftVoiceId, name);
-            if (result.Status == VoiceProfileApiStatus.NotFound)
+            var profile = new DbVoiceProfile
             {
-                data.DraftVoiceId = null;
-                await SaveAccountAsync(userId, data);
-                await SendStateAsync(session, data, VoiceProfileError.DraftExpired);
-                return;
-            }
-
-            if (result.Status != VoiceProfileApiStatus.Ok || result.Value?.Profile == null)
-            {
-                await SendStateAsync(session, data, VoiceProfileError.TtsUnavailable);
-                return;
-            }
-
-            var profile = result.Value.Profile;
-            var stored = existing ?? new StoredVoiceProfileSlot
-            {
-                Slot = target,
-                CreatedAt = DateTimeOffset.UtcNow.ToString(DateFormat),
+                VoiceId = await NewVoiceIdAsync(false),
+                Owner = userId.UserId,
+                Name = name,
+                BaseSpeaker = recipe.BaseSpeaker,
+                Sex = recipe.Sex,
+                PitchSemitones = recipe.PitchSemitones,
+                Tempo = recipe.Tempo,
+                WarmthDb = recipe.WarmthDb,
+                BrightnessDb = recipe.BrightnessDb,
+                ResonanceDb = recipe.ResonanceDb,
+                IsDraft = false,
+                CreatedAt = now,
             };
+            await _db.AddVoiceProfileAsync(profile);
+            await _db.DeleteVoiceProfileAsync(userId, draft.VoiceId);
+
+            var stored = existing ?? new StoredVoiceProfileSlot { Slot = target };
             stored.Slot = target;
-            stored.Name = profile.Name;
             stored.VoiceId = profile.VoiceId;
-            stored.BaseSpeaker = profile.Recipe.BaseSpeaker;
-            stored.Sex = profile.Sex;
 
             if (existing == null)
                 data.Slots.Add(stored);
@@ -516,15 +671,9 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
-            // The SS14 slot name is authoritative.  The profile name in TTS is
-            // mirrored for diagnostics/public metadata, but a transient TTS
-            // outage must not prevent the player from renaming their slot.
-            slot.Name = name;
-            await SaveAccountAsync(userId, data);
-            var result = await _api.RenameProfileAsync(OwnerId(session), slot.VoiceId, name);
-            if (result.Status == VoiceProfileApiStatus.Forbidden)
+            if (!await _db.RenameVoiceProfileAsync(userId, slot.VoiceId, name))
             {
-                await SendStateAsync(session, data, VoiceProfileError.NotOwner);
+                await SendStateAsync(session, data, VoiceProfileError.SlotNotFound);
                 return;
             }
 
@@ -546,19 +695,7 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
-            var result = await _api.DeleteProfileAsync(OwnerId(session), slot.VoiceId);
-            if (result.Status == VoiceProfileApiStatus.Unavailable)
-            {
-                await SendStateAsync(session, data, VoiceProfileError.TtsUnavailable);
-                return;
-            }
-
-            if (result.Status == VoiceProfileApiStatus.Forbidden)
-            {
-                await SendStateAsync(session, data, VoiceProfileError.NotOwner);
-                return;
-            }
-
+            await _db.DeleteVoiceProfileAsync(userId, slot.VoiceId);
             data.Slots.Remove(slot);
             await SaveAccountAsync(userId, data);
             await SendStateAsync(session, data);
