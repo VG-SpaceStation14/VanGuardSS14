@@ -17,6 +17,9 @@ humanoid-profile-editor-voice-panel-sponsor-only = Fine tuning is available to s
 humanoid-profile-editor-voice-panel-fine-tuning = Fine tuning
 humanoid-profile-editor-voice-panel-base-voice = Base voice
 humanoid-profile-editor-voice-panel-apply-tuning = Apply settings
+humanoid-profile-editor-voice-panel-public-id = Public voice_id
+humanoid-profile-editor-voice-panel-public-id-placeholder = vp_... or vd_...
+humanoid-profile-editor-voice-panel-public-id-use = Use
 
 tts-voice-profile-status-saved = Voice saved.
 tts-voice-profile-status-disabled = Voice service is unavailable.

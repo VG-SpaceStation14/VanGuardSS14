@@ -41,6 +41,12 @@
                         <LineEdit Name="DraftNameEdit" HorizontalExpand="True" MinWidth="160"
                                   PlaceHolder="{Loc 'humanoid-profile-editor-voice-panel-name-placeholder'}" />
                     </BoxContainer>
+                    <BoxContainer Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="6">
+                        <Label Text="{Loc 'humanoid-profile-editor-voice-panel-public-id'}" VerticalAlignment="Center" />
+                        <LineEdit Name="PublicVoiceIdEdit" HorizontalExpand="True" MinWidth="160"
+                                  PlaceHolder="{Loc 'humanoid-profile-editor-voice-panel-public-id-placeholder'}" />
+                        <Button Name="UsePublicVoiceButton" Text="{Loc 'humanoid-profile-editor-voice-panel-public-id-use'}" />
+                    </BoxContainer>
                 </BoxContainer>
             </PanelContainer>
 

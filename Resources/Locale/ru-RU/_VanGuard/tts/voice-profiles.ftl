@@ -17,6 +17,9 @@ humanoid-profile-editor-voice-panel-sponsor-only = Точечные настро
 humanoid-profile-editor-voice-panel-fine-tuning = Точечные настройки
 humanoid-profile-editor-voice-panel-base-voice = Базовый голос
 humanoid-profile-editor-voice-panel-apply-tuning = Применить настройки
+humanoid-profile-editor-voice-panel-public-id = Публичный voice_id
+humanoid-profile-editor-voice-panel-public-id-placeholder = vp_... или vd_...
+humanoid-profile-editor-voice-panel-public-id-use = Использовать
 
 tts-voice-profile-status-saved = Голос сохранён.
 tts-voice-profile-status-disabled = Голосовой сервис сейчас недоступен.

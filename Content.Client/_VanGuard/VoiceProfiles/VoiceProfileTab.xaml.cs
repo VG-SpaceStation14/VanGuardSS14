@@ -57,6 +57,7 @@ public sealed partial class VoiceProfileTab : Control
         PreviewButton.OnPressed += _ => PreviewCurrent();
         UseDraftButton.OnPressed += _ => UseDraft();
         ClearVoiceButton.OnPressed += _ => SelectProfile(string.Empty);
+        UsePublicVoiceButton.OnPressed += _ => UsePublicVoice();
 
         DraftNameEdit.OnTextChanged += _ => UpdateButtonStates();
 
@@ -248,6 +249,19 @@ public sealed partial class VoiceProfileTab : Control
         if (!HasDraft)
             return;
         SelectProfile(_state!.DraftVoiceId);
+    }
+
+    private void UsePublicVoice()
+    {
+        var voiceId = PublicVoiceIdEdit.Text.Trim();
+        if (!VoiceProfileIds.IsProfile(voiceId))
+        {
+            StatusLabel.Text = Loc.GetString("tts-voice-profile-error-profile");
+            return;
+        }
+
+        SelectProfile(voiceId);
+        PublicVoiceIdEdit.Text = string.Empty;
     }
 
     private void SelectProfile(string voiceId)
@@ -652,6 +666,8 @@ public sealed partial class VoiceProfileTab : Control
             UseDraftButton.Disabled = true;
             ClearVoiceButton.Disabled = true;
             DraftNameEdit.Editable = false;
+            PublicVoiceIdEdit.Editable = false;
+            UsePublicVoiceButton.Disabled = true;
             return;
         }
 
@@ -661,6 +677,8 @@ public sealed partial class VoiceProfileTab : Control
         UseDraftButton.Disabled = _pending || !HasDraft || !Enabled;
         ClearVoiceButton.Disabled = _pending || string.IsNullOrWhiteSpace(_profile?.TTSProfile);
         DraftNameEdit.Editable = !_pending && Enabled;
+        PublicVoiceIdEdit.Editable = !_pending && Enabled;
+        UsePublicVoiceButton.Disabled = _pending || !Enabled;
 
         UpdateSexButtons(GetDisplayedVoiceSex());
     }
