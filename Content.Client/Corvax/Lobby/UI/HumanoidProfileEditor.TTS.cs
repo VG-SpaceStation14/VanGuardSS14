@@ -37,14 +37,9 @@ public sealed partial class HumanoidProfileEditor
 
         TabContainer.SetTabTitle(1, Loc.GetString("humanoid-profile-editor-voice-tab"));
 
-        // VG-Tweak Start: the new editor owns profile selection and preview
-        // through the dedicated client system; the legacy prototype list is no
-        // longer part of this tab.
-        _ttsTab.OnProfileSelected += voiceId =>
-        {
-            SetTtsProfile(voiceId);
-            _ttsTab.UpdateProfile(Profile);
-        };
+        // VG-Tweak Start: seed the tab with the current character before the
+        // first server state arrives, so sex eligibility is correct immediately.
+        _ttsTab.UpdateProfile(Profile);
         // VG-Tweak End
     }
 
@@ -58,11 +53,4 @@ public sealed partial class HumanoidProfileEditor
         // VG-Tweak End
     }
 
-    // VG-Tweak Start: selected immutable voice profile for this character.
-    private void SetTtsProfile(string? voiceId)
-    {
-        Profile = Profile?.WithTtsProfile(voiceId);
-        IsDirty = true;
-    }
-    // VG-Tweak End
 }

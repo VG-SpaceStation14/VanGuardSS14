@@ -58,13 +58,14 @@ public sealed class VoiceProfileRandomizerTest
     public void VoiceIdsAreOpaqueAndPrefixed()
     {
         var profile = VoiceProfileIdGenerator.NewProfileId();
-        var draft = VoiceProfileIdGenerator.NewDraftId();
+        var personal = VoiceProfileIdGenerator.NewPersonalId();
 
         Assert.Multiple(() =>
         {
             Assert.That(profile, Does.StartWith("vp_"));
-            Assert.That(draft, Does.StartWith("vd_"));
+            Assert.That(personal, Does.StartWith("pv_"));
             Assert.That(profile.Length, Is.EqualTo(35));
+            Assert.That(personal.Length, Is.EqualTo(35));
             Assert.That(profile, Is.Not.EqualTo(VoiceProfileIdGenerator.NewProfileId()));
         });
     }

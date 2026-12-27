@@ -122,6 +122,16 @@ public sealed class CCCVars
     // VG-Tweak Start: user voice profile randomization is server-authoritative.
     public static readonly CVarDef<float> TTSVoiceRandomCooldown =
         CVarDef.Create("tts.voice_random_cooldown", 3f, CVar.SERVERONLY | CVar.ARCHIVE);
+
+    /// <summary>
+    /// Internal loopback address for the SS14 voice-recipe lookup endpoint
+    /// used by the stateless TTS renderer.
+    /// </summary>
+    public static readonly CVarDef<string> TTSLookupBind =
+        CVarDef.Create("tts.lookup_bind", "127.0.0.1", CVar.SERVERONLY | CVar.ARCHIVE);
+
+    public static readonly CVarDef<int> TTSLookupPort =
+        CVarDef.Create("tts.lookup_port", 5055, CVar.SERVERONLY | CVar.ARCHIVE);
     // VG-Tweak End
 
     /*

@@ -50,6 +50,9 @@ namespace Content.Server.Preferences.Managers
         [Dependency] private IPrototypeManager _prototypeManager = default!;
         [Dependency] private MarkingManager _marking = default!;
         [Dependency] private ISerializationManager _serialization = default!;
+        // VG-Tweak Start: SS14-owned personal voice lifecycle
+        [Dependency] private VoiceProfileManager _voiceProfiles = default!;
+        // VG-Tweak End
         private ISharedSponsorsManager? _sponsors;
 
         // Cache player prefs on the server so we don't need as much async hell related to them.
@@ -317,15 +320,22 @@ namespace Content.Server.Preferences.Managers
             }
             // VG-Tweak End
 
+            // VG-Tweak Start: publish the character with its server-assigned
+            // permanent voice.  The client-supplied TTSProfile is never trusted.
+            if (ShouldStorePrefs(session.Channel.AuthType))
+            {
+                await _db.SaveCharacterSlotAsync(userId, profile, slot);
+                var personal = await _voiceProfiles.EnsurePersonalVoiceAsync(userId, slot);
+                profile = profile.WithTtsProfile(personal?.Personal.VoiceId);
+            }
+
             var profiles = new Dictionary<int, HumanoidCharacterProfile>(curPrefs.Characters)
             {
                 [slot] = profile
             };
 
             prefsData.Prefs = new PlayerPreferences(profiles, slot, curPrefs.AdminOOCColor, curPrefs.ConstructionFavorites);
-
-            if (ShouldStorePrefs(session.Channel.AuthType))
-                await _db.SaveCharacterSlotAsync(userId, profile, slot);
+            // VG-Tweak End
         }
 
         public async Task SetConstructionFavorites(NetUserId userId, List<ProtoId<ConstructionPrototype>> favorites)
@@ -384,6 +394,11 @@ namespace Content.Server.Preferences.Managers
                 nextSlot = ns;
             }
 
+            // VG-Tweak Start: remember the deleted personal voice for cache invalidation
+            var deletedVoiceId = curPrefs.Characters.TryGetValue(slot, out var deletedCharacter)
+                ? deletedCharacter.TTSProfile
+                : null;
+            // VG-Tweak End
             var arr = new Dictionary<int, HumanoidCharacterProfile>(curPrefs.Characters);
             arr.Remove(slot);
 
@@ -400,6 +415,10 @@ namespace Content.Server.Preferences.Managers
                 {
                     await _db.SaveCharacterSlotAsync(userId, null, slot);
                 }
+
+                // VG-Tweak Start: the character row is gone; drop its cached recipe.
+                await _voiceProfiles.InvalidateVoiceCacheAsync(deletedVoiceId);
+                // VG-Tweak End
             }
         }
 
@@ -466,6 +485,12 @@ namespace Content.Server.Preferences.Managers
                 {
                     var prefs = await GetOrCreatePreferencesAsync(session.UserId, cancel);
                     prefsData.Prefs = ConvertPreferences(prefs);
+                    // VG-Tweak Start: every stored character has one permanent voice
+                    prefsData.Prefs = await _voiceProfiles.EnsurePreferencesAsync(
+                        session.UserId,
+                        prefsData.Prefs,
+                        cancel);
+                    // VG-Tweak End
                 }
             }
         }

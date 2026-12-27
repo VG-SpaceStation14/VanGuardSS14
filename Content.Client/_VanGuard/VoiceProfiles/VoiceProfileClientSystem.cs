@@ -24,23 +24,23 @@ public sealed partial class VoiceProfileClientSystem : EntitySystem
     public void RequestState()
         => RaiseNetworkEvent(new RequestVoiceProfileStateEvent());
 
-    public void Randomize(string sex)
-        => RaiseNetworkEvent(new RandomizeVoiceProfileEvent { Sex = sex });
+    public void Randomize()
+        => RaiseNetworkEvent(new RandomizeVoiceProfileEvent());
 
-    public void ConfigureDraft(string draftVoiceId, VoiceProfileRecipeData recipe)
-        => RaiseNetworkEvent(new ConfigureVoiceProfileDraftEvent { DraftVoiceId = draftVoiceId, Recipe = recipe });
+    public void Configure(VoiceProfileRecipeData recipe)
+        => RaiseNetworkEvent(new ConfigureVoiceProfileEvent { Recipe = recipe });
 
-    public void BeginEdit(int slot)
-        => RaiseNetworkEvent(new BeginEditVoiceProfileSlotEvent { Slot = slot });
+    public void SavePreset(int slot = -1)
+        => RaiseNetworkEvent(new SaveVoiceProfilePresetEvent { Slot = slot });
 
-    public void Save(string draftVoiceId, int slot = -1, bool replace = false)
-        => RaiseNetworkEvent(new SaveVoiceProfileEvent { DraftVoiceId = draftVoiceId, Slot = slot, Replace = replace });
+    public void ApplyPreset(int slot)
+        => RaiseNetworkEvent(new ApplyVoiceProfilePresetEvent { Slot = slot });
 
-    public void DiscardDraft(string draftVoiceId)
-        => RaiseNetworkEvent(new DiscardVoiceProfileDraftEvent { DraftVoiceId = draftVoiceId });
+    public void RenamePreset(int slot, string name)
+        => RaiseNetworkEvent(new RenameVoiceProfilePresetEvent { Slot = slot, Name = name });
 
-    public void Delete(int slot)
-        => RaiseNetworkEvent(new DeleteVoiceProfileSlotEvent { Slot = slot });
+    public void DeletePreset(int slot)
+        => RaiseNetworkEvent(new DeleteVoiceProfilePresetEvent { Slot = slot });
 
     public void Preview(string voiceId)
     {

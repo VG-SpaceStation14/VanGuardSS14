@@ -1,6 +1,5 @@
 // VG-Tweak Start: voice profiles
 using System.Collections.Generic;
-using System.Globalization;
 // VG-Tweak End
 using System.Linq;
 using System.Net;
@@ -12,7 +11,6 @@ using System.Threading;
 using System.Threading.Tasks;
 // VG-Tweak Start: voice profiles
 // VG-Tweak End
-using Content.Shared._VanGuard.VoiceProfiles;
 using Content.Shared.Corvax.CCCVars;
 using Prometheus;
 using Robust.Shared.Configuration;
@@ -46,8 +44,9 @@ public sealed partial class TTSManager
     private ISawmill _sawmill = default!;
     private readonly Dictionary<string, byte[]> _cache = new();
     private readonly List<string> _cacheKeysSeq = new();
-    // VG-Tweak Start: async continuations must not race
+    // VG-Tweak Start: async continuations must not race; recipe changes bump a voice version
     private readonly object _cacheLock = new();
+    private readonly Dictionary<string, int> _voiceVersions = new();
     // VG-Tweak End
     private int _maxCachedCount = 200;
     private string _apiUrl = string.Empty;
@@ -81,15 +80,14 @@ public sealed partial class TTSManager
         string speaker,
         string text,
         string effect = "",
-        string? voiceId = null,
-        VoiceProfileRecipeData? recipe = null)
+        string? voiceId = null)
     // VG-Tweak End
     // public async Task<byte[]?> ConvertTextToSpeech(string speaker, string text) // VG-Tweak
     {
         WantedCount.Inc();
 
         // VG-Tweak Start
-        var cacheKey = GenerateCacheKey(voiceId, speaker, text, effect, recipe);
+        var cacheKey = GenerateCacheKey(voiceId, speaker, text, effect);
         // VG-Tweak End
         // var cacheKey = GenerateCacheKey(speaker, text); // VG-Tweak
         if (TryGetCached(cacheKey, out var data))
@@ -106,9 +104,8 @@ public sealed partial class TTSManager
             ApiToken = _apiToken,
             Text = text,
             // VG-Tweak Start
-            Speaker = recipe is null ? speaker : null,
+            Speaker = voiceId is null ? speaker : null,
             VoiceId = voiceId,
-            Recipe = recipe is null ? null : ToRequestRecipe(recipe),
             Effect = effect,
             ContextEffects = SplitEffects(effect),
             // VG-Tweak End
@@ -124,8 +121,10 @@ public sealed partial class TTSManager
 
             // VG-Tweak Start: a renderer 404/410 must not mute the character.
             // Retry once with the legacy fallback speaker.
-            if (recipe != null
-                && (result.StatusCode == HttpStatusCode.NotFound || result.StatusCode == HttpStatusCode.Gone))
+            if (!string.IsNullOrWhiteSpace(voiceId)
+                && (result.StatusCode == HttpStatusCode.NotFound
+                    || result.StatusCode == HttpStatusCode.Gone
+                    || result.StatusCode == HttpStatusCode.ServiceUnavailable))
             {
                 _sawmill.Warning("Voice profile {VoiceId} was not found; falling back to '{Speaker}'", voiceId, speaker);
                 var fallback = new GenerateVoiceRequest
@@ -134,7 +133,6 @@ public sealed partial class TTSManager
                     Text = text,
                     Speaker = speaker,
                     VoiceId = null,
-                    Recipe = null,
                     Effect = effect,
                     ContextEffects = SplitEffects(effect),
                 };
@@ -158,7 +156,7 @@ public sealed partial class TTSManager
             // part of the key, so an upgrade cannot serve cached old audio.
             if (result.PipelineVersion is > 0)
                 _pipelineVersion = result.PipelineVersion.Value;
-            cacheKey = GenerateCacheKey(voiceId, speaker, text, effect, recipe);
+            cacheKey = GenerateCacheKey(voiceId, speaker, text, effect);
             // VG-Tweak End
 
             AddCached(cacheKey, result.Audio);
@@ -250,29 +248,6 @@ public sealed partial class TTSManager
     }
     // VG-Tweak End
 
-    // VG-Tweak Start: recipe identity for cache keys and request payloads
-    private static string RecipeFingerprint(VoiceProfileRecipeData recipe)
-    {
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{recipe.BaseSpeaker}|{recipe.Sex}|{recipe.PitchSemitones:0.##}|{recipe.Tempo:0.##}|{recipe.WarmthDb:0.##}|{recipe.BrightnessDb:0.##}|{recipe.ResonanceDb:0.##}");
-    }
-
-    private static TtsVoiceRecipeRequest ToRequestRecipe(VoiceProfileRecipeData recipe)
-    {
-        return new TtsVoiceRecipeRequest
-        {
-            BaseSpeaker = recipe.BaseSpeaker,
-            Sex = recipe.Sex,
-            PitchSemitones = recipe.PitchSemitones,
-            Tempo = recipe.Tempo,
-            WarmthDb = recipe.WarmthDb,
-            BrightnessDb = recipe.BrightnessDb,
-            ResonanceDb = recipe.ResonanceDb,
-        };
-    }
-    // VG-Tweak End
-
     // VG-Tweak Start: split legacy comma effects into context effects
     private static string[] SplitEffects(string effect)
     {
@@ -283,6 +258,58 @@ public sealed partial class TTSManager
     }
     // VG-Tweak End
 
+    // VG-Tweak Start: invalidate both SS14 audio cache and the TTS recipe cache
+    private int GetVoiceVersion(string voiceId)
+    {
+        lock (_cacheLock)
+        {
+            return _voiceVersions.TryGetValue(voiceId, out var version) ? version : 0;
+        }
+    }
+
+    /// <summary>
+    ///     Invalidates a voice both in the SS14 audio cache and in the TTS
+    ///     process-local recipe cache.  TTS has no persistent user voice store.
+    /// </summary>
+    public async Task InvalidateVoiceCacheAsync(string voiceId)
+    {
+        if (string.IsNullOrWhiteSpace(voiceId))
+            return;
+
+        lock (_cacheLock)
+        {
+            _voiceVersions[voiceId] = GetVoiceVersion(voiceId) + 1;
+        }
+
+        if (string.IsNullOrWhiteSpace(_apiUrl) || string.IsNullOrWhiteSpace(_apiToken))
+            return;
+
+        try
+        {
+            var baseUrl = _apiUrl.TrimEnd('/');
+            if (baseUrl.EndsWith("/tts", StringComparison.OrdinalIgnoreCase))
+                baseUrl = baseUrl[..^4];
+
+            using var cts = new CancellationTokenSource(
+                TimeSpan.FromSeconds(_cfg.GetCVar(CCCVars.TTSApiTimeout)));
+            using var response = await _httpClient.PostAsJsonAsync(
+                baseUrl + "/api/v1/cache/invalidate",
+                new { voice_id = voiceId, api_token = _apiToken },
+                cts.Token);
+            if (!response.IsSuccessStatusCode)
+                _sawmill.Warning($"TTS cache invalidation for '{voiceId}' returned {response.StatusCode}");
+        }
+        catch (Exception e)
+        {
+            // The TTS cache is process-local.  If it is unreachable now, a
+            // restart or the next invalidation will clear it; never fail a
+            // character operation because of cache maintenance.
+            _sawmill.Warning($"TTS cache invalidation for '{voiceId}' failed: {e.Message}");
+        }
+    }
+
+    // VG-Tweak End
+
     public void ResetCache()
     {
         // VG-Tweak Start: synchronized cache access
@@ -290,6 +317,7 @@ public sealed partial class TTSManager
         {
             _cache.Clear();
             _cacheKeysSeq.Clear();
+            _voiceVersions.Clear();
         }
         // VG-Tweak End
     }
@@ -299,16 +327,15 @@ public sealed partial class TTSManager
         string? voiceId,
         string speaker,
         string text,
-        string effect = "",
-        VoiceProfileRecipeData? recipe = null)
+        string effect = "")
     // VG-Tweak End
     // private string GenerateCacheKey(string speaker, string text) // VG-Tweak
     {
         // VG-Tweak Start: voice_id is part of the key, and so is the renderer
         // pipeline version reported by TTS.
         var identity = voiceId ?? speaker;
-        if (recipe != null)
-            identity += "/" + RecipeFingerprint(recipe);
+        if (voiceId != null)
+            identity += "/v" + GetVoiceVersion(voiceId);
         var rawKey = $"{identity}/{effect}/{_pipelineVersion}/{text.ToLowerInvariant()}";
         // VG-Tweak End
         // var rawKey = $"{speaker}/{text.ToLowerInvariant()}"; // VG-Tweak
@@ -338,15 +365,12 @@ public sealed partial class TTSManager
         [JsonPropertyName("text")]
         public string Text { get; set; } = "";
 
-        // VG-Tweak Start: nullable speaker, immutable voice id, recipe and context effects
+        // VG-Tweak Start: nullable speaker, immutable voice id and context effects
         [JsonPropertyName("speaker")]
         public string? Speaker { get; set; } = "";
 
         [JsonPropertyName("voice_id")]
         public string? VoiceId { get; set; }
-
-        [JsonPropertyName("recipe")]
-        public TtsVoiceRecipeRequest? Recipe { get; set; }
 
         [JsonPropertyName("effect")]
         public string Effect { get; set; } = "";
@@ -373,32 +397,6 @@ public sealed partial class TTSManager
         [JsonPropertyName("format")]
         public string Format { get; private set; } = "ogg";
     }
-
-    // VG-Tweak Start: explicit recipe payload; TTS does not resolve voice ids
-    private sealed class TtsVoiceRecipeRequest
-    {
-        [JsonPropertyName("base_speaker")]
-        public string BaseSpeaker { get; set; } = string.Empty;
-
-        [JsonPropertyName("sex")]
-        public string Sex { get; set; } = string.Empty;
-
-        [JsonPropertyName("pitch_semitones")]
-        public float PitchSemitones { get; set; }
-
-        [JsonPropertyName("tempo")]
-        public float Tempo { get; set; } = 1f;
-
-        [JsonPropertyName("warmth_db")]
-        public float WarmthDb { get; set; }
-
-        [JsonPropertyName("brightness_db")]
-        public float BrightnessDb { get; set; }
-
-        [JsonPropertyName("resonance_db")]
-        public float ResonanceDb { get; set; }
-    }
-    // VG-Tweak End
 
     private struct GenerateVoiceResponse
     {

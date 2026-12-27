@@ -68,19 +68,6 @@ public sealed class VoiceProfilePolicyTest
     }
 
     [Test]
-    public void SlotCapacityBlocksNewSavesAndReplacementOnlyOverLimit()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.That(VoiceProfilePolicy.CanCreateSlot(1, 2), Is.True);
-            Assert.That(VoiceProfilePolicy.CanCreateSlot(2, 2), Is.False);
-            Assert.That(VoiceProfilePolicy.CanCreateSlot(0, 0), Is.False);
-            Assert.That(VoiceProfilePolicy.CanReplaceSlot(2, 2), Is.True);
-            Assert.That(VoiceProfilePolicy.CanReplaceSlot(3, 2), Is.False);
-        });
-    }
-
-    [Test]
     public void SlotAllocationFindsLowestFreeSlotAndHandlesDowngrade()
     {
         var data = new VoiceProfileAccountData();
@@ -102,9 +89,14 @@ public sealed class VoiceProfilePolicyTest
         Assert.Multiple(() =>
         {
             Assert.That(VoiceProfileIds.IsProfile("vp_abc"), Is.True);
+            Assert.That(VoiceProfileIds.IsProfile("pv_abc"), Is.True);
             Assert.That(VoiceProfileIds.IsProfile("vd_abc"), Is.True);
             Assert.That(VoiceProfileIds.IsProfile("aidar"), Is.False);
             Assert.That(VoiceProfileIds.IsProfile(null), Is.False);
+            Assert.That(VoiceProfileIds.IsPersonal("pv_abc"), Is.True);
+            Assert.That(VoiceProfileIds.IsPersonal("vp_abc"), Is.False);
+            Assert.That(VoiceProfileIds.IsPreset("vp_abc"), Is.True);
+            Assert.That(VoiceProfileIds.IsPreset("pv_abc"), Is.False);
         });
     }
 }

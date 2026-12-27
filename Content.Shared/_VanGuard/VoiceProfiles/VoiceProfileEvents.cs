@@ -5,7 +5,7 @@ namespace Content.Shared._VanGuard.VoiceProfiles;
 
 /// <summary>
 ///     Client-side description of the parameters that make up a voice recipe.
-///     The recipe is stored by SS14; TTS only receives it for synthesis.
+///     The recipe is owned and stored by SS14; TTS resolves it by voice id.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class VoiceProfileRecipeData
@@ -20,6 +20,14 @@ public sealed class VoiceProfileRecipeData
 }
 
 [Serializable, NetSerializable]
+public sealed class VoiceProfilePersonalData
+{
+    public string VoiceId = string.Empty;
+    public string Name = string.Empty;
+    public VoiceProfileRecipeData Recipe = new();
+}
+
+[Serializable, NetSerializable]
 public sealed class VoiceProfileSlotData
 {
     public int Slot;
@@ -28,24 +36,13 @@ public sealed class VoiceProfileSlotData
     public string Sex = string.Empty;
 }
 
-[Serializable, NetSerializable]
-public sealed class VoiceProfileDraftData
-{
-    public string VoiceId = string.Empty;
-    public string Name = string.Empty;
-    public VoiceProfileRecipeData Recipe = new();
-}
-
 public enum VoiceProfileError : byte
 {
     None = 0,
     TtsDisabled,
     Cooldown,
-    NoDraft,
-    DraftExpired,
     QuotaExceeded,
     SlotOutOfRange,
-    SlotOccupied,
     NotSponsored,
     TtsUnavailable,
     InvalidRecipe,
@@ -55,12 +52,14 @@ public enum VoiceProfileError : byte
     InvalidName,
     StorageUnavailable,
     SexMismatch,
-    DraftLimitReached,
+    PersonalNotFound,
+    PresetNotFound,
 }
 
 /// <summary>
-///     Full state pushed to the client after a state request or a profile
-///     operation.  Slots, recipes, drafts and cooldowns are owned by SS14.
+///     Full state pushed to the client after a state request or a voice
+///     operation.  SS14 owns the permanent character voice and the account
+///     preset library; TTS only resolves recipes by voice id.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed class VoiceProfileStateEvent : EntityEventArgs
@@ -70,8 +69,7 @@ public sealed class VoiceProfileStateEvent : EntityEventArgs
     public int MaxSlots;
     public int UsedSlots;
     public int CooldownSeconds;
-    public int MaxDrafts;
-    public VoiceProfileDraftData[] Drafts = [];
+    public VoiceProfilePersonalData? Personal;
     public VoiceProfileSlotData[] Slots = [];
     public VoiceProfileError Error;
     public string SavedVoiceId = string.Empty;
@@ -86,48 +84,56 @@ public sealed class RequestVoiceProfileStateEvent : EntityEventArgs
 [Serializable, NetSerializable]
 public sealed class RandomizeVoiceProfileEvent : EntityEventArgs
 {
-    public string Sex = string.Empty;
 }
 
 [Serializable, NetSerializable]
-public sealed class ConfigureVoiceProfileDraftEvent : EntityEventArgs
+public sealed class ConfigureVoiceProfileEvent : EntityEventArgs
 {
-    public string DraftVoiceId = string.Empty;
     public VoiceProfileRecipeData Recipe = new();
 }
 
 [Serializable, NetSerializable]
-public sealed class BeginEditVoiceProfileSlotEvent : EntityEventArgs
+public sealed class SaveVoiceProfilePresetEvent : EntityEventArgs
+{
+    public int Slot = -1;
+}
+
+[Serializable, NetSerializable]
+public sealed class ApplyVoiceProfilePresetEvent : EntityEventArgs
 {
     public int Slot;
 }
 
 [Serializable, NetSerializable]
-public sealed class SaveVoiceProfileEvent : EntityEventArgs
+public sealed class RenameVoiceProfilePresetEvent : EntityEventArgs
 {
-    public string DraftVoiceId = string.Empty;
     public int Slot;
-    public bool Replace;
+    public string Name = string.Empty;
 }
 
 [Serializable, NetSerializable]
-public sealed class DiscardVoiceProfileDraftEvent : EntityEventArgs
-{
-    public string DraftVoiceId = string.Empty;
-}
-
-[Serializable, NetSerializable]
-public sealed class DeleteVoiceProfileSlotEvent : EntityEventArgs
+public sealed class DeleteVoiceProfilePresetEvent : EntityEventArgs
 {
     public int Slot;
 }
 
 public static class VoiceProfileIds
 {
+    public const string PersonalPrefix = "pv_";
+    public const string PresetPrefix = "vp_";
+    public const string LegacyDraftPrefix = "vd_";
+
     public static bool IsProfile(string? id)
     {
         return id != null
-               && (id.StartsWith("vp_", StringComparison.Ordinal)
-                   || id.StartsWith("vd_", StringComparison.Ordinal));
+               && (id.StartsWith(PersonalPrefix, StringComparison.Ordinal)
+                   || id.StartsWith(PresetPrefix, StringComparison.Ordinal)
+                   || id.StartsWith(LegacyDraftPrefix, StringComparison.Ordinal));
     }
+
+    public static bool IsPersonal(string? id)
+        => id != null && id.StartsWith(PersonalPrefix, StringComparison.Ordinal);
+
+    public static bool IsPreset(string? id)
+        => id != null && id.StartsWith(PresetPrefix, StringComparison.Ordinal);
 }

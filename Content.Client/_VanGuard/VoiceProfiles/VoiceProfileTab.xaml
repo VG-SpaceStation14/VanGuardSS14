@@ -5,33 +5,13 @@
             <PanelContainer StyleClasses="vg-panel-inset">
                 <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="6" HorizontalExpand="True">
                     <Label Text="{Loc 'humanoid-profile-editor-voice-panel-title'}" StyleClasses="LabelHeading" />
-                    <BoxContainer Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="6">
-                        <Label Name="CurrentVoiceLabel" HorizontalExpand="True" Text="{Loc 'humanoid-profile-editor-voice-panel-none'}" ClipText="True" />
-                        <Button Name="ClearVoiceButton" Text="{Loc 'humanoid-profile-editor-voice-panel-clear'}"
-                                ToolTip="{Loc 'humanoid-profile-editor-voice-panel-clear-tooltip'}" />
-                    </BoxContainer>
+                    <Label Name="CurrentVoiceLabel" HorizontalExpand="True"
+                           Text="{Loc 'humanoid-profile-editor-voice-panel-none'}" ClipText="True"
+                           StyleClasses="LabelBig" />
                     <Label Name="CurrentVoiceDetails" StyleClasses="vg-muted" />
-
-                    <BoxContainer Name="SexRow" Orientation="Horizontal" HorizontalAlignment="Center" SeparationOverride="6">
-                        <Button Name="MaleButton" ToggleMode="True" Access="Public"
-                                ToolTip="{Loc 'humanoid-profile-editor-voice-panel-male-tooltip'}">
-                            <BoxContainer Orientation="Horizontal" SeparationOverride="4">
-                                <TextureRect TexturePath="/Textures/_VanGuard/Interface/TTS/male.svg.96dpi.png"
-                                             Stretch="KeepAspectCentered" SetSize="24 24" />
-                                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-male'}" />
-                            </BoxContainer>
-                        </Button>
-                        <Button Name="FemaleButton" ToggleMode="True" Access="Public"
-                                ToolTip="{Loc 'humanoid-profile-editor-voice-panel-female-tooltip'}">
-                            <BoxContainer Orientation="Horizontal" SeparationOverride="4">
-                                <TextureRect TexturePath="/Textures/_VanGuard/Interface/TTS/female.svg.96dpi.png"
-                                             Stretch="KeepAspectCentered" SetSize="24 24" />
-                                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-female'}" />
-                            </BoxContainer>
-                        </Button>
-                    </BoxContainer>
-
                     <BoxContainer Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="6">
+                        <Button Name="PreviewCurrentButton" HorizontalExpand="True"
+                                Text="{Loc 'tts-voice-profile-preview'}" />
                         <Button Name="RandomizeButton" HorizontalExpand="True"
                                 StyleClasses="vg-primary"
                                 Text="{Loc 'humanoid-profile-editor-voice-panel-randomize'}" />
@@ -40,15 +20,11 @@
                 </BoxContainer>
             </PanelContainer>
 
-            <BoxContainer Name="DraftsSection" Orientation="Vertical" SeparationOverride="4" HorizontalExpand="True" Visible="False">
-                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-temporary'}" StyleClasses="LabelHeading" />
-                <BoxContainer Name="DraftsContainer" Orientation="Vertical" SeparationOverride="4" />
-                <RichTextLabel Name="DraftsSaveHint" Visible="False" />
-            </BoxContainer>
-
             <BoxContainer Name="SavedSection" Orientation="Vertical" SeparationOverride="4" HorizontalExpand="True" Visible="False">
-                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-saved'}" StyleClasses="LabelHeading" />
+                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-presets'}" StyleClasses="LabelHeading" />
                 <Label Name="SlotsCountLabel" StyleClasses="vg-muted" />
+                <Button Name="SaveCurrentButton" Text="{Loc 'humanoid-profile-editor-voice-panel-save-current'}" />
+                <RichTextLabel Name="SaveCurrentHint" Visible="False" />
                 <BoxContainer Name="SlotsContainer" Orientation="Vertical" SeparationOverride="4" />
             </BoxContainer>
 

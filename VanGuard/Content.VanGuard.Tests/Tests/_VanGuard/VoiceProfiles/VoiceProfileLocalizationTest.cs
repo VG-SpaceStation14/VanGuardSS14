@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Reflection;
 using System.Threading.Tasks;
 using Content.Client._VanGuard.VoiceProfiles;
@@ -25,27 +26,25 @@ public sealed class VoiceProfileLocalizationTest : GameTest
             {
                 "humanoid-profile-editor-voice-panel-title",
                 "humanoid-profile-editor-voice-panel-randomize",
-                "humanoid-profile-editor-voice-panel-temporary",
-                "humanoid-profile-editor-voice-panel-saved",
-                "humanoid-profile-editor-voice-panel-male",
-                "humanoid-profile-editor-voice-panel-female",
-                "humanoid-profile-editor-voice-panel-sex-locked",
+                "humanoid-profile-editor-voice-panel-presets",
+                "humanoid-profile-editor-voice-panel-save-current",
                 "humanoid-profile-editor-voice-panel-sponsor-closed-title",
                 "humanoid-profile-editor-voice-panel-sponsor-closed-description",
                 "humanoid-profile-editor-voice-panel-fine-tuning",
                 "tts-voice-profile-status-saved",
-                "tts-voice-profile-temporary-badge",
-                "tts-voice-profile-saved-badge",
+                "tts-voice-profile-personal-details",
                 "tts-voice-profile-preview",
                 "tts-voice-profile-use",
-                "tts-voice-profile-save",
+                "tts-voice-profile-saved-badge",
+                "tts-voice-profile-rename",
                 "tts-voice-profile-delete",
-                "tts-voice-profile-current-details",
-                "tts-voice-profile-fine-tune-target",
-                "tts-voice-profile-error-sex-mismatch",
-                "tts-voice-profile-error-draft-limit",
-                "tts-voice-profile-error-storage",
+                "tts-voice-profile-save-disabled-sponsor",
+                "tts-voice-profile-save-disabled-full",
                 "tts-voice-profile-slots-count",
+                "tts-voice-profile-error-sex-mismatch",
+                "tts-voice-profile-error-personal",
+                "tts-voice-profile-error-preset",
+                "tts-voice-profile-error-storage",
             };
 
             foreach (var key in keys)
@@ -55,8 +54,9 @@ public sealed class VoiceProfileLocalizationTest : GameTest
             Assert.That(tab, Is.Not.Null);
         });
     }
+
     [Test]
-    public async Task OrdinaryPlayersSeeOnlyTheClosedLayerAndNoSlots()
+    public async Task OrdinaryPlayersSeeOnePersonalVoiceAndOnlyTheClosedLayer()
     {
         await Client.WaitPost(() =>
         {
@@ -68,119 +68,26 @@ public sealed class VoiceProfileLocalizationTest : GameTest
                 FineTuning = false,
                 MaxSlots = 0,
                 UsedSlots = 0,
-                MaxDrafts = 8,
+                Personal = Personal("Бархат ночи", "pv_test", "Male"),
             });
 
             Assert.Multiple(() =>
             {
+                Assert.That(tab.FindControl<Label>("CurrentVoiceLabel").Text, Is.EqualTo("Бархат ночи"));
                 Assert.That(tab.FindControl<Control>("SavedSection")!.Visible, Is.False,
-                    "ordinary players must not see a slot grid");
-                Assert.That(tab.FindControl<Control>("DraftsSection")!.Visible, Is.False,
-                    "there are no temporary cards to show");
+                    "ordinary players must not see sponsor slots");
                 Assert.That(tab.FindControl<Control>("SponsorLockPanel")!.Visible, Is.True,
                     "ordinary players must see the closed lower panel");
                 Assert.That(tab.FindControl<Control>("SponsorPanel")!.Visible, Is.False,
                     "ordinary players must not see tuning controls");
+                Assert.Throws<ArgumentException>(() => tab.FindControl<Control>("DraftsSection"),
+                    "the old temporary voice list must not exist");
             });
         });
     }
 
     [Test]
-    public async Task SponsorsSeeTheirSlotsAndTuningPanel()
-    {
-        await Client.WaitPost(() =>
-        {
-            using var tab = new VoiceProfileTab();
-            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Baya" }.WithSex(Sex.Female));
-            ApplyState(tab, new VoiceProfileStateEvent
-            {
-                Enabled = true,
-                FineTuning = true,
-                MaxSlots = 2,
-                UsedSlots = 0,
-                MaxDrafts = 8,
-            });
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(tab.FindControl<Control>("SavedSection")!.Visible, Is.True,
-                    "sponsors must see their available voice slots");
-                Assert.That(tab.FindControl<Control>("SponsorPanel")!.Visible, Is.True,
-                    "sponsors must see the tuning panel");
-                Assert.That(tab.FindControl<Control>("SponsorLockPanel")!.Visible, Is.False,
-                    "sponsors must not see the closed layer");
-            });
-        });
-    }
-
-
-    [Test]
-    public async Task SexButtonsForcedByCharacterSex()
-    {
-        await Client.WaitPost(() =>
-        {
-            AssertSexButtons(Sex.Male, maleEnabled: true, femaleEnabled: false);
-            AssertSexButtons(Sex.Female, maleEnabled: false, femaleEnabled: true);
-            AssertSexButtons(Sex.Unsexed, maleEnabled: true, femaleEnabled: true);
-        });
-
-        void AssertSexButtons(Sex sex, bool maleEnabled, bool femaleEnabled)
-        {
-            using var tab = new VoiceProfileTab();
-            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Aidar" }.WithSex(sex));
-            ApplyState(tab, new VoiceProfileStateEvent
-            {
-                Enabled = true,
-                MaxSlots = 0,
-                MaxDrafts = 8,
-            });
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(tab.FindControl<Button>("MaleButton")!.Disabled, Is.EqualTo(!maleEnabled));
-                Assert.That(tab.FindControl<Button>("FemaleButton")!.Disabled, Is.EqualTo(!femaleEnabled));
-            });
-        }
-    }
-
-    [Test]
-    public async Task DraftCardsShowTheSaveRestrictionForAnOrdinaryPlayer()
-    {
-        await Client.WaitPost(() =>
-        {
-            using var tab = new VoiceProfileTab();
-            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Aidar" }.WithSex(Sex.Male));
-            ApplyState(tab, new VoiceProfileStateEvent
-            {
-                Enabled = true,
-                FineTuning = false,
-                MaxSlots = 0,
-                UsedSlots = 0,
-                MaxDrafts = 8,
-                Drafts = new[]
-                {
-                    new VoiceProfileDraftData
-                    {
-                        VoiceId = "vd_test",
-                        Name = "Бархат ночи",
-                        Recipe = new VoiceProfileRecipeData { BaseSpeaker = "aidar", Sex = "Male" },
-                    },
-                },
-            });
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(tab.FindControl<Control>("DraftsSection")!.Visible, Is.True);
-                Assert.That(tab.FindControl<BoxContainer>("DraftsContainer")!.ChildCount, Is.EqualTo(1));
-                Assert.That(tab.FindControl<Control>("DraftsSaveHint")!.Visible, Is.True,
-                    "the save restriction must be explained next to the temporary card");
-                Assert.That(tab.FindControl<Control>("SavedSection")!.Visible, Is.False);
-            });
-        });
-    }
-
-    [Test]
-    public async Task SponsorSeesSeparateSavedAndFreeSlotCards()
+    public async Task SponsorsSeePersonalVoiceAndIndependentPresetCards()
     {
         await Client.WaitPost(() =>
         {
@@ -192,31 +99,119 @@ public sealed class VoiceProfileLocalizationTest : GameTest
                 FineTuning = true,
                 MaxSlots = 2,
                 UsedSlots = 1,
-                MaxDrafts = 8,
+                Personal = Personal("Личный голос", "pv_test", "Female"),
                 Slots = new[]
                 {
-                    new VoiceProfileSlotData { Slot = 0, Name = "Свет зари", VoiceId = "vp_test", Sex = "Female" },
-                },
-                Drafts = new[]
-                {
-                    new VoiceProfileDraftData
+                    new VoiceProfileSlotData
                     {
-                        VoiceId = "vd_test",
-                        Name = "Бархат ночи",
-                        Recipe = new VoiceProfileRecipeData { BaseSpeaker = "baya", Sex = "Female" },
+                        Slot = 0,
+                        Name = "Старый пресет",
+                        VoiceId = "vp_test",
+                        Sex = "Female",
                     },
                 },
             });
 
             Assert.Multiple(() =>
             {
-                Assert.That(tab.FindControl<Control>("DraftsSection")!.Visible, Is.True);
-                Assert.That(tab.FindControl<BoxContainer>("DraftsContainer")!.ChildCount, Is.EqualTo(1));
+                Assert.That(tab.FindControl<Label>("CurrentVoiceLabel").Text, Is.EqualTo("Личный голос"));
                 Assert.That(tab.FindControl<Control>("SavedSection")!.Visible, Is.True);
-                Assert.That(tab.FindControl<BoxContainer>("SlotsContainer")!.ChildCount, Is.EqualTo(2),
-                    "one saved card and one free slot must be shown for a sponsor");
+                Assert.That(tab.FindControl<Control>("SponsorPanel")!.Visible, Is.True);
+                Assert.That(tab.FindControl<Control>("SponsorLockPanel")!.Visible, Is.False);
+                Assert.That(tab.FindControl<BoxContainer>("SlotsContainer")!.ChildCount, Is.EqualTo(1),
+                    "the preset library is separate from the one personal voice");
+                Assert.That(tab.FindControl<Button>("SaveCurrentButton")!.Disabled, Is.False);
+                Assert.That(FindDescendant<Button>(tab, "PresetUseButton")!.Disabled, Is.False);
             });
         });
+    }
+
+    [Test]
+    public async Task SponsorCannotSaveWhenAllPresetSlotsAreFull()
+    {
+        await Client.WaitPost(() =>
+        {
+            using var tab = new VoiceProfileTab();
+            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Baya" }.WithSex(Sex.Female));
+            ApplyState(tab, new VoiceProfileStateEvent
+            {
+                Enabled = true,
+                FineTuning = true,
+                MaxSlots = 2,
+                UsedSlots = 2,
+                Personal = Personal("Личный голос", "pv_test", "Female"),
+                Slots = new[]
+                {
+                    new VoiceProfileSlotData { Slot = 0, Name = "Первый", VoiceId = "vp_1", Sex = "Female" },
+                    new VoiceProfileSlotData { Slot = 1, Name = "Второй", VoiceId = "vp_2", Sex = "Female" },
+                },
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.FindControl<Button>("SaveCurrentButton")!.Disabled, Is.True);
+                Assert.That(tab.FindControl<Control>("SaveCurrentHint")!.Visible, Is.True);
+                Assert.That(tab.FindControl<Label>("SlotsCountLabel").Text, Does.Contain("2"));
+            });
+        });
+    }
+
+    [Test]
+    public async Task PresetOfTheOppositeSexCannotBeApplied()
+    {
+        await Client.WaitPost(() =>
+        {
+            using var tab = new VoiceProfileTab();
+            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Aidar" }.WithSex(Sex.Male));
+            ApplyState(tab, new VoiceProfileStateEvent
+            {
+                Enabled = true,
+                FineTuning = true,
+                MaxSlots = 2,
+                UsedSlots = 1,
+                Personal = Personal("Мужской личный", "pv_test", "Male"),
+                Slots = new[]
+                {
+                    new VoiceProfileSlotData { Slot = 0, Name = "Женский пресет", VoiceId = "vp_test", Sex = "Female" },
+                },
+            });
+
+            var use = FindDescendant<Button>(tab, "PresetUseButton")!;
+            Assert.Multiple(() =>
+            {
+                Assert.That(use.Disabled, Is.True);
+                Assert.That(use.ToolTip, Is.Not.Null.And.Not.Empty);
+            });
+        });
+    }
+
+    private static T? FindDescendant<T>(Control root, string name) where T : Control
+    {
+        if (root.Name == name && root is T match)
+            return match;
+
+        foreach (var child in root.Children)
+        {
+            var found = FindDescendant<T>(child, name);
+            if (found != null)
+                return found;
+        }
+
+        return null;
+    }
+
+    private static VoiceProfilePersonalData Personal(string name, string voiceId, string sex)
+    {
+        return new VoiceProfilePersonalData
+        {
+            VoiceId = voiceId,
+            Name = name,
+            Recipe = new VoiceProfileRecipeData
+            {
+                BaseSpeaker = sex == "Female" ? "baya" : "aidar",
+                Sex = sex,
+            },
+        };
     }
 
     private static void ApplyState(VoiceProfileTab tab, VoiceProfileStateEvent state)
@@ -225,5 +220,4 @@ public sealed class VoiceProfileLocalizationTest : GameTest
         Assert.That(method, Is.Not.Null);
         method!.Invoke(tab, new object[] { state });
     }
-
 }

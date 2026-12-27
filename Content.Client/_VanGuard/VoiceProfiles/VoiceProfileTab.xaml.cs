@@ -25,18 +25,12 @@ public sealed partial class VoiceProfileTab : Control
     [Dependency] private IEntitySystemManager _entitySystems = default!;
     private VoiceProfileClientSystem _profiles = default!;
 
-    public event Action<string>? OnProfileSelected;
-
     private HumanoidCharacterProfile? _profile;
     private VoiceProfileStateEvent? _state;
     private CancellationTokenSource? _timerCancel;
 
-    private string _generationSex = string.Empty;
-    private string? _tuningDraftId;
-    private string _pendingSaveDraftId = string.Empty;
     private bool _pending;
-    private bool _expectNewDraft;
-    private bool _updatingControls;
+    private bool _updatingTuning;
     private DateTime? _cooldownUntil;
 
     public VoiceProfileTab()
@@ -45,13 +39,9 @@ public sealed partial class VoiceProfileTab : Control
         IoCManager.InjectDependencies(this);
         _profiles = _entitySystems.GetEntitySystem<VoiceProfileClientSystem>();
 
-        MaleButton.ToggleMode = true;
-        FemaleButton.ToggleMode = true;
-        MaleButton.OnPressed += _ => OnSexSelected("Male");
-        FemaleButton.OnPressed += _ => OnSexSelected("Female");
-
+        PreviewCurrentButton.OnPressed += _ => PreviewCurrent();
         RandomizeButton.OnPressed += _ => Randomize();
-        ClearVoiceButton.OnPressed += _ => ClearVoice();
+        SaveCurrentButton.OnPressed += _ => SaveCurrent();
 
         PitchSlider.OnValueChanged += _ => OnSliderChanged();
         TempoSlider.OnValueChanged += _ => OnSliderChanged();
@@ -83,12 +73,10 @@ public sealed partial class VoiceProfileTab : Control
     {
         _profile = profile;
 
-        if (_profile != null && _state != null)
-        {
-            var selectedDraft = _state.Drafts.FirstOrDefault(draft => draft.VoiceId == _profile.TTSProfile);
-            if (selectedDraft != null)
-                _tuningDraftId = selectedDraft.VoiceId;
-        }
+        // The server state belongs to the selected character.  Re-request it
+        // when the editor switches characters or changes the profile fields
+        // that affect voice eligibility.
+        _profiles.RequestState();
 
         UpdateGenerationControls();
         UpdateCurrentVoice();
@@ -99,54 +87,22 @@ public sealed partial class VoiceProfileTab : Control
     private void OnState(VoiceProfileStateEvent state)
     {
         _pending = false;
-        _pendingSaveDraftId = string.Empty;
         _state = state;
         _cooldownUntil = state.CooldownSeconds > 0
             ? DateTime.UtcNow.AddSeconds(state.CooldownSeconds)
             : null;
 
         if (state.Error != VoiceProfileError.None)
-        {
-            _expectNewDraft = false;
             SetStatus(ErrorText(state.Error));
-        }
         else if (!string.IsNullOrEmpty(state.SavedVoiceId))
-        {
             SetStatus(Loc.GetString("tts-voice-profile-status-saved"));
-        }
         else if (!state.Enabled)
-        {
             SetStatus(Loc.GetString("tts-voice-profile-status-disabled"));
-        }
         else
-        {
             SetStatus(string.Empty);
-        }
 
-        if (_expectNewDraft)
-        {
-            _tuningDraftId = state.Drafts.FirstOrDefault()?.VoiceId;
-            _expectNewDraft = false;
-        }
-        else if (_profile?.TTSProfile is { } selected
-                 && state.Drafts.Any(draft => draft.VoiceId == selected))
-        {
-            _tuningDraftId = selected;
-        }
-
-        if (_tuningDraftId != null
-            && !state.Drafts.Any(draft => draft.VoiceId == _tuningDraftId))
-        {
-            _tuningDraftId = state.Drafts.FirstOrDefault()?.VoiceId;
-        }
-
-        // Saving is an explicit action.  Selecting the confirmed profile keeps
-        // the character on a real voice instead of a now-deleted temporary id.
-        if (!string.IsNullOrEmpty(state.SavedVoiceId))
-            SelectProfile(state.SavedVoiceId);
-
-        BuildCards();
         UpdateCurrentVoice();
+        BuildCards();
         UpdateGenerationControls();
         UpdateTuning();
         UpdateCooldown();
@@ -154,13 +110,14 @@ public sealed partial class VoiceProfileTab : Control
 
     private bool Enabled => _state?.Enabled == true;
     private bool CooldownActive => _cooldownUntil is { } until && until > DateTime.UtcNow;
-    private bool DraftLimitReached
-        => _state != null && _state.MaxDrafts > 0 && _state.Drafts.Length >= _state.MaxDrafts;
 
-    private bool CanSaveAnyDraft
-        => Enabled && _state != null && _state.MaxSlots > 0 && _state.UsedSlots < _state.MaxSlots;
+    private bool CanSavePreset
+        => _state != null
+           && _state.MaxSlots > 0
+           && _state.Personal != null
+           && _state.UsedSlots < _state.MaxSlots;
 
-    private bool IsSexAllowed(string sex)
+    private bool IsSexAllowed(string? sex)
     {
         if (_profile == null)
             return true;
@@ -173,76 +130,40 @@ public sealed partial class VoiceProfileTab : Control
         };
     }
 
-    private string? GetCurrentVoiceSex()
+    private string SexName(string? sex)
     {
-        if (_state == null || string.IsNullOrWhiteSpace(_profile?.TTSProfile))
-            return null;
-
-        var draft = _state.Drafts.FirstOrDefault(item => item.VoiceId == _profile.TTSProfile);
-        if (draft != null)
-            return draft.Recipe.Sex;
-
-        return _state.Slots.FirstOrDefault(item => item.VoiceId == _profile.TTSProfile)?.Sex;
+        return sex == "Female"
+            ? Loc.GetString("tts-voice-profile-sex-female")
+            : Loc.GetString("tts-voice-profile-sex-male");
     }
 
-    private void OnSexSelected(string sex)
+    private void UpdateCurrentVoice()
     {
-        if (_updatingControls)
-            return;
-
-        if (!IsSexAllowed(sex))
+        var personal = _state?.Personal;
+        if (personal == null)
         {
-            UpdateGenerationControls();
+            CurrentVoiceLabel.Text = Loc.GetString("humanoid-profile-editor-voice-panel-none");
+            CurrentVoiceDetails.Text = string.Empty;
             return;
         }
 
-        _generationSex = sex;
-        UpdateGenerationControls();
+        CurrentVoiceLabel.Text = personal.Name;
+        CurrentVoiceDetails.Text = Loc.GetString(
+            "tts-voice-profile-personal-details",
+            ("sex", SexName(personal.Recipe.Sex)));
     }
 
     private void UpdateGenerationControls()
     {
-        var localSex = _profile?.Sex ?? Sex.Unsexed;
-        if (localSex == Sex.Male)
-            _generationSex = "Male";
-        else if (localSex == Sex.Female)
-            _generationSex = "Female";
-        else if (_generationSex is not ("Male" or "Female"))
-            _generationSex = GetCurrentVoiceSex() ?? "Male";
-
-        var allowedMale = IsSexAllowed("Male");
-        var allowedFemale = IsSexAllowed("Female");
-        _updatingControls = true;
-        try
-        {
-            MaleButton.Pressed = _generationSex == "Male";
-            FemaleButton.Pressed = _generationSex == "Female";
-        }
-        finally
-        {
-            _updatingControls = false;
-        }
-
-        var busy = !Enabled || _pending;
-        MaleButton.Disabled = busy || !allowedMale;
-        FemaleButton.Disabled = busy || !allowedFemale;
-        MaleButton.ToolTip = allowedMale
-            ? Loc.GetString("humanoid-profile-editor-voice-panel-male-tooltip")
-            : Loc.GetString("humanoid-profile-editor-voice-panel-sex-locked");
-        FemaleButton.ToolTip = allowedFemale
-            ? Loc.GetString("humanoid-profile-editor-voice-panel-female-tooltip")
-            : Loc.GetString("humanoid-profile-editor-voice-panel-sex-locked");
-
-        RandomizeButton.Disabled = busy || CooldownActive || DraftLimitReached;
-        RandomizeButton.ToolTip = DraftLimitReached
-            ? Loc.GetString("tts-voice-profile-temp-limit")
-            : null;
-        ClearVoiceButton.Disabled = _pending || string.IsNullOrWhiteSpace(_profile?.TTSProfile);
+        var hasPersonal = _state?.Personal != null;
+        RandomizeButton.Disabled = _pending || CooldownActive || !hasPersonal;
+        PreviewCurrentButton.Disabled = _pending || !hasPersonal || !Enabled;
+        SaveCurrentButton.Disabled = _pending || !CanSavePreset;
     }
 
     private void UpdateCooldown()
     {
-        if (_state == null || _pending)
+        if (_state == null)
             return;
 
         if (_cooldownUntil is { } until)
@@ -258,52 +179,268 @@ public sealed partial class VoiceProfileTab : Control
             _cooldownUntil = null;
         }
 
-        if (!Enabled)
-            VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-status-disabled");
-        else if (DraftLimitReached)
-            VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-temp-limit");
-        else
-            VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-ready");
-
+        VoiceStateLabel.Text = !Enabled
+            ? Loc.GetString("tts-voice-profile-status-disabled")
+            : Loc.GetString("tts-voice-profile-ready");
         UpdateGenerationControls();
+    }
+
+    private void BuildCards()
+    {
+        SlotsContainer.RemoveAllChildren();
+
+        if (_state == null)
+        {
+            SavedSection.Visible = false;
+            SponsorLockPanel.Visible = false;
+            SponsorPanel.Visible = false;
+            return;
+        }
+
+        SavedSection.Visible = _state.MaxSlots > 0;
+        SponsorLockPanel.Visible = _state.MaxSlots <= 0;
+        SponsorPanel.Visible = _state.FineTuning;
+
+        if (_state.MaxSlots <= 0)
+            return;
+
+        SlotsCountLabel.Text = Loc.GetString(
+            "tts-voice-profile-slots-count",
+            ("used", _state.UsedSlots),
+            ("max", _state.MaxSlots));
+
+        SaveCurrentHint.Visible = !CanSavePreset;
+        if (SaveCurrentHint.Visible)
+        {
+            SaveCurrentHint.Text = _state.Personal == null
+                ? Loc.GetString("tts-voice-profile-save-no-personal")
+                : _state.UsedSlots >= _state.MaxSlots
+                    ? Loc.GetString("tts-voice-profile-save-disabled-full")
+                    : Loc.GetString("tts-voice-profile-save-disabled-sponsor");
+        }
+
+        foreach (var slot in _state.Slots.OrderBy(item => item.Slot))
+            SlotsContainer.AddChild(CreatePresetCard(slot));
+
+        if (_state.Slots.Length == 0)
+        {
+            SlotsContainer.AddChild(new Label
+            {
+                Text = Loc.GetString("tts-voice-profile-presets-empty"),
+                StyleClasses = { VgStyleClass.Muted },
+            });
+        }
+    }
+
+    private PanelContainer CreatePresetCard(VoiceProfileSlotData slot)
+    {
+        var allowed = IsSexAllowed(slot.Sex);
+        var preview = new Button
+        {
+            Name = "PresetPreviewButton",
+            Text = Loc.GetString("tts-voice-profile-preview"),
+            Disabled = _pending || !Enabled,
+            HorizontalExpand = true,
+        };
+        preview.OnPressed += _ => _profiles.Preview(slot.VoiceId);
+
+        var use = new Button
+        {
+            Name = "PresetUseButton",
+            Text = Loc.GetString("tts-voice-profile-use"),
+            Disabled = _pending || !allowed,
+            HorizontalExpand = true,
+            ToolTip = allowed ? null : Loc.GetString("tts-voice-profile-sex-locked"),
+        };
+        use.OnPressed += _ => ApplyPreset(slot.Slot);
+
+        var rename = new Button
+        {
+            Name = "PresetRenameButton",
+            Text = Loc.GetString("tts-voice-profile-rename"),
+            Disabled = _pending,
+            HorizontalExpand = true,
+        };
+        var delete = new Button
+        {
+            Name = "PresetDeleteButton",
+            Text = Loc.GetString("tts-voice-profile-delete"),
+            Disabled = _pending,
+            HorizontalExpand = true,
+        };
+
+        var card = new PanelContainer
+        {
+            HorizontalExpand = true,
+            StyleClasses = { VgStyleClass.PanelAccent },
+        };
+        var content = new BoxContainer
+        {
+            Orientation = BoxContainer.LayoutOrientation.Vertical,
+            HorizontalExpand = true,
+            Margin = new Thickness(8),
+            SeparationOverride = 4,
+        };
+        card.AddChild(content);
+
+        var header = new BoxContainer
+        {
+            Orientation = BoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 4,
+        };
+        header.AddChild(new Label
+        {
+            Text = slot.Name,
+            HorizontalExpand = true,
+            ClipText = true,
+            StyleClasses = { "LabelHeading" },
+        });
+        header.AddChild(new Label
+        {
+            Text = Loc.GetString("tts-voice-profile-saved-badge"),
+            StyleClasses = { VgStyleClass.Muted },
+        });
+        content.AddChild(header);
+
+        content.AddChild(new Label
+        {
+            Text = SexName(slot.Sex),
+            StyleClasses = { VgStyleClass.Muted },
+        });
+
+        var actions = new GridContainer
+        {
+            Columns = 2,
+            HorizontalExpand = true,
+        };
+        actions.AddChild(preview);
+        actions.AddChild(use);
+        actions.AddChild(rename);
+        actions.AddChild(delete);
+        content.AddChild(actions);
+
+        var renameRow = new BoxContainer
+        {
+            Orientation = BoxContainer.LayoutOrientation.Horizontal,
+            HorizontalExpand = true,
+            SeparationOverride = 4,
+            Visible = false,
+        };
+        var nameEdit = new LineEdit
+        {
+            Text = slot.Name,
+            HorizontalExpand = true,
+        };
+        var renameSave = new Button
+        {
+            Text = Loc.GetString("tts-voice-profile-rename-save"),
+        };
+        var renameCancel = new Button
+        {
+            Text = Loc.GetString("tts-voice-profile-rename-cancel"),
+        };
+        renameRow.AddChild(nameEdit);
+        renameRow.AddChild(renameSave);
+        renameRow.AddChild(renameCancel);
+        content.AddChild(renameRow);
+
+        rename.OnPressed += _ =>
+        {
+            renameRow.Visible = !renameRow.Visible;
+            if (renameRow.Visible)
+                nameEdit.GrabKeyboardFocus();
+        };
+        renameCancel.OnPressed += _ => renameRow.Visible = false;
+        renameSave.OnPressed += _ =>
+        {
+            if (_pending)
+                return;
+            RenamePreset(slot.Slot, nameEdit.Text);
+        };
+        delete.OnPressed += _ => DeletePreset(slot.Slot);
+
+        return card;
+    }
+
+    private void PreviewCurrent()
+    {
+        if (_state?.Personal == null)
+            return;
+
+        _profiles.Preview(_state.Personal.VoiceId);
     }
 
     private void Randomize()
     {
-        if (!Enabled || _pending || CooldownActive || DraftLimitReached || !IsSexAllowed(_generationSex))
+        if (_pending || CooldownActive || _state?.Personal == null)
             return;
 
-        _expectNewDraft = true;
         BeginPending();
-        _profiles.Randomize(_generationSex);
+        _profiles.Randomize();
     }
 
-    private void ClearVoice()
+    private void ApplyPreset(int slot)
     {
-        if (_pending || string.IsNullOrWhiteSpace(_profile?.TTSProfile))
+        if (_pending)
             return;
 
-        SelectProfile(string.Empty);
+        BeginPending();
+        _profiles.ApplyPreset(slot);
+    }
+
+    private void RenamePreset(int slot, string name)
+    {
+        if (_pending)
+            return;
+
+        BeginPending();
+        _profiles.RenamePreset(slot, name);
+    }
+
+    private void DeletePreset(int slot)
+    {
+        if (_pending)
+            return;
+
+        BeginPending();
+        _profiles.DeletePreset(slot);
+    }
+
+    private void SaveCurrent()
+    {
+        if (_pending || !CanSavePreset)
+            return;
+
+        BeginPending();
+        _profiles.SavePreset();
+    }
+
+    private void BeginPending()
+    {
+        _pending = true;
+        VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-working");
+        BuildCards();
+        UpdateGenerationControls();
+        UpdateTuning();
     }
 
     private void OnSliderChanged()
     {
-        if (_updatingControls)
+        if (_updatingTuning)
             return;
         UpdateTuningLabels();
     }
 
     private void UpdateTuning()
     {
-        var canTune = Enabled && _state?.FineTuning == true;
+        var canTune = _state?.FineTuning == true;
         SponsorPanel.Visible = canTune;
-        SponsorLockPanel.Visible = !canTune;
-
         if (!canTune)
             return;
 
-        var target = GetTuningDraft();
-        if (target == null)
+        var personal = _state?.Personal;
+        if (personal == null)
         {
             FineTuneTarget.Text = string.Empty;
             FineTuneHint.Text = Loc.GetString("tts-voice-profile-fine-tune-hint");
@@ -311,21 +448,21 @@ public sealed partial class VoiceProfileTab : Control
             return;
         }
 
-        FineTuneTarget.Text = Loc.GetString("tts-voice-profile-fine-tune-target", ("name", target.Name));
+        FineTuneTarget.Text = Loc.GetString("tts-voice-profile-fine-tune-target", ("name", personal.Name));
         FineTuneHint.Text = Loc.GetString("tts-voice-profile-fine-tune-active");
 
-        _updatingControls = true;
+        _updatingTuning = true;
         try
         {
-            PitchSlider.SetValueWithoutEvent(target.Recipe.PitchSemitones);
-            TempoSlider.SetValueWithoutEvent(target.Recipe.Tempo);
-            WarmthSlider.SetValueWithoutEvent(target.Recipe.WarmthDb);
-            BrightnessSlider.SetValueWithoutEvent(target.Recipe.BrightnessDb);
-            ResonanceSlider.SetValueWithoutEvent(target.Recipe.ResonanceDb);
+            PitchSlider.SetValueWithoutEvent(personal.Recipe.PitchSemitones);
+            TempoSlider.SetValueWithoutEvent(personal.Recipe.Tempo);
+            WarmthSlider.SetValueWithoutEvent(personal.Recipe.WarmthDb);
+            BrightnessSlider.SetValueWithoutEvent(personal.Recipe.BrightnessDb);
+            ResonanceSlider.SetValueWithoutEvent(personal.Recipe.ResonanceDb);
         }
         finally
         {
-            _updatingControls = false;
+            _updatingTuning = false;
         }
 
         SetTuningEnabled(!_pending);
@@ -340,25 +477,6 @@ public sealed partial class VoiceProfileTab : Control
         BrightnessSlider.Disabled = !enabled;
         ResonanceSlider.Disabled = !enabled;
         ApplyTuningButton.Disabled = !enabled;
-    }
-
-    private VoiceProfileDraftData? GetTuningDraft()
-    {
-        if (_state == null)
-            return null;
-
-        if (_profile?.TTSProfile is { } selected)
-        {
-            var selectedDraft = _state.Drafts.FirstOrDefault(draft => draft.VoiceId == selected);
-            if (selectedDraft != null && IsSexAllowed(selectedDraft.Recipe.Sex))
-                return selectedDraft;
-        }
-
-        var target = _state.Drafts.FirstOrDefault(draft => draft.VoiceId == _tuningDraftId);
-        if (target != null && IsSexAllowed(target.Recipe.Sex))
-            return target;
-
-        return _state.Drafts.FirstOrDefault(draft => IsSexAllowed(draft.Recipe.Sex));
     }
 
     private void UpdateTuningLabels()
@@ -377,14 +495,14 @@ public sealed partial class VoiceProfileTab : Control
 
     private void ApplyTuning()
     {
-        var target = GetTuningDraft();
-        if (target == null || _state?.FineTuning != true || _pending || !Enabled)
+        var personal = _state?.Personal;
+        if (personal == null || _state?.FineTuning != true || _pending)
             return;
 
         var recipe = new VoiceProfileRecipeData
         {
-            BaseSpeaker = target.Recipe.BaseSpeaker,
-            Sex = target.Recipe.Sex,
+            BaseSpeaker = personal.Recipe.BaseSpeaker,
+            Sex = personal.Recipe.Sex,
             PitchSemitones = PitchSlider.Value,
             Tempo = TempoSlider.Value,
             WarmthDb = WarmthSlider.Value,
@@ -392,387 +510,8 @@ public sealed partial class VoiceProfileTab : Control
             ResonanceDb = ResonanceSlider.Value,
         };
 
-        _expectNewDraft = false;
         BeginPending();
-        _profiles.ConfigureDraft(target.VoiceId, recipe);
-    }
-
-    private void BeginPending()
-    {
-        _pending = true;
-        _pendingSaveDraftId = string.Empty;
-        VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-working");
-        BuildCards();
-        UpdateGenerationControls();
-        UpdateTuning();
-    }
-
-    private void BuildCards()
-    {
-        DraftsContainer.RemoveAllChildren();
-        SlotsContainer.RemoveAllChildren();
-
-        if (_state == null)
-        {
-            DraftsSection.Visible = false;
-            DraftsSaveHint.Visible = false;
-            SavedSection.Visible = false;
-            return;
-        }
-
-        DraftsSection.Visible = _state.Drafts.Length > 0;
-        foreach (var draft in _state.Drafts)
-            DraftsContainer.AddChild(CreateDraftCard(draft));
-
-        DraftsSaveHint.Visible = DraftsSection.Visible && !CanSaveAnyDraft;
-        if (DraftsSaveHint.Visible)
-        {
-            DraftsSaveHint.Text = _state.MaxSlots <= 0
-                ? Loc.GetString("tts-voice-profile-save-disabled-sponsor")
-                : Loc.GetString("tts-voice-profile-save-disabled-full");
-        }
-
-        SavedSection.Visible = _state.MaxSlots > 0;
-        if (_state.MaxSlots <= 0)
-            return;
-
-        SlotsCountLabel.Text = _state.UsedSlots > _state.MaxSlots
-            ? Loc.GetString("tts-voice-profile-slots-over-limit", ("used", _state.UsedSlots), ("max", _state.MaxSlots))
-            : Loc.GetString("tts-voice-profile-slots-count", ("used", _state.UsedSlots), ("max", _state.MaxSlots));
-
-        var usedSlots = new HashSet<int>();
-        foreach (var slot in _state.Slots.OrderBy(item => item.Slot))
-        {
-            usedSlots.Add(slot.Slot);
-            SlotsContainer.AddChild(CreateSavedCard(slot));
-        }
-
-        for (var i = 0; i < _state.MaxSlots; i++)
-        {
-            if (usedSlots.Contains(i))
-                continue;
-            SlotsContainer.AddChild(CreateEmptySlotCard());
-        }
-    }
-
-    private PanelContainer CreateDraftCard(VoiceProfileDraftData draft)
-    {
-        var current = _profile?.TTSProfile == draft.VoiceId;
-
-        var preview = new Button
-        {
-            Text = Loc.GetString("tts-voice-profile-preview"),
-            Disabled = _pending,
-        };
-        preview.OnPressed += _ => _profiles.Preview(draft.VoiceId);
-
-        var use = new Button
-        {
-            Text = current
-                ? Loc.GetString("tts-voice-profile-use-current")
-                : Loc.GetString("tts-voice-profile-use"),
-            Disabled = current || _pending,
-        };
-        use.OnPressed += _ => UseProfile(draft.VoiceId, true);
-
-        var canSave = Enabled && !_pending && _state != null && _state.MaxSlots > 0
-                      && _state.UsedSlots < _state.MaxSlots;
-        var save = new Button
-        {
-            Text = _pendingSaveDraftId == draft.VoiceId
-                ? Loc.GetString("tts-voice-profile-saving")
-                : Loc.GetString("tts-voice-profile-save"),
-            Disabled = !canSave,
-            StyleClasses = { VgStyleClass.PrimaryButton },
-        };
-        if (_state != null && _state.MaxSlots <= 0)
-            save.ToolTip = Loc.GetString("tts-voice-profile-save-disabled-sponsor");
-        else if (_state != null && _state.UsedSlots >= _state.MaxSlots)
-            save.ToolTip = Loc.GetString("tts-voice-profile-save-disabled-full");
-        save.OnPressed += _ => SaveDraft(draft.VoiceId);
-
-        var delete = new Button
-        {
-            Text = Loc.GetString("tts-voice-profile-delete"),
-            Disabled = _pending,
-        };
-        delete.OnPressed += _ => DiscardDraft(draft.VoiceId);
-
-        return CreateCard(
-            draft.Name,
-            Loc.GetString("tts-voice-profile-temporary-badge"),
-            SexName(draft.Recipe.Sex),
-            false,
-            preview,
-            use,
-            save,
-            delete);
-    }
-
-    private PanelContainer CreateSavedCard(VoiceProfileSlotData slot)
-    {
-        var current = _profile?.TTSProfile == slot.VoiceId;
-
-        var preview = new Button
-        {
-            Text = Loc.GetString("tts-voice-profile-preview"),
-            Disabled = _pending,
-        };
-        preview.OnPressed += _ => _profiles.Preview(slot.VoiceId);
-
-        var use = new Button
-        {
-            Text = current
-                ? Loc.GetString("tts-voice-profile-use-current")
-                : Loc.GetString("tts-voice-profile-use"),
-            Disabled = current || _pending,
-        };
-        use.OnPressed += _ => UseProfile(slot.VoiceId, false);
-
-        var edit = new Button
-        {
-            Text = Loc.GetString("tts-voice-profile-edit"),
-            Disabled = _pending,
-        };
-        edit.OnPressed += _ => BeginEdit(slot.Slot);
-
-        var delete = new Button
-        {
-            Text = Loc.GetString("tts-voice-profile-delete"),
-            Disabled = _pending,
-        };
-        delete.OnPressed += _ => DeleteSlot(slot.Slot, slot.VoiceId);
-
-        var actions = new List<Control> { preview, use };
-        if (_state?.FineTuning == true && IsSexAllowed(slot.Sex))
-            actions.Add(edit);
-        actions.Add(delete);
-
-        return CreateCard(
-            slot.Name,
-            Loc.GetString("tts-voice-profile-saved-badge"),
-            SexName(slot.Sex),
-            true,
-            actions.ToArray());
-    }
-
-    private PanelContainer CreateEmptySlotCard()
-    {
-        var card = new PanelContainer
-        {
-            HorizontalExpand = true,
-            StyleClasses = { VgStyleClass.PanelDisabled },
-        };
-        card.AddChild(new Label
-        {
-            Text = Loc.GetString("tts-voice-profile-slot-free"),
-            Margin = new Thickness(8),
-            StyleClasses = { VgStyleClass.Muted },
-        });
-        return card;
-    }
-
-    private PanelContainer CreateCard(
-        string name,
-        string badge,
-        string details,
-        bool saved,
-        params Control[] actions)
-    {
-        var card = new PanelContainer
-        {
-            HorizontalExpand = true,
-            StyleClasses = { saved ? VgStyleClass.PanelAccent : VgStyleClass.PanelInset },
-        };
-        if (!saved)
-            card.Modulate = Color.White.WithAlpha(0.82f);
-
-        var content = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Vertical,
-            HorizontalExpand = true,
-            Margin = new Thickness(8),
-            SeparationOverride = 4,
-        };
-        card.AddChild(content);
-
-        var header = new BoxContainer
-        {
-            Orientation = BoxContainer.LayoutOrientation.Horizontal,
-            HorizontalExpand = true,
-            SeparationOverride = 4,
-        };
-        header.AddChild(new Label
-        {
-            Text = name,
-            HorizontalExpand = true,
-            ClipText = true,
-            StyleClasses = { "LabelHeading" },
-        });
-        header.AddChild(new Label
-        {
-            Text = badge,
-            StyleClasses = { VgStyleClass.Muted },
-        });
-        content.AddChild(header);
-
-        content.AddChild(new Label
-        {
-            Text = details,
-            StyleClasses = { VgStyleClass.Muted },
-        });
-
-        var grid = new GridContainer
-        {
-            Columns = 2,
-            HorizontalExpand = true,
-        };
-        foreach (var action in actions)
-        {
-            action.HorizontalExpand = true;
-            grid.AddChild(action);
-        }
-
-        content.AddChild(grid);
-        return card;
-    }
-
-    private void UseProfile(string voiceId, bool tuneIfDraft)
-    {
-        if (_pending)
-            return;
-
-        if (tuneIfDraft)
-            _tuningDraftId = voiceId;
-
-        SelectProfile(voiceId);
-    }
-
-    private void SaveDraft(string draftVoiceId)
-    {
-        if (_pending || !Enabled || _state == null || _state.MaxSlots <= 0
-            || _state.UsedSlots >= _state.MaxSlots)
-        {
-            return;
-        }
-
-        _pending = true;
-        _pendingSaveDraftId = draftVoiceId;
-        _expectNewDraft = false;
-        VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-working");
-        BuildCards();
-        UpdateGenerationControls();
-        UpdateTuning();
-        _profiles.Save(draftVoiceId);
-    }
-
-    private void DiscardDraft(string draftVoiceId)
-    {
-        if (_pending)
-            return;
-
-        _pending = true;
-        _pendingSaveDraftId = string.Empty;
-        _expectNewDraft = false;
-        if (_profile?.TTSProfile == draftVoiceId)
-            SelectProfile(string.Empty);
-        if (_tuningDraftId == draftVoiceId)
-            _tuningDraftId = null;
-        VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-working");
-        BuildCards();
-        UpdateGenerationControls();
-        UpdateTuning();
-        _profiles.DiscardDraft(draftVoiceId);
-    }
-
-    private void DeleteSlot(int slot, string voiceId)
-    {
-        if (_pending)
-            return;
-
-        _pending = true;
-        _pendingSaveDraftId = string.Empty;
-        _expectNewDraft = false;
-        if (_profile?.TTSProfile == voiceId)
-            SelectProfile(string.Empty);
-        VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-working");
-        BuildCards();
-        UpdateGenerationControls();
-        UpdateTuning();
-        _profiles.Delete(slot);
-    }
-
-    private void BeginEdit(int slot)
-    {
-        if (_pending || !Enabled)
-            return;
-
-        _pending = true;
-        _pendingSaveDraftId = string.Empty;
-        _expectNewDraft = true;
-        VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-working");
-        BuildCards();
-        UpdateGenerationControls();
-        UpdateTuning();
-        _profiles.BeginEdit(slot);
-    }
-
-    private void SelectProfile(string voiceId)
-    {
-        OnProfileSelected?.Invoke(voiceId);
-    }
-
-    private void UpdateCurrentVoice()
-    {
-        if (_profile == null)
-        {
-            CurrentVoiceLabel.Text = Loc.GetString("tts-voice-profile-current-none");
-            CurrentVoiceDetails.Text = string.Empty;
-            return;
-        }
-
-        if (!string.IsNullOrWhiteSpace(_profile.TTSProfile))
-        {
-            if (_state?.Drafts.FirstOrDefault(draft => draft.VoiceId == _profile.TTSProfile) is { } draft)
-            {
-                CurrentVoiceLabel.Text = draft.Name;
-                CurrentVoiceDetails.Text = CurrentDetails(
-                    "tts-voice-profile-current-draft",
-                    draft.Recipe.Sex);
-                return;
-            }
-
-            if (_state?.Slots.FirstOrDefault(slot => slot.VoiceId == _profile.TTSProfile) is { } saved)
-            {
-                CurrentVoiceLabel.Text = saved.Name;
-                CurrentVoiceDetails.Text = CurrentDetails(
-                    "tts-voice-profile-current-saved",
-                    saved.Sex);
-                return;
-            }
-
-            CurrentVoiceLabel.Text = Loc.GetString("tts-voice-profile-current-custom");
-            CurrentVoiceDetails.Text = string.Empty;
-            return;
-        }
-
-        CurrentVoiceLabel.Text = Loc.GetString("tts-voice-profile-current-legacy");
-        CurrentVoiceDetails.Text = string.Empty;
-    }
-
-    private string CurrentDetails(string statusKey, string? sex)
-    {
-        return Loc.GetString(
-            "tts-voice-profile-current-details",
-            ("status", Loc.GetString(statusKey)),
-            ("sex", SexName(sex)));
-    }
-
-    private string SexName(string? sex)
-    {
-        return sex == "Female"
-            ? Loc.GetString("tts-voice-profile-sex-female")
-            : Loc.GetString("tts-voice-profile-sex-male");
+        _profiles.Configure(recipe);
     }
 
     private void SetStatus(string text)
@@ -786,11 +525,8 @@ public sealed partial class VoiceProfileTab : Control
         {
             VoiceProfileError.TtsDisabled => "tts-voice-profile-error-disabled",
             VoiceProfileError.Cooldown => "tts-voice-profile-error-cooldown",
-            VoiceProfileError.NoDraft => "tts-voice-profile-error-no-draft",
-            VoiceProfileError.DraftExpired => "tts-voice-profile-error-draft-expired",
             VoiceProfileError.QuotaExceeded => "tts-voice-profile-error-quota",
             VoiceProfileError.SlotOutOfRange => "tts-voice-profile-error-slot",
-            VoiceProfileError.SlotOccupied => "tts-voice-profile-error-occupied",
             VoiceProfileError.NotSponsored => "tts-voice-profile-error-sponsor",
             VoiceProfileError.TtsUnavailable => "tts-voice-profile-error-unavailable",
             VoiceProfileError.InvalidRecipe => "tts-voice-profile-error-recipe",
@@ -800,7 +536,8 @@ public sealed partial class VoiceProfileTab : Control
             VoiceProfileError.InvalidName => "tts-voice-profile-error-name",
             VoiceProfileError.StorageUnavailable => "tts-voice-profile-error-storage",
             VoiceProfileError.SexMismatch => "tts-voice-profile-error-sex-mismatch",
-            VoiceProfileError.DraftLimitReached => "tts-voice-profile-error-draft-limit",
+            VoiceProfileError.PersonalNotFound => "tts-voice-profile-error-personal",
+            VoiceProfileError.PresetNotFound => "tts-voice-profile-error-preset",
             _ => "tts-voice-profile-error-unavailable",
         });
     }

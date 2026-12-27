@@ -15,19 +15,13 @@ public sealed class StoredVoiceProfileSlot
 
 /// <summary>
 ///     Account-level state serialized into the preference row.  SS14 is the
-///     source of truth for slots, recipes, drafts and the randomization cooldown.
+///     source of truth for the sponsor preset library and the randomization
+///     cooldown.  Characters own their permanent voice separately.
 /// </summary>
 public sealed class VoiceProfileAccountData
 {
     public List<StoredVoiceProfileSlot> Slots { get; set; } = new();
     public string? LastRandomizedAt { get; set; }
-
-    /// <summary>
-    ///     Temporary voice cards in newest-first order.  The old single
-    ///     <see cref="DraftVoiceId"/> field is migrated on load.
-    /// </summary>
-    public List<string> DraftVoiceIds { get; set; } = new();
-    public string? DraftVoiceId { get; set; }
 
     public StoredVoiceProfileSlot? FindSlot(int slot)
         => Slots.FirstOrDefault(item => item.Slot == slot);

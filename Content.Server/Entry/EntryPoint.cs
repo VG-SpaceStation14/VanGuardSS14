@@ -40,6 +40,7 @@ using System.IO;
 // VG-Tweak Start
 using Content.Corvax.Interfaces.Shared;
 using Content.Server._VanGuard.Discord;
+using Content.Server._VanGuard.VoiceProfiles;
 // VG-Tweak End
 
 namespace Content.Server.Entry
@@ -148,6 +149,7 @@ namespace Content.Server.Entry
             _rateLimit.Initialize();
             IoCManager.Resolve<TTSManager>().Initialize(); // Corvax-TTS
             // VG-Tweak Start
+            IoCManager.Resolve<VoiceProfileManager>().Initialize();
             _discordDb.Initialize();
             _discordAuth.Initialize();
             _sponsorsManager.Initialize();

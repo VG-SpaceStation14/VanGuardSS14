@@ -49,14 +49,6 @@ public static class VoiceProfilePolicy
     public static bool CanCreateSlot(int usedSlots, int maxSlots)
         => usedSlots < maxSlots;
 
-    /// <summary>
-    /// Replacing an existing slot does not increase the number of saved
-    /// profiles.  It is blocked only after a downgrade left the account above
-    /// its current limit; use and delete remain available.
-    /// </summary>
-    public static bool CanReplaceSlot(int usedSlots, int maxSlots)
-        => usedSlots <= maxSlots;
-
     public static string SexForSpeaker(string speaker)
     {
         return speaker switch

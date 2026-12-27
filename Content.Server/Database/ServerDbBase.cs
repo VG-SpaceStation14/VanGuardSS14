@@ -20,6 +20,14 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager;
 using Robust.Shared.Utility;
 
+// VG-Tweak Start: voice profile storage and migration
+using System.Security.Cryptography;
+using Content.Server._VanGuard.VoiceProfiles;
+using Content.Shared._VanGuard.VoiceProfiles;
+using Robust.Shared.Log;
+using DbVoiceProfile = Content.Server.Database.VoiceProfile;
+// VG-Tweak End
+
 namespace Content.Server.Database
 {
     public abstract class ServerDbBase
@@ -87,6 +95,269 @@ namespace Content.Server.Database
             prefs.TtsVoiceData = data;
             await db.DbContext.SaveChangesAsync();
         }
+
+        // VG-Tweak Start: permanent character voice storage and per-account presets
+        public async Task<Profile?> GetVoiceProfileForCharacterAsync(
+            NetUserId userId,
+            int slot,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            return await db.DbContext.Profile
+                .Include(p => p.Preference)
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    p => p.Preference.UserId == userId.UserId && p.Slot == slot,
+                    cancel);
+        }
+
+        public async Task<Profile?> GetVoiceProfileForVoiceIdAsync(
+            string voiceId,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            return await db.DbContext.Profile
+                .AsNoTracking()
+                .SingleOrDefaultAsync(p => p.TTSProfile == voiceId, cancel);
+        }
+
+        public async Task<bool> UpdateCharacterVoiceAsync(
+            int profileId,
+            string voiceId,
+            string name,
+            VoiceProfileRecipeData recipe,
+            DateTime createdAt,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            var profile = await db.DbContext.Profile
+                .SingleOrDefaultAsync(p => p.Id == profileId, cancel);
+            if (profile == null)
+                return false;
+
+            VoiceProfileMapping.SetPersonal(profile, voiceId, name, recipe, createdAt);
+            await db.DbContext.SaveChangesAsync(cancel);
+            return true;
+        }
+
+        public async Task<List<string>> GetUsedVoiceNamesAsync(
+            NetUserId owner,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            var presetNames = db.DbContext.VoiceProfile
+                .Where(p => p.Owner == owner.UserId && !p.IsArchived && !p.IsDraft && p.Name != "")
+                .Select(p => p.Name);
+            var characterNames = db.DbContext.Profile
+                .Where(p => p.Preference.UserId == owner.UserId && p.VoiceName != "")
+                .Select(p => p.VoiceName);
+
+            return await presetNames
+                .Concat(characterNames)
+                .Distinct()
+                .ToListAsync(cancel);
+        }
+
+        public async Task<VoiceProfile?> GetActiveVoiceProfileAsync(
+            string voiceId,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            return await db.DbContext.VoiceProfile
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    p => p.VoiceId == voiceId && !p.IsArchived && !p.IsDraft,
+                    cancel);
+        }
+
+        public async Task<bool> SetCharacterVoiceIdForTestsAsync(
+            NetUserId userId,
+            int slot,
+            string? voiceId,
+            CancellationToken cancel = default)
+        {
+            await using var db = await GetDb(cancel);
+            var profile = await db.DbContext.Profile
+                .SingleOrDefaultAsync(
+                    p => p.Preference.UserId == userId.UserId && p.Slot == slot,
+                    cancel);
+            if (profile == null)
+                return false;
+
+            profile.TTSProfile = voiceId;
+            await db.DbContext.SaveChangesAsync(cancel);
+            return true;
+        }
+
+        /// <summary>
+        ///     Converts pre-refactor account drafts and selected recipes into
+        ///     permanent character voices.  Saved sponsor slots remain the
+        ///     account preset library.  The method is intentionally idempotent:
+        ///     it can be run on every startup and never creates a second voice
+        ///     for a character that already has one.
+        /// </summary>
+        public async Task<List<string>> MigrateLegacyVoiceProfilesAsync(CancellationToken cancel = default)
+        {
+            var jsonOptions = new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true,
+                WriteIndented = false,
+            };
+            var invalidated = new HashSet<string>(StringComparer.Ordinal);
+            var now = DateTime.UtcNow;
+            var rng = new Random(RandomNumberGenerator.GetInt32(int.MaxValue));
+
+            await using var db = await GetDb(cancel);
+            var preferences = await db.DbContext.Preference
+                .Include(p => p.Profiles)
+                .AsSplitQuery()
+                .ToListAsync(cancel);
+            var legacyRows = await db.DbContext.VoiceProfile.ToListAsync(cancel);
+            var byId = legacyRows.ToDictionary(p => p.VoiceId, StringComparer.Ordinal);
+            var activePresetIds = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (var preference in preferences)
+            {
+                VoiceProfileAccountData data;
+                if (string.IsNullOrWhiteSpace(preference.TtsVoiceData))
+                {
+                    data = new VoiceProfileAccountData();
+                }
+                else
+                {
+                    try
+                    {
+                        data = JsonSerializer.Deserialize<VoiceProfileAccountData>(
+                                   preference.TtsVoiceData,
+                                   jsonOptions)
+                               ?? new VoiceProfileAccountData();
+                    }
+                    catch (JsonException)
+                    {
+                        data = new VoiceProfileAccountData();
+                    }
+                }
+
+                var validSlots = new List<StoredVoiceProfileSlot>();
+                var seenSlots = new HashSet<int>();
+                foreach (var slot in data.Slots)
+                {
+                    if (!seenSlots.Add(slot.Slot))
+                        continue;
+
+                    if (!byId.TryGetValue(slot.VoiceId, out var preset)
+                        || preset.Owner != preference.UserId
+                        || preset.IsDraft)
+                    {
+                        continue;
+                    }
+
+                    validSlots.Add(slot);
+                    activePresetIds.Add(preset.VoiceId);
+                }
+
+                data.Slots = validSlots;
+
+                var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var slot in validSlots)
+                {
+                    if (byId.TryGetValue(slot.VoiceId, out var preset) && !string.IsNullOrWhiteSpace(preset.Name))
+                        usedNames.Add(preset.Name);
+                }
+
+                foreach (var profile in preference.Profiles)
+                {
+                    if (!string.IsNullOrWhiteSpace(profile.VoiceName))
+                        usedNames.Add(profile.VoiceName);
+                }
+
+                foreach (var profile in preference.Profiles)
+                {
+                    var sex = Sex.Male;
+                    if (Enum.TryParse<Sex>(profile.Sex, true, out var parsedSex))
+                        sex = parsedSex;
+
+                    var oldId = profile.TTSProfile;
+                    var hasPersonal = VoiceProfileMapping.HasPersonalRecipe(profile);
+                    var compatible = hasPersonal
+                                     && VoiceProfilePolicy.CanGenerateSex(sex, profile.VoiceSex);
+
+                    if (compatible)
+                    {
+                        if (string.IsNullOrWhiteSpace(profile.VoiceName))
+                        {
+                            profile.VoiceName = VoiceProfileNameGenerator.Generate(rng, usedNames);
+                            usedNames.Add(profile.VoiceName);
+                        }
+
+                        if (VoiceProfileIds.IsPersonal(oldId))
+                            continue;
+
+                        var replacementId = VoiceProfileIdGenerator.NewPersonalId();
+                        profile.TTSProfile = replacementId;
+                        profile.VoiceCreatedAt ??= now;
+                        if (!string.IsNullOrWhiteSpace(oldId))
+                            invalidated.Add(oldId);
+                        continue;
+                    }
+
+                    DbVoiceProfile? source = null;
+                    if (!string.IsNullOrWhiteSpace(oldId))
+                        byId.TryGetValue(oldId, out source);
+
+                    VoiceProfileRecipeData? recipe = null;
+                    string? name = null;
+                    if (source != null)
+                    {
+                        var sourceRecipe = VoiceProfileMapping.ToRecipe(source);
+                        if (VoiceProfileRecipeRules.IsValid(sourceRecipe)
+                            && VoiceProfilePolicy.CanGenerateSex(sex, source.Sex))
+                        {
+                            recipe = sourceRecipe;
+                            name = source.Name;
+                        }
+                    }
+
+                    if (recipe == null)
+                    {
+                        var voiceSex = sex switch
+                        {
+                            Sex.Male => "Male",
+                            Sex.Female => "Female",
+                            _ => rng.Next(2) == 0 ? "Male" : "Female",
+                        };
+                        recipe = VoiceProfileRandomizer.RandomRecipe(voiceSex, rng);
+                    }
+
+                    if (string.IsNullOrWhiteSpace(name))
+                        name = VoiceProfileNameGenerator.Generate(rng, usedNames);
+
+                    var voiceId = VoiceProfileIdGenerator.NewPersonalId();
+                    VoiceProfileMapping.SetPersonal(profile, voiceId, name, recipe, now);
+                    usedNames.Add(name);
+
+                    if (!string.IsNullOrWhiteSpace(oldId) && !string.Equals(oldId, voiceId, StringComparison.Ordinal))
+                        invalidated.Add(oldId);
+                }
+
+                var serialized = JsonSerializer.Serialize(data, jsonOptions);
+                if (!string.IsNullOrWhiteSpace(preference.TtsVoiceData)
+                    && !string.Equals(preference.TtsVoiceData, serialized, StringComparison.Ordinal))
+                {
+                    preference.TtsVoiceData = serialized;
+                }
+            }
+
+            foreach (var row in legacyRows)
+            {
+                row.IsArchived = !activePresetIds.Contains(row.VoiceId);
+                row.ExpiresAt = null;
+            }
+
+            await db.DbContext.SaveChangesAsync(cancel);
+            return invalidated.ToList();
+        }
+        // VG-Tweak End
         // VG-Tweak End
 
         // VG-Tweak Start: SS14-owned voice profiles and temporary drafts
@@ -107,7 +378,7 @@ namespace Content.Server.Database
             await using var db = await GetDb(cancel);
             return await db.DbContext.VoiceProfile
                 .AsNoTracking()
-                .Where(p => p.Owner == owner.UserId)
+                .Where(p => p.Owner == owner.UserId && !p.IsArchived && !p.IsDraft)
                 .OrderBy(p => p.CreatedAt)
                 .ToListAsync(cancel);
         }
@@ -120,29 +391,6 @@ namespace Content.Server.Database
             db.DbContext.VoiceProfile.Add(profile);
             await db.DbContext.SaveChangesAsync(cancel);
             return profile;
-        }
-
-        public async Task<VoiceProfile?> UpdateVoiceDraftAsync(
-            NetUserId owner,
-            VoiceProfile recipe,
-            CancellationToken cancel = default)
-        {
-            await using var db = await GetDb(cancel);
-            var row = await db.DbContext.VoiceProfile.SingleOrDefaultAsync(
-                p => p.VoiceId == recipe.VoiceId && p.Owner == owner.UserId && p.IsDraft,
-                cancel);
-            if (row == null)
-                return null;
-
-            row.BaseSpeaker = recipe.BaseSpeaker;
-            row.Sex = recipe.Sex;
-            row.PitchSemitones = recipe.PitchSemitones;
-            row.Tempo = recipe.Tempo;
-            row.WarmthDb = recipe.WarmthDb;
-            row.BrightnessDb = recipe.BrightnessDb;
-            row.ResonanceDb = recipe.ResonanceDb;
-            await db.DbContext.SaveChangesAsync(cancel);
-            return row;
         }
 
         public async Task<bool> RenameVoiceProfileAsync(
@@ -180,21 +428,6 @@ namespace Content.Server.Database
             return true;
         }
 
-        public async Task<int> DeleteExpiredVoiceDraftsAsync(
-            DateTime now,
-            CancellationToken cancel = default)
-        {
-            await using var db = await GetDb(cancel);
-            var rows = await db.DbContext.VoiceProfile
-                .Where(p => p.IsDraft && p.ExpiresAt != null && p.ExpiresAt <= now)
-                .ToListAsync(cancel);
-            if (rows.Count == 0)
-                return 0;
-
-            db.DbContext.VoiceProfile.RemoveRange(rows);
-            await db.DbContext.SaveChangesAsync(cancel);
-            return rows.Count;
-        }
         // VG-Tweak End
 
         /// <summary>
@@ -346,8 +579,9 @@ namespace Content.Server.Database
             profile.FlavorText = humanoid.FlavorText;
             profile.Species = humanoid.Species;
             profile.TTSVoice = humanoid.TTSVoice; // Corvax-TTS
-            // VG-Tweak Start: custom voice profile
-            profile.TTSProfile = humanoid.TTSProfile;
+            // VG-Tweak Start: the selected profile id is server-owned.  The
+            // personal voice is created and updated through VoiceProfileManager;
+            // a client-supplied TTSProfile never overwrites it here.
             // VG-Tweak End
             profile.Age = humanoid.Age;
             profile.Sex = humanoid.Sex.ToString();

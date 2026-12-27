@@ -72,6 +72,11 @@ namespace Content.Server.Database
                 .HasIndex(p => p.ExpiresAt);
             // VG-Tweak End
 
+            // VG-Tweak Start: permanent personal voice is stored with the character
+            modelBuilder.Entity<Profile>()
+                .HasIndex(p => p.TTSProfile);
+            // VG-Tweak End
+
             modelBuilder.Entity<Profile>()
                 .HasIndex(p => new {p.Slot, PrefsId = p.PreferenceId})
                 .IsUnique();
@@ -355,6 +360,18 @@ namespace Content.Server.Database
         [Column("ttsvoice")] public string TTSVoice { get; set; } = null!; // Corvax-TTS
         // VG-Tweak Start: selected immutable voice profile id
         [Column("ttsprofile")] public string? TTSProfile { get; set; }
+
+        // The permanent, character-owned voice.  These columns are the source
+        // of the recipe; TTS resolves them through the internal SS14 lookup.
+        [Column("voicename")] public string VoiceName { get; set; } = string.Empty;
+        [Column("voicebase")] public string VoiceBaseSpeaker { get; set; } = string.Empty;
+        [Column("voicesex")] public string VoiceSex { get; set; } = string.Empty;
+        [Column("voicepitch")] public double VoicePitchSemitones { get; set; }
+        [Column("voicetempo")] public double VoiceTempo { get; set; } = 1.0;
+        [Column("voicewarmth")] public double VoiceWarmthDb { get; set; }
+        [Column("voicebrightness")] public double VoiceBrightnessDb { get; set; }
+        [Column("voiceresonance")] public double VoiceResonanceDb { get; set; }
+        [Column("voicecreated")] public DateTime? VoiceCreatedAt { get; set; }
         // VG-Tweak End
         [Column(TypeName = "jsonb")] public JsonDocument? OrganMarkings { get; set; } = null!;
         [Column(TypeName = "jsonb")] public JsonDocument? Markings { get; set; } = null!;
@@ -439,6 +456,7 @@ namespace Content.Server.Database
         public double BrightnessDb { get; set; }
         public double ResonanceDb { get; set; }
         public bool IsDraft { get; set; }
+        public bool IsArchived { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? ExpiresAt { get; set; }
         // VG-Tweak End
