@@ -66,6 +66,29 @@ namespace Content.Server.Database
             await db.DbContext.SaveChangesAsync();
         }
 
+        // VG-Tweak Start
+        public async Task<string?> GetTtsVoiceDataAsync(NetUserId userId)
+        {
+            await using var db = await GetDb();
+            return await db.DbContext.Preference
+                .Where(p => p.UserId == userId.UserId)
+                .Select(p => p.TtsVoiceData)
+                .SingleOrDefaultAsync();
+        }
+
+        public async Task SaveTtsVoiceDataAsync(NetUserId userId, string data)
+        {
+            await using var db = await GetDb();
+            var prefs = await db.DbContext.Preference
+                .SingleOrDefaultAsync(p => p.UserId == userId.UserId);
+            if (prefs == null)
+                throw new InvalidOperationException("TTS voice data requested before preferences were initialized");
+
+            prefs.TtsVoiceData = data;
+            await db.DbContext.SaveChangesAsync();
+        }
+        // VG-Tweak End
+
         /// <summary>
         /// Only intended for use in unit tests - drops the organ marking data from a profile in the given slot
         /// </summary>
@@ -215,6 +238,9 @@ namespace Content.Server.Database
             profile.FlavorText = humanoid.FlavorText;
             profile.Species = humanoid.Species;
             profile.TTSVoice = humanoid.TTSVoice; // Corvax-TTS
+            // VG-Tweak Start: custom voice profile
+            profile.TTSProfile = humanoid.TTSProfile;
+            // VG-Tweak End
             profile.Age = humanoid.Age;
             profile.Sex = humanoid.Sex.ToString();
             profile.Voice = humanoid.Voice.ToString();

@@ -1023,6 +1023,12 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .HasColumnType("INTEGER")
                         .HasColumnName("selected_character_slot");
 
+                    // VG-Tweak Start: voice profile account data
+                    b.Property<string>("TtsVoiceData")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ttsvoice_data");
+                    // VG-Tweak End
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("TEXT")
                         .HasColumnName("user_id");
@@ -1129,6 +1135,12 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("species");
+
+                    // VG-Tweak Start: selected voice profile
+                    b.Property<string>("TTSProfile")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ttsprofile");
+                    // VG-Tweak End
 
                     b.Property<string>("TTSVoice")  // Corvax-TTS
                         .IsRequired()

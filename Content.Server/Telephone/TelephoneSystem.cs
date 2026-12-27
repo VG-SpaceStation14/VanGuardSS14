@@ -120,6 +120,11 @@ public sealed partial class TelephoneSystem : SharedTelephoneSystem
         {
             var ttsTelephone = EnsureComp<TTSComponent>(speaker);
             ttsTelephone.VoicePrototypeId = ttsSpeaker.VoicePrototypeId;
+            // VG-Tweak Start: a relayed call must not lose the caller's
+            // immutable voice profile and its legacy fallback.
+            ttsTelephone.VoiceProfileId = ttsSpeaker.VoiceProfileId;
+            ttsTelephone.VoiceProfileFallbackId = ttsSpeaker.VoiceProfileFallbackId;
+            // VG-Tweak End
         }
         else // Remove TTS if the speaker has no TTS
         {

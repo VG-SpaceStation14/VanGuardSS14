@@ -119,6 +119,11 @@ public sealed class CCCVars
     public static readonly CVarDef<int> TTSRateLimitCount =
         CVarDef.Create("tts.rate_limit_count", 3, CVar.SERVERONLY);
 
+    // VG-Tweak Start: user voice profile randomization is server-authoritative.
+    public static readonly CVarDef<float> TTSVoiceRandomCooldown =
+        CVarDef.Create("tts.voice_random_cooldown", 3f, CVar.SERVERONLY | CVar.ARCHIVE);
+    // VG-Tweak End
+
     /*
      * Peaceful Round End
      */

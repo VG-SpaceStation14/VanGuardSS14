@@ -1086,6 +1086,12 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("integer")
                         .HasColumnName("selected_character_slot");
 
+                    // VG-Tweak Start: voice profile account data
+                    b.Property<string>("TtsVoiceData")
+                        .HasColumnType("text")
+                        .HasColumnName("ttsvoice_data");
+                    // VG-Tweak End
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -1194,6 +1200,12 @@ namespace Content.Server.Database.Migrations.Postgres
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("species");
+
+                    // VG-Tweak Start: selected voice profile
+                    b.Property<string>("TTSProfile")
+                        .HasColumnType("text")
+                        .HasColumnName("ttsprofile");
+                    // VG-Tweak End
 
                     b.Property<string>("TTSVoice")  // Corvax-TTS
                         .IsRequired()

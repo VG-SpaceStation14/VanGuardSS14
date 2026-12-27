@@ -50,6 +50,13 @@ namespace Content.Server.Database
 
         Task SaveConstructionFavoritesAsync(NetUserId userId, List<ProtoId<ConstructionPrototype>> constructionFavorites);
 
+        // VG-Tweak Start: VanGuard voice profiles are account-level data.  The
+        // blobs are owned by the server-side voice profile manager; storage is
+        // kept here so SS14 remains the source of truth.
+        Task<string?> GetTtsVoiceDataAsync(NetUserId userId);
+        Task SaveTtsVoiceDataAsync(NetUserId userId, string data);
+        // VG-Tweak End
+
         // Single method for two operations for transaction.
         Task DeleteSlotAndSetSelectedIndex(NetUserId userId, int deleteSlot, int newSlot);
         Task<Preference?> GetPlayerPreferencesAsync(NetUserId userId, CancellationToken cancel);
@@ -517,6 +524,20 @@ namespace Content.Server.Database
             DbWriteOpsMetric.Inc();
             return RunDbCommand(() => _db.SaveConstructionFavoritesAsync(userId, constructionFavorites));
         }
+
+        // VG-Tweak Start
+        public Task<string?> GetTtsVoiceDataAsync(NetUserId userId)
+        {
+            DbReadOpsMetric.Inc();
+            return RunDbCommand(() => _db.GetTtsVoiceDataAsync(userId));
+        }
+
+        public Task SaveTtsVoiceDataAsync(NetUserId userId, string data)
+        {
+            DbWriteOpsMetric.Inc();
+            return RunDbCommand(() => _db.SaveTtsVoiceDataAsync(userId, data));
+        }
+        // VG-Tweak End
 
         public Task<Preference?> GetPlayerPreferencesAsync(NetUserId userId, CancellationToken cancel)
         {

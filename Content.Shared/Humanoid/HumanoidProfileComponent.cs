@@ -46,4 +46,9 @@ public sealed partial class HumanoidProfileComponent : Component
     [DataField, AutoNetworkedField]
     public ProtoId<TTSVoicePrototype> TTSVoice { get; set; } = HumanoidProfileSystem.DefaultVoice;
     // Corvax-TTS-End
+
+    // VG-Tweak Start: selected immutable VanGuard voice profile
+    [DataField, AutoNetworkedField]
+    public string? TTSProfile { get; set; }
+    // VG-Tweak End
 }

@@ -98,6 +98,15 @@ namespace Content.Shared.Preferences
         [DataField] //Corvax-TTS
         public string TTSVoice { get; set; } = HumanoidProfileSystem.DefaultVoice;
 
+        // VG-Tweak Start
+        /// <summary>
+        /// Optional immutable user voice recipe from the VanGuard voice profile
+        /// service.  Null keeps the legacy TTSVoice behaviour.
+        /// </summary>
+        [DataField("ttsProfile")]
+        public string? TTSProfile { get; set; }
+        // VG-Tweak End
+
         [DataField]
         public int Age { get; set; } = 18;
 
@@ -159,12 +168,18 @@ namespace Content.Shared.Preferences
             PreferenceUnavailableMode preferenceUnavailable,
             HashSet<ProtoId<AntagPrototype>> antagPreferences,
             HashSet<ProtoId<TraitPrototype>> traitPreferences,
-            Dictionary<string, RoleLoadout> loadouts)
+            Dictionary<string, RoleLoadout> loadouts,
+            // VG-Tweak Start: optional custom voice profile
+            string? ttsProfile = null)
+            // VG-Tweak End
         {
             Name = name;
             FlavorText = flavortext;
             Species = species;
             TTSVoice = TTS_voice; // Corvax-TTS
+            // VG-Tweak Start: optional custom voice profile
+            TTSProfile = ttsProfile;
+            // VG-Tweak End
             Age = age;
             Sex = sex;
             Voice = voice;
@@ -212,6 +227,9 @@ namespace Content.Shared.Preferences
         {
             // VG-Tweak Start: language system
             Languages = new List<ProtoId<LanguagePrototype>>(other.Languages);
+            // VG-Tweak End
+            // VG-Tweak Start: voice profile
+            TTSProfile = other.TTSProfile;
             // VG-Tweak End
         }
 
@@ -491,6 +509,13 @@ namespace Content.Shared.Preferences
         }
         // Corvax-TTS-End
 
+        // VG-Tweak Start: immutable voice profile selection
+        public HumanoidCharacterProfile WithTtsProfile(string? voiceId)
+        {
+            return new(this) { TTSProfile = string.IsNullOrWhiteSpace(voiceId) ? null : voiceId.Trim() };
+        }
+        // VG-Tweak End
+
         public HumanoidCharacterProfile WithCharacterAppearance(HumanoidCharacterAppearance appearance)
         {
             return new(this) { Appearance = appearance };
@@ -698,6 +723,9 @@ namespace Content.Shared.Preferences
             if (!Loadouts.SequenceEqual(other.Loadouts)) return false;
             if (FlavorText != other.FlavorText) return false;
             if (TTSVoice != other.TTSVoice) return false; // Corvax-TTS
+            // VG-Tweak Start: voice profile selection
+            if (TTSProfile != other.TTSProfile) return false;
+            // VG-Tweak End
             if (!Languages.SequenceEqual(other.Languages)) return false; // VG-Tweak: language system
             return Appearance.Equals(other.Appearance);
         }
@@ -893,6 +921,15 @@ namespace Content.Shared.Preferences
                 TTSVoice = HumanoidProfileSystem.DefaultSexVoice[sex];
             // Corvax-TTS-End
 
+            // VG-Tweak Start: custom voice ids are validated by the server; only
+            // normalize empty values here.  Never discard a public profile just
+            // because the local client cannot resolve it.
+            if (string.IsNullOrWhiteSpace(TTSProfile))
+                TTSProfile = null;
+            else
+                TTSProfile = TTSProfile.Trim();
+            // VG-Tweak End
+
             // Checks prototypes exist for all loadouts and dump / set to default if not.
             var toRemove = new ValueList<string>();
 
@@ -1055,6 +1092,9 @@ namespace Content.Shared.Preferences
             hashCode.Add((int)Sex);
             hashCode.Add(Voice);
             hashCode.Add(TTSVoice); // Corvax-TTS
+            // VG-Tweak Start: voice profile selection
+            hashCode.Add(TTSProfile);
+            // VG-Tweak End
             hashCode.Add((int)Gender);
             hashCode.Add(Appearance);
             hashCode.Add((int)SpawnPriority);

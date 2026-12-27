@@ -7,6 +7,10 @@ using Content.Server.Afk;
 using Content.Corvax.Interfaces.Shared;
 using Content.Server.Database;
 using Content.Shared._VanGuard.Language;
+// VG-Tweak Start: voice profiles
+using Content.Server._VanGuard.VoiceProfiles;
+using Content.Shared.Corvax.TTS;
+// VG-Tweak End
 using Content.Shared.Body;
 using Content.Shared.Chat.Prototypes;
 using Content.Shared.CCVar;
@@ -118,6 +122,10 @@ namespace Content.Server.Preferences.Managers
                 TTSVoice = HumanoidProfileSystem.DefaultSexVoice[sex];
             // Corvax-TTS-End
 
+            // VG-Tweak Start: selected immutable voice profile
+            var ttsProfile = profile.TTSProfile;
+            // VG-Tweak End
+
             var markings =
                 new Dictionary<ProtoId<OrganCategoryPrototype>, Dictionary<HumanoidVisualLayers, List<Marking>>>();
 
@@ -216,7 +224,10 @@ namespace Content.Server.Preferences.Managers
                 (PreferenceUnavailableMode) profile.PreferenceUnavailable,
                 antags.ToHashSet(),
                 traits.ToHashSet(),
-                loadouts
+                // VG-Tweak Start: voice profile
+                loadouts,
+                ttsProfile
+                // VG-Tweak End
             )
             {
                 // VG-Tweak Start: language system
@@ -292,6 +303,19 @@ namespace Content.Server.Preferences.Managers
                 : [];
             profile.EnsureValid(session, _dependencies, sponsorPrototypes);
             // Corvax-Sponsors-End
+
+            // VG-Tweak Start: SponsorOnly TTS prototypes are enforced on the
+            // server, not only by the client list.  There is no tier-specific
+            // voice currently, so any active sponsor tier grants access.
+            if (profile.TTSVoice is { } legacyVoice
+                && _prototypeManager.TryIndex<TTSVoicePrototype>(legacyVoice, out var voiceProto)
+                && voiceProto.SponsorOnly
+                && (_sponsors == null
+                    || !VoiceProfilePolicy.CanUseSponsorOnlyVoice(_sponsors.GetServerTier(session.UserId))))
+            {
+                profile = profile.WithVoice(HumanoidProfileSystem.DefaultSexVoice[profile.Sex]);
+            }
+            // VG-Tweak End
 
             var profiles = new Dictionary<int, HumanoidCharacterProfile>(curPrefs.Characters)
             {

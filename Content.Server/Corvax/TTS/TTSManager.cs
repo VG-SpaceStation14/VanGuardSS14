@@ -1,3 +1,6 @@
+// VG-Tweak Start: voice profiles
+using System.Collections.Generic;
+// VG-Tweak End
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -6,6 +9,9 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+// VG-Tweak Start: voice profiles
+using Content.Server._VanGuard.VoiceProfiles;
+// VG-Tweak End
 using Content.Shared.Corvax.CCCVars;
 using Prometheus;
 using Robust.Shared.Configuration;
@@ -33,12 +39,18 @@ public sealed partial class TTSManager
         "Amount of reused TTS audio from cache.");
 
     [Dependency] private IConfigurationManager _cfg = default!;
+    // VG-Tweak Start: voice profiles
+    [Dependency] private VoiceProfileApiClient _voiceProfiles = default!;
+    // VG-Tweak End
 
     private readonly HttpClient _httpClient = new();
 
     private ISawmill _sawmill = default!;
     private readonly Dictionary<string, byte[]> _cache = new();
     private readonly List<string> _cacheKeysSeq = new();
+    // VG-Tweak Start: async continuations must not race
+    private readonly object _cacheLock = new();
+    // VG-Tweak End
     private int _maxCachedCount = 200;
     private string _apiUrl = string.Empty;
     private string _apiToken = string.Empty;
@@ -56,116 +68,210 @@ public sealed partial class TTSManager
     }
 
     /// <summary>
-    /// Generates audio with passed text by API
+    /// Generates audio with passed text by API.
     /// </summary>
-    /// <param name="speaker">Identifier of speaker</param>
-    /// <param name="text">SSML formatted text</param>
-    /// <returns>OGG audio bytes or null if failed</returns>
+    /// <param name="speaker">Legacy prototype speaker and, for profiles, fallback speaker.</param>
+    /// <param name="text">SSML formatted text.</param>
+    /// <param name="effect">Comma-separated gameplay/context effects.</param>
+    /// <param name="voiceId">Optional immutable VanGuard voice profile id.</param>
+    /// <returns>OGG audio bytes or null if failed.</returns>
     // VG-Tweak Start
-    public async Task<byte[]?> ConvertTextToSpeech(string speaker, string text, string effect = "")
+    public async Task<byte[]?> ConvertTextToSpeech(
+        string speaker,
+        string text,
+        string effect = "",
+        string? voiceId = null)
     // VG-Tweak End
     // public async Task<byte[]?> ConvertTextToSpeech(string speaker, string text) // VG-Tweak
     {
         WantedCount.Inc();
+
         // VG-Tweak Start
-        var cacheKey = GenerateCacheKey(speaker, text, effect);
+        var cacheKey = GenerateCacheKey(voiceId, speaker, text, effect);
         // VG-Tweak End
         // var cacheKey = GenerateCacheKey(speaker, text); // VG-Tweak
-        if (_cache.TryGetValue(cacheKey, out var data))
+        if (TryGetCached(cacheKey, out var data))
         {
             ReusedCount.Inc();
-            _sawmill.Verbose($"Use cached sound for '{text}' speech by '{speaker}' speaker");
+            _sawmill.Verbose($"Use cached sound for '{text}' speech by '{voiceId ?? speaker}'");
             return data;
         }
 
-        _sawmill.Verbose($"Generate new audio for '{text}' speech by '{speaker}' speaker");
+        _sawmill.Verbose($"Generate new audio for '{text}' speech by '{voiceId ?? speaker}'");
 
         var body = new GenerateVoiceRequest
         {
             ApiToken = _apiToken,
             Text = text,
-            Speaker = speaker,
+            Speaker = voiceId is null ? speaker : null,
+            VoiceId = voiceId,
             // VG-Tweak Start
-            Effect = effect
+            Effect = effect,
+            ContextEffects = SplitEffects(effect),
             // VG-Tweak End
         };
 
         var reqTime = DateTime.UtcNow;
         try
         {
-            var timeout = _cfg.GetCVar(CCCVars.TTSApiTimeout);
-            var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeout));
-            var response = await _httpClient.PostAsJsonAsync(_apiUrl, body, cts.Token);
-            if (!response.IsSuccessStatusCode)
+            using var cts = new CancellationTokenSource(
+                TimeSpan.FromSeconds(_cfg.GetCVar(CCCVars.TTSApiTimeout)));
+
+            var result = await RequestAudioAsync(body, cts.Token);
+
+            // VG-Tweak Start: a deleted/expired profile must not mute the
+            // character.  Retry once with the saved legacy fallback speaker.
+            if (voiceId != null
+                && (result.StatusCode == HttpStatusCode.NotFound || result.StatusCode == HttpStatusCode.Gone))
             {
-                if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                _sawmill.Warning("Voice profile {VoiceId} was not found; falling back to '{Speaker}'", voiceId, speaker);
+                var fallback = new GenerateVoiceRequest
+                {
+                    ApiToken = _apiToken,
+                    Text = text,
+                    Speaker = speaker,
+                    VoiceId = null,
+                    Effect = effect,
+                    ContextEffects = SplitEffects(effect),
+                };
+                result = await RequestAudioAsync(fallback, cts.Token);
+            }
+            // VG-Tweak End
+
+            if (result.Audio is null)
+            {
+                if (result.StatusCode == HttpStatusCode.TooManyRequests)
                 {
                     _sawmill.Warning("TTS request was rate limited");
                     return null;
                 }
 
-                _sawmill.Error($"TTS request returned bad status code: {response.StatusCode}");
+                _sawmill.Error($"TTS request returned bad status code: {result.StatusCode}");
                 return null;
             }
 
-            var json = await response.Content.ReadFromJsonAsync<GenerateVoiceResponse>(cancellationToken: cts.Token);
-            if (json.Results.Count == 0)
-            {
-                var rawJson = await response.Content.ReadAsStringAsync(cancellationToken: cts.Token);
-                _sawmill.Error($"TTS API returned empty results for '{text}'. Response: {rawJson}");
-                return null;
-            }
+            // VG-Tweak Start: the server reports the renderer version.  It is
+            // part of the key, so an upgrade cannot serve cached old audio.
+            if (result.PipelineVersion is > 0)
+                _voiceProfiles.ObservePipelineVersion(result.PipelineVersion.Value);
+            cacheKey = GenerateCacheKey(voiceId, speaker, text, effect);
+            // VG-Tweak End
 
-            var firstResult = json.Results[0];
-            if (string.IsNullOrEmpty(firstResult.Audio))
-            {
-                _sawmill.Error($"TTS API returned empty audio data for '{text}'");
-                return null;
-            }
+            AddCached(cacheKey, result.Audio);
 
-            var soundData = Convert.FromBase64String(firstResult.Audio);
-
-            _cache.Add(cacheKey, soundData);
-            _cacheKeysSeq.Add(cacheKey);
-            if (_cache.Count > _maxCachedCount)
-            {
-                var firstKey = _cacheKeysSeq.First();
-                _cache.Remove(firstKey);
-                _cacheKeysSeq.Remove(firstKey);
-            }
-
-            _sawmill.Debug($"Generated new audio for '{text}' speech by '{speaker}' speaker ({soundData.Length} bytes)");
+            _sawmill.Debug($"Generated new audio for '{text}' speech by '{voiceId ?? speaker}' ({result.Audio.Length} bytes)");
             RequestTimings.WithLabels("Success").Observe((DateTime.UtcNow - reqTime).TotalSeconds);
-
-            return soundData;
+            return result.Audio;
         }
         catch (TaskCanceledException)
         {
             RequestTimings.WithLabels("Timeout").Observe((DateTime.UtcNow - reqTime).TotalSeconds);
-            _sawmill.Error($"Timeout of request generation new audio for '{text}' speech by '{speaker}' speaker");
+            _sawmill.Error($"Timeout of request generation new audio for '{text}' speech by '{voiceId ?? speaker}'");
             return null;
         }
         catch (Exception e)
         {
             RequestTimings.WithLabels("Error").Observe((DateTime.UtcNow - reqTime).TotalSeconds);
-            _sawmill.Error($"Failed of request generation new sound for '{text}' speech by '{speaker}' speaker\n{e}");
+            _sawmill.Error($"Failed of request generation new sound for '{text}' speech by '{voiceId ?? speaker}'\n{e}");
             return null;
         }
     }
 
+    // VG-Tweak Start: isolated request helper for profile voice ids
+    private async Task<AudioRequestResult> RequestAudioAsync(
+        GenerateVoiceRequest body,
+        CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.PostAsJsonAsync(_apiUrl, body, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            return new AudioRequestResult(null, response.StatusCode, null);
+
+        var json = await response.Content.ReadFromJsonAsync<GenerateVoiceResponse>(cancellationToken: cancellationToken);
+        if (json.Results == null || json.Results.Count == 0)
+        {
+            _sawmill.Error($"TTS API returned empty results for '{body.Text}'");
+            return new AudioRequestResult(null, response.StatusCode, null);
+        }
+
+        var firstResult = json.Results[0];
+        if (string.IsNullOrEmpty(firstResult.Audio))
+        {
+            _sawmill.Error($"TTS API returned empty audio data for '{body.Text}'");
+            return new AudioRequestResult(null, response.StatusCode, null);
+        }
+
+        int? pipelineVersion = null;
+        if (response.Headers.TryGetValues("X-VG-Pipeline-Version", out var versions)
+            && int.TryParse(versions.FirstOrDefault(), out var parsed))
+        {
+            pipelineVersion = parsed;
+        }
+
+        return new AudioRequestResult(
+            Convert.FromBase64String(firstResult.Audio),
+            response.StatusCode,
+            pipelineVersion);
+    }
+    // VG-Tweak End
+
+    // VG-Tweak Start: synchronized cache access
+    private bool TryGetCached(string key, out byte[] data)
+    {
+        lock (_cacheLock)
+        {
+            return _cache.TryGetValue(key, out data!);
+        }
+    }
+
+    private void AddCached(string key, byte[] data)
+    {
+        lock (_cacheLock)
+        {
+            if (_cache.ContainsKey(key))
+                return;
+
+            _cache.Add(key, data);
+            _cacheKeysSeq.Add(key);
+            while (_cache.Count > _maxCachedCount && _cacheKeysSeq.Count > 0)
+            {
+                var firstKey = _cacheKeysSeq[0];
+                _cache.Remove(firstKey);
+                _cacheKeysSeq.RemoveAt(0);
+            }
+        }
+    }
+    // VG-Tweak End
+
+    // VG-Tweak Start: split legacy comma effects into context effects
+    private static string[] SplitEffects(string effect)
+    {
+        return effect
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(item => !string.IsNullOrWhiteSpace(item))
+            .ToArray();
+    }
+    // VG-Tweak End
+
     public void ResetCache()
     {
-        _cache.Clear();
-        _cacheKeysSeq.Clear();
+        // VG-Tweak Start: synchronized cache access
+        lock (_cacheLock)
+        {
+            _cache.Clear();
+            _cacheKeysSeq.Clear();
+        }
+        // VG-Tweak End
     }
 
     // VG-Tweak Start
-    private string GenerateCacheKey(string speaker, string text, string effect = "")
+    private string GenerateCacheKey(string? voiceId, string speaker, string text, string effect = "")
     // VG-Tweak End
     // private string GenerateCacheKey(string speaker, string text) // VG-Tweak
     {
-        // VG-Tweak Start
-        var rawKey = $"{speaker}/{effect}/{text.ToLowerInvariant()}";
+        // VG-Tweak Start: voice_id is part of the key, and so is the renderer
+        // pipeline version reported by TTS.
+        var identity = voiceId ?? speaker;
+        var rawKey = $"{identity}/{effect}/{_voiceProfiles.PipelineVersion}/{text.ToLowerInvariant()}";
         // VG-Tweak End
         // var rawKey = $"{speaker}/{text.ToLowerInvariant()}"; // VG-Tweak
         if (rawKey.Length <= 32)
@@ -174,6 +280,13 @@ public sealed partial class TTSManager
         var bytes = System.Security.Cryptography.MD5.HashData(Encoding.UTF8.GetBytes(rawKey));
         return Convert.ToHexString(bytes);
     }
+
+    // VG-Tweak Start: profile synthesis response metadata
+    private readonly record struct AudioRequestResult(
+        byte[]? Audio,
+        HttpStatusCode StatusCode,
+        int? PipelineVersion);
+    // VG-Tweak End
 
     private struct GenerateVoiceRequest
     {
@@ -187,12 +300,18 @@ public sealed partial class TTSManager
         [JsonPropertyName("text")]
         public string Text { get; set; } = "";
 
+        // VG-Tweak Start: nullable speaker, immutable voice id and context effects
         [JsonPropertyName("speaker")]
-        public string Speaker { get; set; } = "";
+        public string? Speaker { get; set; } = "";
 
-        // VG-Tweak Start
+        [JsonPropertyName("voice_id")]
+        public string? VoiceId { get; set; }
+
         [JsonPropertyName("effect")]
         public string Effect { get; set; } = "";
+
+        [JsonPropertyName("context_effects")]
+        public string[] ContextEffects { get; set; } = [];
         // VG-Tweak End
 
         [JsonPropertyName("ssml")]

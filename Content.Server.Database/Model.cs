@@ -321,6 +321,9 @@ namespace Content.Server.Database
         public int SelectedCharacterSlot { get; set; }
         public string AdminOOCColor { get; set; } = null!;
         public List<string> ConstructionFavorites { get; set; } = new();
+        // VG-Tweak Start: account-level saved voice slots and randomization timer
+        [Column("ttsvoice_data")] public string? TtsVoiceData { get; set; }
+        // VG-Tweak End
         public List<Profile> Profiles { get; } = new();
     }
 
@@ -336,6 +339,9 @@ namespace Content.Server.Database
         public string Gender { get; set; } = null!;
         public string Species { get; set; } = null!;
         [Column("ttsvoice")] public string TTSVoice { get; set; } = null!; // Corvax-TTS
+        // VG-Tweak Start: selected immutable voice profile id
+        [Column("ttsprofile")] public string? TTSProfile { get; set; }
+        // VG-Tweak End
         [Column(TypeName = "jsonb")] public JsonDocument? OrganMarkings { get; set; } = null!;
         [Column(TypeName = "jsonb")] public JsonDocument? Markings { get; set; } = null!;
         public string HairName { get; set; } = null!;
