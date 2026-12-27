@@ -1,0 +1,97 @@
+<Control xmlns="https://spacestation14.io"
+         xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls">
+    <ScrollContainer HorizontalExpand="True" VerticalExpand="True">
+        <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="8" HorizontalExpand="True">
+            <PanelContainer StyleClasses="vg-panel-inset">
+                <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="6" HorizontalExpand="True">
+                    <Label Text="{Loc 'humanoid-profile-editor-voice-panel-title'}" StyleClasses="LabelHeading" />
+                    <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
+                        <Label Name="CurrentVoiceLabel" HorizontalExpand="True" Text="{Loc 'humanoid-profile-editor-voice-panel-none'}" />
+                    </BoxContainer>
+                    <Label Name="CurrentVoiceDetails" StyleClasses="vg-muted" />
+
+                    <BoxContainer Name="SexRow" Orientation="Horizontal" HorizontalAlignment="Center" SeparationOverride="6">
+                        <Button Name="MaleButton" ToggleMode="True" Access="Public"
+                                ToolTip="{Loc 'humanoid-profile-editor-voice-panel-male-tooltip'}">
+                            <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+                                <TextureRect TexturePath="/Textures/_VanGuard/Interface/TTS/male.svg.96dpi.png"
+                                             Stretch="KeepAspectCentered" SetSize="24 24" />
+                                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-male'}" />
+                            </BoxContainer>
+                        </Button>
+                        <Button Name="FemaleButton" ToggleMode="True" Access="Public"
+                                ToolTip="{Loc 'humanoid-profile-editor-voice-panel-female-tooltip'}">
+                            <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+                                <TextureRect TexturePath="/Textures/_VanGuard/Interface/TTS/female.svg.96dpi.png"
+                                             Stretch="KeepAspectCentered" SetSize="24 24" />
+                                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-female'}" />
+                            </BoxContainer>
+                        </Button>
+                    </BoxContainer>
+
+                    <Label Name="VoiceStateLabel" StyleClasses="vg-muted" />
+                    <BoxContainer Orientation="Horizontal" SeparationOverride="6" HorizontalExpand="True">
+                        <Button Name="RandomizeButton" Text="{Loc 'humanoid-profile-editor-voice-panel-randomize'}" HorizontalExpand="True" />
+                        <Button Name="PreviewButton" Text="{Loc 'humanoid-profile-editor-voice-panel-preview'}" />
+                        <Button Name="UseDraftButton" Text="{Loc 'humanoid-profile-editor-voice-panel-use-draft'}" Disabled="True" />
+                        <Button Name="ClearVoiceButton" Text="{Loc 'humanoid-profile-editor-voice-panel-clear'}" />
+                    </BoxContainer>
+                    <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
+                        <Label Text="{Loc 'humanoid-profile-editor-voice-panel-name'}" VerticalAlignment="Center" />
+                        <LineEdit Name="DraftNameEdit" HorizontalExpand="True" MinWidth="160"
+                                  PlaceHolder="{Loc 'humanoid-profile-editor-voice-panel-name-placeholder'}" />
+                    </BoxContainer>
+                </BoxContainer>
+            </PanelContainer>
+
+            <PanelContainer StyleClasses="vg-panel-inset">
+                <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="4" HorizontalExpand="True">
+                    <Label Text="{Loc 'humanoid-profile-editor-voice-panel-saved'}" StyleClasses="LabelHeading" />
+                    <Label Name="SlotsCountLabel" StyleClasses="vg-muted" />
+                    <BoxContainer Name="SlotsContainer" Orientation="Vertical" SeparationOverride="4" />
+                </BoxContainer>
+            </PanelContainer>
+
+            <!-- VG-Tweak Start: sponsor-only tuning is server-gated; this is the visual state for ordinary players. -->
+            <controls:StripeBack Name="SponsorLocked" MinSize="0 46" HorizontalExpand="True">
+                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-sponsor-only'}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </controls:StripeBack>
+            <!-- VG-Tweak End -->
+
+            <PanelContainer Name="SponsorPanel" StyleClasses="vg-panel-inset" Visible="False">
+                <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="4" HorizontalExpand="True">
+                    <Label Text="{Loc 'humanoid-profile-editor-voice-panel-fine-tuning'}" StyleClasses="LabelHeading" />
+                    <Label Name="FineTuneHint" StyleClasses="vg-muted" />
+                    <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
+                        <Label Text="{Loc 'humanoid-profile-editor-voice-panel-base-voice'}" VerticalAlignment="Center" />
+                        <OptionButton Name="BaseVoiceOption" HorizontalExpand="True" Margin="6 0 0 0" />
+                    </BoxContainer>
+                    <BoxContainer Orientation="Vertical">
+                        <Label Name="PitchLabel" />
+                        <Slider Name="PitchSlider" MinValue="-3" MaxValue="3" Step="0.5" HorizontalExpand="True" />
+                    </BoxContainer>
+                    <BoxContainer Orientation="Vertical">
+                        <Label Name="TempoLabel" />
+                        <Slider Name="TempoSlider" MinValue="0.92" MaxValue="1.08" Step="0.01" HorizontalExpand="True" />
+                    </BoxContainer>
+                    <BoxContainer Orientation="Vertical">
+                        <Label Name="WarmthLabel" />
+                        <Slider Name="WarmthSlider" MinValue="-4" MaxValue="4" Step="0.5" HorizontalExpand="True" />
+                    </BoxContainer>
+                    <BoxContainer Orientation="Vertical">
+                        <Label Name="BrightnessLabel" />
+                        <Slider Name="BrightnessSlider" MinValue="-4" MaxValue="4" Step="0.5" HorizontalExpand="True" />
+                    </BoxContainer>
+                    <BoxContainer Orientation="Vertical">
+                        <Label Name="ResonanceLabel" />
+                        <Slider Name="ResonanceSlider" MinValue="-3" MaxValue="3" Step="0.5" HorizontalExpand="True" />
+                    </BoxContainer>
+                    <Button Name="ApplyTuningButton" Text="{Loc 'humanoid-profile-editor-voice-panel-apply-tuning'}" />
+                </BoxContainer>
+            </PanelContainer>
+
+            <Label Name="StatusLabel" StyleClasses="vg-muted" MinHeight="18" />
+        </BoxContainer>
+    </ScrollContainer>
+</Control>
