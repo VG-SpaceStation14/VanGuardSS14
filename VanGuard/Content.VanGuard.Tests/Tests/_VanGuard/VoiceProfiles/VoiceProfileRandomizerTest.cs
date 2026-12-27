@@ -68,4 +68,23 @@ public sealed class VoiceProfileRandomizerTest
             Assert.That(profile, Is.Not.EqualTo(VoiceProfileIdGenerator.NewProfileId()));
         });
     }
+    [Test]
+    public void GeneratedNamesAreNaturalUniqueAndNeverExposeBaseSpeakers()
+    {
+        var rng = new Random(7);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < 50; i++)
+        {
+            var name = VoiceProfileNameGenerator.Generate(rng, used);
+            Assert.That(name, Is.Not.Empty);
+            Assert.That(used.Add(name), Is.True, "generated profile names must be unique among active cards");
+            Assert.That(name, Does.Not.Contain("aidar").IgnoreCase);
+            Assert.That(name, Does.Not.Contain("eugene").IgnoreCase);
+            Assert.That(name, Does.Not.Contain("baya").IgnoreCase);
+            Assert.That(name, Does.Not.Contain("kseniya").IgnoreCase);
+            Assert.That(name, Does.Not.Contain("xenia").IgnoreCase);
+            Assert.That(name, Does.Not.Contain("slot").IgnoreCase);
+        }
+    }
+
 }

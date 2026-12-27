@@ -27,17 +27,17 @@ public sealed partial class VoiceProfileClientSystem : EntitySystem
     public void Randomize(string sex)
         => RaiseNetworkEvent(new RandomizeVoiceProfileEvent { Sex = sex });
 
-    public void ConfigureDraft(VoiceProfileRecipeData recipe)
-        => RaiseNetworkEvent(new ConfigureVoiceProfileDraftEvent { Recipe = recipe });
+    public void ConfigureDraft(string draftVoiceId, VoiceProfileRecipeData recipe)
+        => RaiseNetworkEvent(new ConfigureVoiceProfileDraftEvent { DraftVoiceId = draftVoiceId, Recipe = recipe });
 
     public void BeginEdit(int slot)
         => RaiseNetworkEvent(new BeginEditVoiceProfileSlotEvent { Slot = slot });
 
-    public void Save(int slot, string name, bool replace)
-        => RaiseNetworkEvent(new SaveVoiceProfileEvent { Slot = slot, Name = name, Replace = replace });
+    public void Save(string draftVoiceId, int slot = -1, bool replace = false)
+        => RaiseNetworkEvent(new SaveVoiceProfileEvent { DraftVoiceId = draftVoiceId, Slot = slot, Replace = replace });
 
-    public void Rename(int slot, string name)
-        => RaiseNetworkEvent(new RenameVoiceProfileSlotEvent { Slot = slot, Name = name });
+    public void DiscardDraft(string draftVoiceId)
+        => RaiseNetworkEvent(new DiscardVoiceProfileDraftEvent { DraftVoiceId = draftVoiceId });
 
     public void Delete(int slot)
         => RaiseNetworkEvent(new DeleteVoiceProfileSlotEvent { Slot = slot });

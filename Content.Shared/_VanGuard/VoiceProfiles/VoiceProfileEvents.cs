@@ -25,8 +25,15 @@ public sealed class VoiceProfileSlotData
     public int Slot;
     public string Name = string.Empty;
     public string VoiceId = string.Empty;
-    public string BaseSpeaker = string.Empty;
     public string Sex = string.Empty;
+}
+
+[Serializable, NetSerializable]
+public sealed class VoiceProfileDraftData
+{
+    public string VoiceId = string.Empty;
+    public string Name = string.Empty;
+    public VoiceProfileRecipeData Recipe = new();
 }
 
 public enum VoiceProfileError : byte
@@ -47,6 +54,8 @@ public enum VoiceProfileError : byte
     NotOwner,
     InvalidName,
     StorageUnavailable,
+    SexMismatch,
+    DraftLimitReached,
 }
 
 /// <summary>
@@ -61,10 +70,9 @@ public sealed class VoiceProfileStateEvent : EntityEventArgs
     public int MaxSlots;
     public int UsedSlots;
     public int CooldownSeconds;
-    public string DraftVoiceId = string.Empty;
-    public VoiceProfileRecipeData? DraftRecipe;
+    public int MaxDrafts;
+    public VoiceProfileDraftData[] Drafts = [];
     public VoiceProfileSlotData[] Slots = [];
-    public string[] BaseVoices = [];
     public VoiceProfileError Error;
     public string SavedVoiceId = string.Empty;
     public int SavedSlot = -1;
@@ -84,6 +92,7 @@ public sealed class RandomizeVoiceProfileEvent : EntityEventArgs
 [Serializable, NetSerializable]
 public sealed class ConfigureVoiceProfileDraftEvent : EntityEventArgs
 {
+    public string DraftVoiceId = string.Empty;
     public VoiceProfileRecipeData Recipe = new();
 }
 
@@ -96,16 +105,15 @@ public sealed class BeginEditVoiceProfileSlotEvent : EntityEventArgs
 [Serializable, NetSerializable]
 public sealed class SaveVoiceProfileEvent : EntityEventArgs
 {
+    public string DraftVoiceId = string.Empty;
     public int Slot;
-    public string Name = string.Empty;
     public bool Replace;
 }
 
 [Serializable, NetSerializable]
-public sealed class RenameVoiceProfileSlotEvent : EntityEventArgs
+public sealed class DiscardVoiceProfileDraftEvent : EntityEventArgs
 {
-    public int Slot;
-    public string Name = string.Empty;
+    public string DraftVoiceId = string.Empty;
 }
 
 [Serializable, NetSerializable]

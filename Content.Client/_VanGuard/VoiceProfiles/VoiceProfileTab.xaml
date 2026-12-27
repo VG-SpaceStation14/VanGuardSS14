@@ -5,8 +5,10 @@
             <PanelContainer StyleClasses="vg-panel-inset">
                 <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="6" HorizontalExpand="True">
                     <Label Text="{Loc 'humanoid-profile-editor-voice-panel-title'}" StyleClasses="LabelHeading" />
-                    <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
-                        <Label Name="CurrentVoiceLabel" HorizontalExpand="True" Text="{Loc 'humanoid-profile-editor-voice-panel-none'}" />
+                    <BoxContainer Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="6">
+                        <Label Name="CurrentVoiceLabel" HorizontalExpand="True" Text="{Loc 'humanoid-profile-editor-voice-panel-none'}" ClipText="True" />
+                        <Button Name="ClearVoiceButton" Text="{Loc 'humanoid-profile-editor-voice-panel-clear'}"
+                                ToolTip="{Loc 'humanoid-profile-editor-voice-panel-clear-tooltip'}" />
                     </BoxContainer>
                     <Label Name="CurrentVoiceDetails" StyleClasses="vg-muted" />
 
@@ -29,50 +31,44 @@
                         </Button>
                     </BoxContainer>
 
-                    <Label Name="VoiceStateLabel" StyleClasses="vg-muted" />
-                    <BoxContainer Orientation="Horizontal" SeparationOverride="6" HorizontalExpand="True">
-                        <Button Name="RandomizeButton" Text="{Loc 'humanoid-profile-editor-voice-panel-randomize'}" HorizontalExpand="True" />
-                        <Button Name="PreviewButton" Text="{Loc 'humanoid-profile-editor-voice-panel-preview'}" />
-                        <Button Name="UseDraftButton" Text="{Loc 'humanoid-profile-editor-voice-panel-use-draft'}" Disabled="True" />
-                        <Button Name="ClearVoiceButton" Text="{Loc 'humanoid-profile-editor-voice-panel-clear'}" />
-                    </BoxContainer>
-                    <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
-                        <Label Text="{Loc 'humanoid-profile-editor-voice-panel-name'}" VerticalAlignment="Center" />
-                        <LineEdit Name="DraftNameEdit" HorizontalExpand="True" MinWidth="160"
-                                  PlaceHolder="{Loc 'humanoid-profile-editor-voice-panel-name-placeholder'}" />
-                    </BoxContainer>
                     <BoxContainer Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="6">
-                        <Label Text="{Loc 'humanoid-profile-editor-voice-panel-public-id'}" VerticalAlignment="Center" />
-                        <LineEdit Name="PublicVoiceIdEdit" HorizontalExpand="True" MinWidth="160"
-                                  PlaceHolder="{Loc 'humanoid-profile-editor-voice-panel-public-id-placeholder'}" />
-                        <Button Name="UsePublicVoiceButton" Text="{Loc 'humanoid-profile-editor-voice-panel-public-id-use'}" />
+                        <Button Name="RandomizeButton" HorizontalExpand="True"
+                                StyleClasses="vg-primary"
+                                Text="{Loc 'humanoid-profile-editor-voice-panel-randomize'}" />
                     </BoxContainer>
+                    <Label Name="VoiceStateLabel" StyleClasses="vg-muted" />
                 </BoxContainer>
             </PanelContainer>
 
-            <PanelContainer StyleClasses="vg-panel-inset">
-                <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="4" HorizontalExpand="True">
-                    <Label Text="{Loc 'humanoid-profile-editor-voice-panel-saved'}" StyleClasses="LabelHeading" />
-                    <Label Name="SlotsCountLabel" StyleClasses="vg-muted" />
-                    <BoxContainer Name="SlotsContainer" Orientation="Vertical" SeparationOverride="4" />
-                </BoxContainer>
-            </PanelContainer>
+            <BoxContainer Name="DraftsSection" Orientation="Vertical" SeparationOverride="4" HorizontalExpand="True" Visible="False">
+                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-temporary'}" StyleClasses="LabelHeading" />
+                <BoxContainer Name="DraftsContainer" Orientation="Vertical" SeparationOverride="4" />
+                <RichTextLabel Name="DraftsSaveHint" Visible="False" />
+            </BoxContainer>
 
-            <!-- VG-Tweak Start: sponsor-only tuning is server-gated; this is the visual state for ordinary players. -->
-            <controls:StripeBack Name="SponsorLocked" MinSize="0 46" HorizontalExpand="True">
-                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-sponsor-only'}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <BoxContainer Name="SavedSection" Orientation="Vertical" SeparationOverride="4" HorizontalExpand="True" Visible="False">
+                <Label Text="{Loc 'humanoid-profile-editor-voice-panel-saved'}" StyleClasses="LabelHeading" />
+                <Label Name="SlotsCountLabel" StyleClasses="vg-muted" />
+                <BoxContainer Name="SlotsContainer" Orientation="Vertical" SeparationOverride="4" />
+            </BoxContainer>
+
+            <!-- VG-Tweak Start: closed sponsor layer; no controls are rendered under this panel. -->
+            <controls:StripeBack Name="SponsorLockPanel" MinSize="0 88" HorizontalExpand="True">
+                <BoxContainer Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                SeparationOverride="2" Margin="12">
+                    <Label Text="{Loc 'humanoid-profile-editor-voice-panel-sponsor-closed-title'}"
+                           HorizontalAlignment="Center" StyleClasses="LabelHeading" />
+                    <RichTextLabel Text="{Loc 'humanoid-profile-editor-voice-panel-sponsor-closed-description'}"
+                                   HorizontalAlignment="Center" Align="Center" />
+                </BoxContainer>
             </controls:StripeBack>
             <!-- VG-Tweak End -->
 
             <PanelContainer Name="SponsorPanel" StyleClasses="vg-panel-inset" Visible="False">
                 <BoxContainer Orientation="Vertical" Margin="8" SeparationOverride="4" HorizontalExpand="True">
                     <Label Text="{Loc 'humanoid-profile-editor-voice-panel-fine-tuning'}" StyleClasses="LabelHeading" />
-                    <Label Name="FineTuneHint" StyleClasses="vg-muted" />
-                    <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
-                        <Label Text="{Loc 'humanoid-profile-editor-voice-panel-base-voice'}" VerticalAlignment="Center" />
-                        <OptionButton Name="BaseVoiceOption" HorizontalExpand="True" Margin="6 0 0 0" />
-                    </BoxContainer>
+                    <Label Name="FineTuneTarget" StyleClasses="vg-muted" />
+                    <RichTextLabel Name="FineTuneHint" />
                     <BoxContainer Orientation="Vertical">
                         <Label Name="PitchLabel" />
                         <Slider Name="PitchSlider" MinValue="-3" MaxValue="3" Step="0.5" HorizontalExpand="True" />

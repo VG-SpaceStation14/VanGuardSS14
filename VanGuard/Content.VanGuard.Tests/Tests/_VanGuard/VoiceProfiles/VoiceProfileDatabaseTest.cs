@@ -100,10 +100,25 @@ public sealed class VoiceProfileDatabaseTest : GameTest
         };
         await db.AddVoiceProfileAsync(draft);
 
+        var secondDraft = new DbVoiceProfile
+        {
+            VoiceId = "vd_db_test_second",
+            Owner = owner.UserId,
+            Name = "Второй временный голос",
+            BaseSpeaker = "aidar",
+            Sex = "Male",
+            Tempo = 1,
+            IsDraft = true,
+            CreatedAt = now,
+            ExpiresAt = now.AddHours(1),
+        };
+        await db.AddVoiceProfileAsync(secondDraft);
+
         var fetched = await db.GetVoiceProfileAsync(voiceId);
         Assert.That(fetched, Is.Not.Null);
         Assert.That(fetched!.Owner, Is.EqualTo(owner.UserId));
-        Assert.That((await db.GetVoiceProfilesAsync(owner)).Count, Is.EqualTo(1));
+        Assert.That((await db.GetVoiceProfilesAsync(owner)).Count, Is.EqualTo(2),
+            "multiple temporary cards can coexist for one account");
 
         draft.PitchSemitones = 2;
         Assert.That(await db.UpdateVoiceDraftAsync(owner, draft), Is.Not.Null);

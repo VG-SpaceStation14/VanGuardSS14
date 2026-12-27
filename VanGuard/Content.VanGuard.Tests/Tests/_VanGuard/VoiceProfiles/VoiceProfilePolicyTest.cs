@@ -23,6 +23,21 @@ public sealed class VoiceProfilePolicyTest
     }
 
     [Test]
+    public void VoiceGenerationFollowsCharacterSex()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(VoiceProfilePolicy.CanGenerateSex(Sex.Male, "Male"), Is.True);
+            Assert.That(VoiceProfilePolicy.CanGenerateSex(Sex.Male, "Female"), Is.False);
+            Assert.That(VoiceProfilePolicy.CanGenerateSex(Sex.Female, "Female"), Is.True);
+            Assert.That(VoiceProfilePolicy.CanGenerateSex(Sex.Female, "Male"), Is.False);
+            Assert.That(VoiceProfilePolicy.CanGenerateSex(Sex.Unsexed, "Male"), Is.True);
+            Assert.That(VoiceProfilePolicy.CanGenerateSex(Sex.Unsexed, "Female"), Is.True);
+            Assert.That(VoiceProfilePolicy.CanGenerateSex(Sex.Unsexed, "Unknown"), Is.False);
+        });
+    }
+
+    [Test]
     public void FineTuningAndSponsorOnlyPreviewAreSponsorOnly()
     {
         Assert.Multiple(() =>

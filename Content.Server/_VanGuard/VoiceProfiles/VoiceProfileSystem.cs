@@ -9,8 +9,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Corvax.Interfaces.Shared;
 using Content.Server.Database;
+using Content.Server.Preferences.Managers;
 using Content.Shared._VanGuard.VoiceProfiles;
 using Content.Shared.Corvax.CCCVars;
+using Content.Shared.Humanoid;
 using Robust.Shared.Configuration;
 using Robust.Shared.Log;
 using Robust.Shared.Network;
@@ -27,6 +29,7 @@ namespace Content.Server._VanGuard.VoiceProfiles;
 public sealed partial class VoiceProfileSystem : EntitySystem
 {
     [Dependency] private IServerDbManager _db = default!;
+    [Dependency] private IServerPreferencesManager _preferences = default!;
     [Dependency] private ISharedSponsorsManager _sponsors = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
 
@@ -39,7 +42,6 @@ public sealed partial class VoiceProfileSystem : EntitySystem
         WriteIndented = false,
     };
 
-    private const int MaxSlotNameLength = 64;
     private const string DateFormat = "O";
     private const int MaxDraftsPerOwner = 8;
     private static readonly TimeSpan DraftTtl = TimeSpan.FromHours(24);
@@ -61,6 +63,13 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                && !string.IsNullOrWhiteSpace(_cfg.GetCVar(CCCVars.TTSApiToken));
     }
 
+    private Sex GetCharacterSex(NetUserId userId)
+    {
+        // The selected character profile is the authoritative game state.  A
+        // client-side toggle or a direct Randomize request cannot change it.
+        return _preferences.GetPreferencesOrNull(userId)?.SelectedCharacter.Sex ?? Sex.Male;
+    }
+
     private async Task<VoiceProfileAccountData> LoadAccountAsync(NetUserId userId)
     {
         string? raw;
@@ -79,7 +88,16 @@ public sealed partial class VoiceProfileSystem : EntitySystem
 
         try
         {
-            return JsonSerializer.Deserialize<VoiceProfileAccountData>(raw, JsonOptions) ?? new VoiceProfileAccountData();
+            var data = JsonSerializer.Deserialize<VoiceProfileAccountData>(raw, JsonOptions) ?? new VoiceProfileAccountData();
+            data.DraftVoiceIds ??= new List<string>();
+            if (!string.IsNullOrWhiteSpace(data.DraftVoiceId))
+            {
+                if (!data.DraftVoiceIds.Contains(data.DraftVoiceId))
+                    data.DraftVoiceIds.Insert(0, data.DraftVoiceId);
+                data.DraftVoiceId = null;
+            }
+
+            return data;
         }
         catch (JsonException e)
         {
@@ -126,6 +144,58 @@ public sealed partial class VoiceProfileSystem : EntitySystem
         return profile.IsDraft && profile.ExpiresAt is { } expires && expires <= now;
     }
 
+    private static HashSet<string> GetActiveNames(
+        VoiceProfileAccountData data,
+        IReadOnlyDictionary<string, DbVoiceProfile> byId)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var slot in data.Slots)
+        {
+            if (byId.TryGetValue(slot.VoiceId, out var profile) && !string.IsNullOrWhiteSpace(profile.Name))
+                names.Add(profile.Name);
+        }
+
+        foreach (var draftId in data.DraftVoiceIds)
+        {
+            if (byId.TryGetValue(draftId, out var draft) && !string.IsNullOrWhiteSpace(draft.Name))
+                names.Add(draft.Name);
+        }
+
+        return names;
+    }
+
+    private static bool PruneDraftIds(
+        VoiceProfileAccountData data,
+        IReadOnlyDictionary<string, DbVoiceProfile> byId,
+        DateTime now)
+    {
+        var active = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in data.DraftVoiceIds)
+        {
+            if (!seen.Add(id))
+                continue;
+            if (byId.TryGetValue(id, out var draft) && draft.IsDraft && !IsExpired(draft, now))
+                active.Add(id);
+        }
+
+        var changed = active.Count != data.DraftVoiceIds.Count;
+        if (!changed)
+        {
+            for (var i = 0; i < active.Count; i++)
+            {
+                if (active[i] == data.DraftVoiceIds[i])
+                    continue;
+                changed = true;
+                break;
+            }
+        }
+
+        if (changed)
+            data.DraftVoiceIds = active;
+        return changed;
+    }
+
     private async Task<string> NewVoiceIdAsync(bool draft)
     {
         for (var attempt = 0; attempt < 8; attempt++)
@@ -140,23 +210,15 @@ public sealed partial class VoiceProfileSystem : EntitySystem
 
     private async Task<DbVoiceProfile> AddDraftAsync(
         NetUserId userId,
+        string name,
         VoiceProfileRecipeData recipe,
-        DateTime now,
-        IReadOnlyList<DbVoiceProfile>? owned = null)
+        DateTime now)
     {
-        var rows = owned ?? await _db.GetVoiceProfilesAsync(userId);
-        var drafts = rows.Where(p => p.IsDraft).OrderBy(p => p.CreatedAt).ToList();
-        while (drafts.Count >= MaxDraftsPerOwner)
-        {
-            await _db.DeleteVoiceProfileAsync(userId, drafts[0].VoiceId);
-            drafts.RemoveAt(0);
-        }
-
         var draft = new DbVoiceProfile
         {
             VoiceId = await NewVoiceIdAsync(true),
             Owner = userId.UserId,
-            Name = string.Empty,
+            Name = name,
             BaseSpeaker = recipe.BaseSpeaker,
             Sex = recipe.Sex,
             PitchSemitones = recipe.PitchSemitones,
@@ -203,7 +265,6 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                     Slot = slot.Slot,
                     Name = profile.Name,
                     VoiceId = profile.VoiceId,
-                    BaseSpeaker = profile.BaseSpeaker,
                     Sex = profile.Sex,
                 });
             }
@@ -219,29 +280,34 @@ public sealed partial class VoiceProfileSystem : EntitySystem
             accountChanged = true;
         }
 
-        VoiceProfileRecipeData? draftRecipe = null;
-        if (!string.IsNullOrWhiteSpace(data.DraftVoiceId))
+        if (PruneDraftIds(data, byId, now))
+            accountChanged = true;
+
+        var usedNames = GetActiveNames(data, byId);
+        var drafts = new List<VoiceProfileDraftData>();
+        var rng = new Random(RandomNumberGenerator.GetInt32(int.MaxValue));
+        foreach (var draftId in data.DraftVoiceIds)
         {
-            if (byId.TryGetValue(data.DraftVoiceId, out var draft)
-                && draft.IsDraft
-                && !IsExpired(draft, now))
+            if (!byId.TryGetValue(draftId, out var draft) || !draft.IsDraft || IsExpired(draft, now))
+                continue;
+
+            var recipe = ToRecipeData(draft);
+            if (!VoiceProfileRecipeRules.IsValid(recipe))
+                continue;
+
+            if (string.IsNullOrWhiteSpace(draft.Name))
             {
-                var recipe = ToRecipeData(draft);
-                if (VoiceProfileRecipeRules.IsValid(recipe))
-                {
-                    draftRecipe = recipe;
-                }
-                else
-                {
-                    data.DraftVoiceId = null;
-                    accountChanged = true;
-                }
+                draft.Name = VoiceProfileNameGenerator.Generate(rng, usedNames);
+                usedNames.Add(draft.Name);
+                await _db.RenameVoiceProfileAsync(userId, draft.VoiceId, draft.Name);
             }
-            else
+
+            drafts.Add(new VoiceProfileDraftData
             {
-                data.DraftVoiceId = null;
-                accountChanged = true;
-            }
+                VoiceId = draft.VoiceId,
+                Name = draft.Name,
+                Recipe = recipe,
+            });
         }
 
         if (accountChanged)
@@ -254,10 +320,9 @@ public sealed partial class VoiceProfileSystem : EntitySystem
             MaxSlots = maxSlots,
             UsedSlots = activeSlots.Count,
             CooldownSeconds = GetCooldownSeconds(data),
-            DraftVoiceId = data.DraftVoiceId ?? string.Empty,
-            DraftRecipe = draftRecipe,
+            MaxDrafts = MaxDraftsPerOwner,
+            Drafts = drafts.ToArray(),
             Slots = slots.ToArray(),
-            BaseVoices = VoiceProfilePolicy.BaseSpeakers,
             Error = error,
             SavedVoiceId = savedVoiceId,
             SavedSlot = savedSlot,
@@ -381,6 +446,12 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
+            if (!VoiceProfilePolicy.CanGenerateSex(GetCharacterSex(userId), ev.Sex))
+            {
+                await SendStateAsync(session, data, VoiceProfileError.SexMismatch);
+                return;
+            }
+
             if (GetCooldownSeconds(data) > 0)
             {
                 await SendStateAsync(session, data, VoiceProfileError.Cooldown);
@@ -396,6 +467,15 @@ public sealed partial class VoiceProfileSystem : EntitySystem
             var now = DateTime.UtcNow;
             await _db.DeleteExpiredVoiceDraftsAsync(now);
             var owned = await _db.GetVoiceProfilesAsync(userId);
+            var byId = owned.ToDictionary(profile => profile.VoiceId);
+            PruneDraftIds(data, byId, now);
+
+            if (data.DraftVoiceIds.Count >= MaxDraftsPerOwner)
+            {
+                await SendStateAsync(session, data, VoiceProfileError.DraftLimitReached);
+                return;
+            }
+
             var recent = owned
                 .OrderByDescending(profile => profile.CreatedAt)
                 .Take(64)
@@ -407,8 +487,9 @@ public sealed partial class VoiceProfileSystem : EntitySystem
             for (var attempt = 0; attempt < 16 && recent.Contains(RecipeFingerprint(recipe)); attempt++)
                 recipe = VoiceProfileRandomizer.RandomRecipe(ev.Sex, rng);
 
-            var draft = await AddDraftAsync(userId, recipe, now, owned);
-            data.DraftVoiceId = draft.VoiceId;
+            var name = VoiceProfileNameGenerator.Generate(rng, GetActiveNames(data, byId));
+            var draft = await AddDraftAsync(userId, name, recipe, now);
+            data.DraftVoiceIds.Insert(0, draft.VoiceId);
             data.LastRandomizedAt = DateTimeOffset.UtcNow.ToString(DateFormat);
             await SaveAccountAsync(userId, data);
             await SendStateAsync(session, data);
@@ -441,19 +522,26 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(data.DraftVoiceId))
+            if (!VoiceProfilePolicy.CanGenerateSex(GetCharacterSex(userId), ev.Recipe.Sex))
+            {
+                await SendStateAsync(session, data, VoiceProfileError.SexMismatch);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(ev.DraftVoiceId)
+                || !data.DraftVoiceIds.Contains(ev.DraftVoiceId))
             {
                 await SendStateAsync(session, data, VoiceProfileError.NoDraft);
                 return;
             }
 
             var now = DateTime.UtcNow;
-            var draft = await _db.GetVoiceProfileAsync(data.DraftVoiceId);
+            var draft = await _db.GetVoiceProfileAsync(ev.DraftVoiceId);
             if (draft == null || draft.Owner != userId.UserId || !draft.IsDraft || IsExpired(draft, now))
             {
                 if (draft != null && draft.Owner == userId.UserId)
                     await _db.DeleteVoiceProfileAsync(userId, draft.VoiceId);
-                data.DraftVoiceId = null;
+                data.DraftVoiceIds.Remove(ev.DraftVoiceId);
                 await SaveAccountAsync(userId, data);
                 await SendStateAsync(session, data, VoiceProfileError.DraftExpired);
                 return;
@@ -518,10 +606,27 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
+            if (!VoiceProfilePolicy.CanGenerateSex(GetCharacterSex(userId), recipe.Sex))
+            {
+                await SendStateAsync(session, data, VoiceProfileError.SexMismatch);
+                return;
+            }
+
             var now = DateTime.UtcNow;
             await _db.DeleteExpiredVoiceDraftsAsync(now);
-            var draft = await AddDraftAsync(userId, recipe, now);
-            data.DraftVoiceId = draft.VoiceId;
+            var owned = await _db.GetVoiceProfilesAsync(userId);
+            var byId = owned.ToDictionary(profile => profile.VoiceId);
+            PruneDraftIds(data, byId, now);
+            if (data.DraftVoiceIds.Count >= MaxDraftsPerOwner)
+            {
+                await SendStateAsync(session, data, VoiceProfileError.DraftLimitReached);
+                return;
+            }
+
+            var rng = new Random(RandomNumberGenerator.GetInt32(int.MaxValue));
+            var name = VoiceProfileNameGenerator.Generate(rng, GetActiveNames(data, byId));
+            var draft = await AddDraftAsync(userId, name, recipe, now);
+            data.DraftVoiceIds.Insert(0, draft.VoiceId);
             await SaveAccountAsync(userId, data);
             await SendStateAsync(session, data);
         });
@@ -551,28 +656,20 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(data.DraftVoiceId))
+            if (string.IsNullOrWhiteSpace(ev.DraftVoiceId)
+                || !data.DraftVoiceIds.Contains(ev.DraftVoiceId))
             {
                 await SendStateAsync(session, data, VoiceProfileError.NoDraft);
                 return;
             }
 
-            var name = (ev.Name ?? string.Empty).Trim();
-            if (name.Length == 0)
-                name = "Voice";
-            if (name.Length > MaxSlotNameLength)
-            {
-                await SendStateAsync(session, data, VoiceProfileError.InvalidName);
-                return;
-            }
-
             var now = DateTime.UtcNow;
-            var draft = await _db.GetVoiceProfileAsync(data.DraftVoiceId);
+            var draft = await _db.GetVoiceProfileAsync(ev.DraftVoiceId);
             if (draft == null || draft.Owner != userId.UserId || !draft.IsDraft || IsExpired(draft, now))
             {
                 if (draft != null && draft.Owner == userId.UserId)
                     await _db.DeleteVoiceProfileAsync(userId, draft.VoiceId);
-                data.DraftVoiceId = null;
+                data.DraftVoiceIds.Remove(ev.DraftVoiceId);
                 await SaveAccountAsync(userId, data);
                 await SendStateAsync(session, data, VoiceProfileError.DraftExpired);
                 return;
@@ -619,6 +716,15 @@ public sealed partial class VoiceProfileSystem : EntitySystem
                 return;
             }
 
+            var name = draft.Name;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                var owned = await _db.GetVoiceProfilesAsync(userId);
+                var byId = owned.ToDictionary(profile => profile.VoiceId);
+                var rng = new Random(RandomNumberGenerator.GetInt32(int.MaxValue));
+                name = VoiceProfileNameGenerator.Generate(rng, GetActiveNames(data, byId));
+            }
+
             var profile = new DbVoiceProfile
             {
                 VoiceId = await NewVoiceIdAsync(false),
@@ -644,39 +750,29 @@ public sealed partial class VoiceProfileSystem : EntitySystem
             if (existing == null)
                 data.Slots.Add(stored);
 
-            data.DraftVoiceId = null;
+            data.DraftVoiceIds.Remove(draft.VoiceId);
             await SaveAccountAsync(userId, data);
             await SendStateAsync(session, data, VoiceProfileError.None, profile.VoiceId, target);
         });
     }
 
     [SubscribeNetworkEvent]
-    private async void OnRename(RenameVoiceProfileSlotEvent ev, EntitySessionEventArgs args)
+    private async void OnDiscardDraft(DiscardVoiceProfileDraftEvent ev, EntitySessionEventArgs args)
     {
         var session = args.SenderSession;
         await RunLockedAsync(session, async userId =>
         {
             var data = await LoadAccountAsync(userId);
-            var slot = data.FindSlot(ev.Slot);
-            if (slot == null)
+            if (string.IsNullOrWhiteSpace(ev.DraftVoiceId)
+                || !data.DraftVoiceIds.Contains(ev.DraftVoiceId))
             {
-                await SendStateAsync(session, data, VoiceProfileError.SlotNotFound);
+                await SendStateAsync(session, data, VoiceProfileError.DraftExpired);
                 return;
             }
 
-            var name = (ev.Name ?? string.Empty).Trim();
-            if (name.Length == 0 || name.Length > MaxSlotNameLength)
-            {
-                await SendStateAsync(session, data, VoiceProfileError.InvalidName);
-                return;
-            }
-
-            if (!await _db.RenameVoiceProfileAsync(userId, slot.VoiceId, name))
-            {
-                await SendStateAsync(session, data, VoiceProfileError.SlotNotFound);
-                return;
-            }
-
+            await _db.DeleteVoiceProfileAsync(userId, ev.DraftVoiceId);
+            data.DraftVoiceIds.Remove(ev.DraftVoiceId);
+            await SaveAccountAsync(userId, data);
             await SendStateAsync(session, data);
         });
     }

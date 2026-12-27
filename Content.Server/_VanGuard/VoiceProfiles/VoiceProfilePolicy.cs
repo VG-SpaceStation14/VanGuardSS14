@@ -1,5 +1,6 @@
 using System;
 using Content.Server._VanGuard.Sponsors;
+using Content.Shared.Humanoid;
 
 namespace Content.Server._VanGuard.VoiceProfiles;
 
@@ -23,6 +24,24 @@ public static class VoiceProfilePolicy
     public static bool CanFineTune(int tier) => tier >= 1;
 
     public static bool CanUseSponsorOnlyVoice(int tier) => tier >= 1;
+
+    /// <summary>
+    ///     Voice generation follows the character's authoritative sex.  Neutral
+    ///     characters may generate either variant; male/female characters only
+    ///     their own.
+    /// </summary>
+    public static bool CanGenerateSex(Sex characterSex, string voiceSex)
+    {
+        if (voiceSex is not ("Male" or "Female"))
+            return false;
+
+        return characterSex switch
+        {
+            Sex.Male => voiceSex == "Male",
+            Sex.Female => voiceSex == "Female",
+            _ => true,
+        };
+    }
 
     /// <summary>
     /// A new saved profile needs a free slot inside the current limit.
