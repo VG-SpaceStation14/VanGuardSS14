@@ -14,6 +14,11 @@
     <PackageReference Include="SpaceWizards.HttpListener" />
   </ItemGroup>
   <!-- VG-Tweak End -->
+  <!-- VG-Tweak Start: character headshot validation and normalization -->
+  <ItemGroup>
+    <PackageReference Include="SixLabors.ImageSharp" />
+  </ItemGroup>
+  <!-- VG-Tweak End -->
   <ItemGroup>
     <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
     <PackageReference Include="NetCord" />
