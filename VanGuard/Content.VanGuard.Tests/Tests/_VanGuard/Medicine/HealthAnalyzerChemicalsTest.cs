@@ -17,10 +17,14 @@ namespace Content.IntegrationTests.Tests._VanGuard.Medicine;
 
 /// <summary>
 ///     Verifies that the health analyzer state carries the list of reagents currently in
-///     the bloodstream so the client UI can show them. Three scenarios are checked:
-///     (1) empty bloodstream → no <c>Chemicals</c> field; (2) one reagent → reported with
-///     correct quantity; (3) several reagents → all reported, none dropped.
-///     The standard analyzer fields must stay untouched.
+///     the bloodstream so the client UI can show them. Covered scenarios:
+///     (1) empty bloodstream → no <c>Chemicals</c> field;
+///     (2) one reagent → reported with correct quantity;
+///     (3) several reagents → all reported, none dropped;
+///     (4) reagents split between the bloodstream and metabolites solutions → quantities
+///     are summed so the same drug never shows up twice;
+///     (5) unknown prototype ids → filtered out by the server;
+///     (6) standard analyzer fields stay untouched.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(BloodstreamChemicalReportSystem))]
@@ -51,6 +55,39 @@ public sealed class HealthAnalyzerChemicalsTest : GameTest
         await Server.WaitRunTicks(1);
 
         return mob;
+    }
+
+    [Test]
+    public async Task EmptyBloodstreamProducesNoChemicals()
+    {
+        var mob = await SpawnHumanoid();
+
+        await Server.WaitAssertion(() =>
+        {
+            // Both bloodstream pools must exist for the analyzer to work; this also
+            // proves no upstream code path was lost when the new report was introduced.
+            var bloodstream = SEntMan.GetComponent<BloodstreamComponent>(mob);
+            Assert.That(_solutionContainer.TryGetSolution(mob, bloodstream.BloodSolutionName,
+                    out _, out _), Is.True,
+                "the bloodstream solution must exist for a humanoid");
+            Assert.That(_solutionContainer.TryGetSolution(mob, bloodstream.MetabolitesSolutionName,
+                    out _, out _), Is.True,
+                "the metabolites solution must exist for a humanoid");
+
+            var report = _chemicals.TryBuildReport(mob);
+            Assert.That(report, Is.Null,
+                "an empty bloodstream must produce a null report");
+
+            var state = _healthAnalyzer.GetHealthAnalyzerUiState(mob, true);
+
+            // Standard scan fields are populated regardless of reagent content.
+            Assert.That(state.TargetEntity, Is.Not.Null);
+            Assert.That(state.ScanMode, Is.True);
+
+            // Empty bloodstream: the report is null so the UI hides the section.
+            Assert.That(state.Chemicals, Is.Null,
+                "an empty bloodstream must produce a null Chemicals field so the UI hides the section");
+        });
     }
 
     [Test]
@@ -126,6 +163,45 @@ public sealed class HealthAnalyzerChemicalsTest : GameTest
     }
 
     [Test]
+    public async Task ReagentsInBothSolutionsAreAggregated()
+    {
+        // In real gameplay a freshly injected drug sits in the bloodstream solution
+        // until the metabolizer processes it. After processing, anything without a
+        // metabolism rule ends up in the metabolites solution. The analyzer must
+        // show both pools so neither stage hides the drug from the medic.
+        var mob = await SpawnHumanoid();
+
+        await Server.WaitAssertion(() =>
+        {
+            var bloodstream = SEntMan.GetComponent<BloodstreamComponent>(mob);
+            Assert.That(_solutionContainer.TryGetSolution(mob, bloodstream.BloodSolutionName,
+                    out var bloodSol, out _), Is.True);
+            Assert.That(_solutionContainer.TryGetSolution(mob, bloodstream.MetabolitesSolutionName,
+                    out var metSol, out _), Is.True);
+
+            // Iron split between blood and metabolites.
+            Assert.That(_solutionContainer.TryAddReagent(bloodSol!.Value, "Iron", FixedPoint2.New(4)), Is.True);
+            Assert.That(_solutionContainer.TryAddReagent(metSol!.Value, "Iron", FixedPoint2.New(6)), Is.True);
+
+            // Water only in blood.
+            Assert.That(_solutionContainer.TryAddReagent(bloodSol.Value, "Water", FixedPoint2.New(7)), Is.True);
+
+            var state = _healthAnalyzer.GetHealthAnalyzerUiState(mob, true);
+
+            Assert.That(state.Chemicals, Is.Not.Null);
+
+            var iron = state.Chemicals!.SingleOrDefault(c => c.Reagent == "Iron");
+            Assert.That(iron, Is.Not.Null);
+            Assert.That(iron.Quantity, Is.EqualTo(FixedPoint2.New(10)),
+                "Iron is present in both solutions; the report must sum the two quantities");
+
+            var water = state.Chemicals.SingleOrDefault(c => c.Reagent == "Water");
+            Assert.That(water, Is.Not.Null);
+            Assert.That(water.Quantity, Is.EqualTo(FixedPoint2.New(7)));
+        });
+    }
+
+    [Test]
     public async Task StandardScanFieldsAreNotChangedByChemicalsReport()
     {
         // Sanity check: adding the chemicals field must not alter the rest of the
@@ -176,31 +252,6 @@ public sealed class HealthAnalyzerChemicalsTest : GameTest
             Assert.That(state.Chemicals!.Count, Is.EqualTo(1),
                 "unknown prototype ids must be filtered out so the UI never renders a phantom reagent");
             Assert.That(state.Chemicals[0].Reagent, Is.EqualTo("Iron"));
-        });
-    }
-
-    [Test]
-    public async Task EmptyMetabolitesSolutionProducesNoChemicals()
-    {
-        // Even if the bloodstream exists, the metabolites solution is created lazily and
-        // stays empty by default. The analyzer must handle that gracefully.
-        var mob = await SpawnHumanoid();
-
-        await Server.WaitAssertion(() =>
-        {
-            // The bloodstream has been initialized because the mob spawned; make sure the
-            // metabolites solution is present but empty before we ask the analyzer.
-            var bloodstream = SEntMan.GetComponent<BloodstreamComponent>(mob);
-            Assert.That(_solutionContainer.TryGetSolution(mob, bloodstream.MetabolitesSolutionName,
-                    out var solutionEnt, out _), Is.True);
-            Assert.That(solutionEnt!.Value.Comp.Solution.Contents, Is.Empty);
-
-            var report = _chemicals.TryBuildReport(mob);
-            Assert.That(report, Is.Null,
-                "an empty metabolites solution must produce a null report");
-
-            var state = _healthAnalyzer.GetHealthAnalyzerUiState(mob, true);
-            Assert.That(state.Chemicals, Is.Null);
         });
     }
 }
