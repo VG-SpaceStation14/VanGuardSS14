@@ -352,6 +352,9 @@ namespace Content.Server.Database
         public int Slot { get; set; }
         [Column("char_name")] public string CharacterName { get; set; } = null!;
         public string FlavorText { get; set; } = null!;
+        // VG-Tweak Start: character headshots
+        [Column("headshot_url")] public string? HeadshotUrl { get; set; }
+        // VG-Tweak End
         public int Age { get; set; }
         public string Sex { get; set; } = null!;
         public string? Voice { get; set; } = null!; // If null, the voice gets defaulted to the sex associated value

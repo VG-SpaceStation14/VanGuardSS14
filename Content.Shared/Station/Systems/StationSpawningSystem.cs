@@ -23,6 +23,9 @@ using Content.Shared.Storage.EntitySystems;
 // VG-Tweak Start: normalize round-start identity placement after job specials.
 using Content.Shared._VanGuard.Loadouts;
 // VG-Tweak End
+// VG-Tweak Start: character headshots
+using Content.Shared._VanGuard.CharacterHeadshot;
+// VG-Tweak End
 using JetBrains.Annotations;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
@@ -424,6 +427,14 @@ public sealed partial class StationSpawningSystem : EntitySystem
         // after all starting equipment and job specials have been applied.
         var finalizedEv = new StartingEquipmentFinalizedEvent(entity.Value, loadout);
         RaiseLocalEvent(entity.Value, ref finalizedEv, broadcast: true);
+        // VG-Tweak End
+
+        // VG-Tweak Start: character headshots
+        if (profile != null)
+        {
+            var profileAppliedEv = new CharacterProfileAppliedEvent(entity.Value, profile);
+            RaiseLocalEvent(entity.Value, ref profileAppliedEv, broadcast: true);
+        }
         // VG-Tweak End
 
         _identity.QueueIdentityUpdate(entity.Value);

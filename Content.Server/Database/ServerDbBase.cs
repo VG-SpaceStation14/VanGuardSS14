@@ -577,6 +577,11 @@ namespace Content.Server.Database
 
             profile.CharacterName = humanoid.Name;
             profile.FlavorText = humanoid.FlavorText;
+            // VG-Tweak Start: character headshots
+            profile.HeadshotUrl = string.IsNullOrWhiteSpace(humanoid.HeadshotUrl)
+                ? null
+                : humanoid.HeadshotUrl;
+            // VG-Tweak End
             profile.Species = humanoid.Species;
             profile.TTSVoice = humanoid.TTSVoice; // Corvax-TTS
             // VG-Tweak Start: the selected profile id is server-owned.  The

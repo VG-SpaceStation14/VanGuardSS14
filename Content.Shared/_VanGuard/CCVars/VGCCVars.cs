@@ -155,4 +155,32 @@ public sealed class VGCCVars
     /// </summary>
     public static readonly CVarDef<float> MobStateSoftcritCrawlMultiplier =
         CVarDef.Create("vg.mobstate.softcrit_crawl_multiplier", 0.5f, CVar.SERVER);
+
+    /*
+     * Character headshots
+     */
+
+    /// <summary>
+    ///     Enables the character headshot field and headshot card.
+    /// </summary>
+    public static readonly CVarDef<bool> CharacterHeadshotEnabled =
+        CVarDef.Create("vg.character.headshot_enabled", true, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>
+    ///     Comma-separated exact hosts from which headshots may be loaded.
+    /// </summary>
+    public static readonly CVarDef<string> CharacterHeadshotAllowedHosts =
+        CVarDef.Create("vg.character.headshot_allowed_hosts", "i.pinimg.com", CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>
+    ///     Rate limit period for headshot preview and card requests.
+    /// </summary>
+    public static readonly CVarDef<float> CharacterHeadshotRateLimitPeriod =
+        CVarDef.Create("vg.character.headshot_rate_limit_period", 5f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Number of headshot preview and card requests allowed per rate limit period.
+    /// </summary>
+    public static readonly CVarDef<int> CharacterHeadshotRateLimitCount =
+        CVarDef.Create("vg.character.headshot_rate_limit_count", 10, CVar.SERVERONLY);
 }

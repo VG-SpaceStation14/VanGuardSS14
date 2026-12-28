@@ -12,6 +12,9 @@ using Content.Shared.Preferences.Loadouts;
 using Content.Shared.Roles;
 using Content.Shared.Speech.Components;
 using Content.Shared.Traits;
+// VG-Tweak Start: character headshots
+using Content.Shared._VanGuard.CharacterHeadshot;
+// VG-Tweak End
 using Content.Shared._VanGuard.Language;
 using Robust.Shared.Collections;
 using Robust.Shared.Configuration;
@@ -80,6 +83,15 @@ namespace Content.Shared.Preferences
         /// </summary>
         [DataField]
         public string FlavorText { get; set; } = string.Empty;
+
+        // VG-Tweak Start: character headshots
+        /// <summary>
+        /// Source URL for the character's headshot. The image itself is cached by the server
+        /// and never stored in the profile.
+        /// </summary>
+        [DataField]
+        public string HeadshotUrl { get; set; } = string.Empty;
+        // VG-Tweak End
 
         /// <summary>
         /// Associated <see cref="SpeciesPrototype"/> for this profile.
@@ -230,6 +242,9 @@ namespace Content.Shared.Preferences
             // VG-Tweak End
             // VG-Tweak Start: voice profile
             TTSProfile = other.TTSProfile;
+            // VG-Tweak End
+            // VG-Tweak Start: character headshots
+            HeadshotUrl = other.HeadshotUrl;
             // VG-Tweak End
         }
 
@@ -470,6 +485,13 @@ namespace Content.Shared.Preferences
         {
             return new(this) { FlavorText = flavorText };
         }
+
+        // VG-Tweak Start: character headshots
+        public HumanoidCharacterProfile WithHeadshotUrl(string headshotUrl)
+        {
+            return new(this) { HeadshotUrl = headshotUrl };
+        }
+        // VG-Tweak End
 
         public HumanoidCharacterProfile WithAge(int age)
         {
@@ -730,6 +752,9 @@ namespace Content.Shared.Preferences
             if (!_traitPreferences.SequenceEqual(other._traitPreferences)) return false;
             if (!Loadouts.SequenceEqual(other.Loadouts)) return false;
             if (FlavorText != other.FlavorText) return false;
+            // VG-Tweak Start: character headshots
+            if (HeadshotUrl != other.HeadshotUrl) return false;
+            // VG-Tweak End
             if (TTSVoice != other.TTSVoice) return false; // Corvax-TTS
             // VG-Tweak Start: voice profile selection
             if (TTSProfile != other.TTSProfile) return false;
@@ -853,6 +878,12 @@ namespace Content.Shared.Preferences
                 flavortext = FormattedMessage.RemoveMarkupOrThrow(FlavorText);
             }
 
+            // VG-Tweak Start: character headshots
+            var headshotUrl = CharacterHeadshotUrl.TryNormalize(HeadshotUrl, out var normalizedHeadshotUrl)
+                ? normalizedHeadshotUrl
+                : string.Empty;
+            // VG-Tweak End
+
             var appearance = HumanoidCharacterAppearance.EnsureValid(Appearance, Species, Sex, sponsorPrototypes);
 
             var prefsUnavailableMode = PreferenceUnavailable switch
@@ -901,6 +932,9 @@ namespace Content.Shared.Preferences
 
             Name = name;
             FlavorText = flavortext;
+            // VG-Tweak Start: character headshots
+            HeadshotUrl = headshotUrl;
+            // VG-Tweak End
             Age = age;
             Sex = sex;
             Voice = voice;
@@ -1095,6 +1129,9 @@ namespace Content.Shared.Preferences
             hashCode.Add(_loadouts);
             hashCode.Add(Name);
             hashCode.Add(FlavorText);
+            // VG-Tweak Start: character headshots
+            hashCode.Add(HeadshotUrl);
+            // VG-Tweak End
             hashCode.Add(Species);
             hashCode.Add(Age);
             hashCode.Add((int)Sex);
