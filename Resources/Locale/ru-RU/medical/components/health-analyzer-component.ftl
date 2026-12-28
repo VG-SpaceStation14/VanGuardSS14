@@ -24,3 +24,8 @@ health-analyzer-window-scan-mode-active = АКТИВЕН
 health-analyzer-window-scan-mode-inactive = НЕАКТИВЕН
 
 health-analyzer-popup-scan-target = { CAPITALIZE($user) } пытается просканировать вас!
+
+# VG-Tweak Start: химический состав организма
+health-analyzer-window-chemicals-title = Химические вещества:
+health-analyzer-window-chemicals-entry = { $reagent }: { $amount } ед.
+# VG-Tweak End

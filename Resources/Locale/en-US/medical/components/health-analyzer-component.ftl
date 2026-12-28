@@ -24,3 +24,8 @@ health-analyzer-window-scan-mode-active = Active
 health-analyzer-window-scan-mode-inactive = Inactive
 
 health-analyzer-popup-scan-target = {CAPITALIZE(THE($user))} is trying to scan you!
+
+# VG-Tweak Start: chemical composition of the bloodstream
+health-analyzer-window-chemicals-title = Chemicals:
+health-analyzer-window-chemicals-entry = {$reagent}: {$quantity}u
+# VG-Tweak End

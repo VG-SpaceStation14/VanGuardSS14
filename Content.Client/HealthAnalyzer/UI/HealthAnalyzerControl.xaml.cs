@@ -7,9 +7,11 @@ using Content.Shared.Atmos;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
-// VG-Tweak Start: anatomical damage doll
+// VG-Tweak Start: anatomical damage doll and chemical composition
 using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared._VanGuard.Medicine.Reagents;
 using Content.Shared.Body;
+using Content.Shared.Chemistry.Reagent;
 using Content.Client._VanGuard.Medicine.Anatomy;
 // VG-Tweak End
 using Content.Shared.FixedPoint;
@@ -64,6 +66,9 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
         // VG-Tweak End
         if (!float.IsNaN(state.Temperature))
             PopulateTemperature(state.TargetEntity, state.Temperature);
+        // VG-Tweak Start: chemical composition of the bloodstream
+        PopulateChemicals(state.Chemicals);
+        // VG-Tweak End
     }
 
     /// <summary>
@@ -245,6 +250,44 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
             ? $"{temperature - Atmospherics.T0C:F1} °C ({temperature:F1} K)"
             : Loc.GetString("health-analyzer-window-entity-unknown-temperature-text");
     }
+
+    // VG-Tweak Start: chemical composition of the bloodstream
+    /// <summary>
+    ///     Render the reagent list sent by the server. Reagents are localized via their
+    ///     prototype; an empty list means the analyzer never reported anything and the
+    ///     section is hidden.
+    /// </summary>
+    private void PopulateChemicals(List<ReagentStatus>? chemicals)
+    {
+        ChemicalsContainer.RemoveAllChildren();
+
+        if (chemicals == null || chemicals.Count == 0)
+        {
+            ChemicalsContainer.Visible = false;
+            ChemicalsDivider.Visible = false;
+            return;
+        }
+
+        ChemicalsContainer.Visible = true;
+        ChemicalsDivider.Visible = true;
+
+        ChemicalsContainer.AddChild(new Label
+        {
+            Text = Loc.GetString("health-analyzer-window-chemicals-title"),
+        });
+
+        foreach (var entry in chemicals)
+        {
+            var localized = Loc.GetString("health-analyzer-window-chemicals-entry",
+                ("reagent", _prototypes.TryIndex<ReagentPrototype>(entry.Reagent, out var proto)
+                    ? proto.LocalizedName
+                    : entry.Reagent),
+                ("quantity", entry.Quantity));
+
+            ChemicalsContainer.AddChild(new Label { Text = localized });
+        }
+    }
+    // VG-Tweak End
 
     private static string GetStatus(MobState mobState)
     {
