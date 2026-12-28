@@ -54,4 +54,3 @@ tts-voice-profile-error-storage = Could not read or save voice data.
 tts-voice-profile-error-sex-mismatch = The voice does not match the selected character sex.
 tts-voice-profile-error-personal = Personal voice not found. Regenerate it.
 tts-voice-profile-error-preset = Saved preset not found.
-tts-voice-profile-error-voice-type = This voice type is not available for the character.

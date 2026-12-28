@@ -11,8 +11,6 @@ namespace Content.Server._VanGuard.VoiceProfiles;
 /// </summary>
 public static class VoiceProfileNameGenerator
 {
-    public const string PresetBaseName = "Голос";
-
     private static readonly string[] Names =
     {
         "Бархат ночи", "Свет зари", "Шёпот ветра", "Тень луны", "Бриз моря",

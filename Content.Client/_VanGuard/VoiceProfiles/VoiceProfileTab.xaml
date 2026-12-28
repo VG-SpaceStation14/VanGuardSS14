@@ -66,13 +66,6 @@
             <BoxContainer Name="SavedSection" Orientation="Vertical" SeparationOverride="4" HorizontalExpand="True" Visible="False">
                 <Label Text="{Loc 'humanoid-profile-editor-voice-panel-presets'}" StyleClasses="LabelHeading" />
                 <Label Name="SlotsCountLabel" StyleClasses="vg-muted" />
-                <BoxContainer Name="VoiceTypeRow" Orientation="Vertical" SeparationOverride="2">
-                    <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
-                        <Label Text="{Loc 'tts-voice-profile-voice-type'}" HorizontalExpand="True" />
-                        <Label Name="VoiceTypeValueLabel" StyleClasses="vg-muted" />
-                    </BoxContainer>
-                    <Slider Name="VoiceTypeSlider" MinValue="1" MaxValue="1" Step="1" HorizontalExpand="True" />
-                </BoxContainer>
                 <Button Name="SaveCurrentButton" Text="{Loc 'humanoid-profile-editor-voice-panel-save-current'}" />
                 <RichTextLabel Name="SaveCurrentHint" Visible="False" />
                 <BoxContainer Name="SlotsContainer" Orientation="Vertical" SeparationOverride="4" />
@@ -100,6 +93,13 @@
                     <Label Text="{Loc 'humanoid-profile-editor-voice-panel-fine-tuning'}" StyleClasses="LabelHeading" />
                     <Label Name="FineTuneTarget" StyleClasses="vg-muted" />
                     <RichTextLabel Name="FineTuneHint" />
+                    <BoxContainer Name="VoiceTypeRow" Orientation="Vertical" SeparationOverride="2">
+                        <BoxContainer Orientation="Horizontal" HorizontalExpand="True">
+                            <Label Text="{Loc 'tts-voice-profile-voice-type'}" HorizontalExpand="True" />
+                            <Label Name="VoiceTypeValueLabel" StyleClasses="vg-muted" />
+                        </BoxContainer>
+                        <Slider Name="VoiceTypeSlider" MinValue="1" MaxValue="1" Step="1" HorizontalExpand="True" />
+                    </BoxContainer>
                     <BoxContainer Orientation="Vertical">
                         <Label Name="PitchLabel" />
                         <Slider Name="PitchSlider" MinValue="-3" MaxValue="3" Step="0.5" HorizontalExpand="True" />

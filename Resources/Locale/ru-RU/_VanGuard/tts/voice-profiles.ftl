@@ -54,4 +54,3 @@ tts-voice-profile-error-storage = Не удалось прочитать или 
 tts-voice-profile-error-sex-mismatch = Голос не подходит выбранному полу персонажа.
 tts-voice-profile-error-personal = Личный голос не найден. Перегенерируйте его.
 tts-voice-profile-error-preset = Сохранённый пресет не найден.
-tts-voice-profile-error-voice-type = Этот тип голоса недоступен для персонажа.

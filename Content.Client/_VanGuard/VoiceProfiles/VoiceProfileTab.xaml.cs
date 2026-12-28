@@ -35,7 +35,7 @@ public sealed partial class VoiceProfileTab : Control
     private bool _pending;
     private bool _updatingTuning;
     private string _selectedSex = string.Empty;
-    private readonly List<VoiceProfileLegacyVoiceType> _presetVoiceTypes = new();
+    private readonly List<VoiceProfileLegacyVoiceType> _voiceTypes = new();
     private string _selectedLegacyVoiceId = string.Empty;
     private bool _updatingVoiceType;
     private DateTime? _cooldownUntil;
@@ -169,15 +169,14 @@ public sealed partial class VoiceProfileTab : Control
         var hasPersonal = _state?.Personal != null;
         RandomizeButton.Disabled = _pending || CooldownActive || !hasPersonal;
         PreviewCurrentButton.Disabled = _pending || !hasPersonal || !Enabled;
-        UpdatePresetVoiceTypes();
-        SaveCurrentButton.Disabled = _pending || !CanSavePreset || string.IsNullOrEmpty(_selectedLegacyVoiceId);
+        SaveCurrentButton.Disabled = _pending || !CanSavePreset;
         UpdateSexControls();
     }
 
-    private void UpdatePresetVoiceTypes()
+    private void UpdateVoiceTypeControls()
     {
         var previousSelection = _selectedLegacyVoiceId;
-        _presetVoiceTypes.Clear();
+        _voiceTypes.Clear();
 
         var personal = _state?.Personal;
         var sex = personal?.Recipe.Sex;
@@ -194,11 +193,11 @@ public sealed partial class VoiceProfileTab : Control
                 if (_profile != null && !HumanoidCharacterProfile.CanHaveVoice(proto, _profile.Voice))
                     continue;
 
-                _presetVoiceTypes.Add(type);
+                _voiceTypes.Add(type);
             }
         }
 
-        if (_presetVoiceTypes.Count == 0)
+        if (_voiceTypes.Count == 0)
         {
             _selectedLegacyVoiceId = string.Empty;
             _updatingVoiceType = true;
@@ -221,25 +220,25 @@ public sealed partial class VoiceProfileTab : Control
             return;
         }
 
-        var selected = _presetVoiceTypes.FirstOrDefault(type => type.Id == previousSelection);
+        var selected = _voiceTypes.FirstOrDefault(type => type.Id == previousSelection);
         if (selected.Id == null)
         {
-            selected = _presetVoiceTypes
+            selected = _voiceTypes
                 .Where(type => type.BaseSpeaker == personal!.Recipe.BaseSpeaker)
                 .OrderBy(type => MathF.Abs(type.PitchSemitones - personal!.Recipe.PitchSemitones))
                 .FirstOrDefault();
         }
         if (selected.Id == null)
-            selected = _presetVoiceTypes[0];
+            selected = _voiceTypes[0];
 
         _selectedLegacyVoiceId = selected.Id;
-        var index = _presetVoiceTypes.IndexOf(selected);
+        var index = _voiceTypes.IndexOf(selected);
 
         _updatingVoiceType = true;
         try
         {
             VoiceTypeSlider.MinValue = 1;
-            VoiceTypeSlider.MaxValue = _presetVoiceTypes.Count;
+            VoiceTypeSlider.MaxValue = _voiceTypes.Count;
             VoiceTypeSlider.SetValueWithoutEvent(index + 1);
         }
         finally
@@ -250,7 +249,7 @@ public sealed partial class VoiceProfileTab : Control
         VoiceTypeValueLabel.Text = Loc.GetString(
             "tts-voice-profile-voice-type-value",
             ("value", index + 1),
-            ("count", _presetVoiceTypes.Count));
+            ("count", _voiceTypes.Count));
         VoiceTypeSlider.Disabled = _pending;
     }
 
@@ -260,15 +259,25 @@ public sealed partial class VoiceProfileTab : Control
             return;
 
         var index = (int) VoiceTypeSlider.Value - 1;
-        if (index < 0 || index >= _presetVoiceTypes.Count)
+        if (index < 0 || index >= _voiceTypes.Count)
             return;
 
-        _selectedLegacyVoiceId = _presetVoiceTypes[index].Id;
+        _selectedLegacyVoiceId = _voiceTypes[index].Id;
         VoiceTypeValueLabel.Text = Loc.GetString(
             "tts-voice-profile-voice-type-value",
             ("value", index + 1),
-            ("count", _presetVoiceTypes.Count));
-        SaveCurrentButton.Disabled = _pending || !CanSavePreset || string.IsNullOrEmpty(_selectedLegacyVoiceId);
+            ("count", _voiceTypes.Count));
+
+        _updatingTuning = true;
+        try
+        {
+            PitchSlider.SetValueWithoutEvent(_voiceTypes[index].PitchSemitones);
+        }
+        finally
+        {
+            _updatingTuning = false;
+        }
+        UpdateTuningLabels();
     }
 
     private void UpdateSexControls()
@@ -561,12 +570,11 @@ public sealed partial class VoiceProfileTab : Control
 
     private void SaveCurrent()
     {
-        if (_pending || !CanSavePreset || string.IsNullOrEmpty(_selectedLegacyVoiceId))
+        if (_pending || !CanSavePreset)
             return;
 
-        var legacyVoiceId = _selectedLegacyVoiceId;
         BeginPending();
-        _profiles.SavePreset(legacyVoiceId);
+        _profiles.SavePreset();
     }
 
     private void BeginPending()
@@ -598,6 +606,7 @@ public sealed partial class VoiceProfileTab : Control
             FineTuneTarget.Text = string.Empty;
             FineTuneHint.Text = Loc.GetString("tts-voice-profile-fine-tune-hint");
             SetTuningEnabled(false);
+            UpdateVoiceTypeControls();
             return;
         }
 
@@ -620,6 +629,7 @@ public sealed partial class VoiceProfileTab : Control
 
         SetTuningEnabled(!_pending);
         UpdateTuningLabels();
+        UpdateVoiceTypeControls();
     }
 
     private void SetTuningEnabled(bool enabled)
@@ -652,10 +662,13 @@ public sealed partial class VoiceProfileTab : Control
         if (personal == null || _state?.FineTuning != true || _pending)
             return;
 
+        if (!VoiceProfileLegacyVoiceTypes.TryGet(_selectedLegacyVoiceId, out var legacyType))
+            return;
+
         var recipe = new VoiceProfileRecipeData
         {
-            BaseSpeaker = personal.Recipe.BaseSpeaker,
-            Sex = personal.Recipe.Sex,
+            BaseSpeaker = legacyType.BaseSpeaker,
+            Sex = legacyType.Sex,
             PitchSemitones = PitchSlider.Value,
             Tempo = TempoSlider.Value,
             WarmthDb = WarmthSlider.Value,
@@ -691,7 +704,6 @@ public sealed partial class VoiceProfileTab : Control
             VoiceProfileError.SexMismatch => "tts-voice-profile-error-sex-mismatch",
             VoiceProfileError.PersonalNotFound => "tts-voice-profile-error-personal",
             VoiceProfileError.PresetNotFound => "tts-voice-profile-error-preset",
-            VoiceProfileError.InvalidVoiceType => "tts-voice-profile-error-voice-type",
             _ => "tts-voice-profile-error-unavailable",
         });
     }

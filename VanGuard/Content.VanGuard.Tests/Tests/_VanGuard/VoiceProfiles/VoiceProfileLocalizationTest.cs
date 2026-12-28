@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Reflection;
+using System.Linq;
 using System.Threading.Tasks;
 using Content.Client._VanGuard.VoiceProfiles;
 using Content.Client.Lobby.UI;
@@ -37,7 +38,6 @@ public sealed class VoiceProfileLocalizationTest : GameTest
                 "humanoid-profile-editor-randomize-voice-button",
                 "tts-voice-profile-voice-type",
                 "tts-voice-profile-voice-type-value",
-                "tts-voice-profile-error-voice-type",
                 "tts-voice-profile-status-saved",
                 "tts-voice-profile-personal-details",
                 "tts-voice-profile-preview",
@@ -233,6 +233,7 @@ public sealed class VoiceProfileLocalizationTest : GameTest
             ApplyState(tab, new VoiceProfileStateEvent
             {
                 Enabled = true,
+                FineTuning = true,
                 MaxSlots = 2,
                 UsedSlots = 0,
                 Personal = Personal("Личный голос", "pv_test", voiceSex),
@@ -246,6 +247,17 @@ public sealed class VoiceProfileLocalizationTest : GameTest
                 Assert.That(tab.FindControl<Label>("VoiceTypeValueLabel").Text,
                     Does.EndWith($"/ {expectedMax}"));
             });
+
+            var typeRow = (Control?) tab.FindControl<Control>("VoiceTypeRow");
+            var insideTuning = false;
+            while (typeRow != null)
+            {
+                if (typeRow.Name == "SponsorPanel")
+                    insideTuning = true;
+                typeRow = typeRow.Parent;
+            }
+
+            Assert.That(insideTuning, Is.True, "the voice type belongs to fine tuning, not the preset header");
         }
     }
 
@@ -262,6 +274,7 @@ public sealed class VoiceProfileLocalizationTest : GameTest
             ApplyState(tab, new VoiceProfileStateEvent
             {
                 Enabled = true,
+                FineTuning = true,
                 MaxSlots = 2,
                 UsedSlots = 0,
                 Personal = Personal("Личный голос", "pv_test", "Male"),
@@ -270,10 +283,20 @@ public sealed class VoiceProfileLocalizationTest : GameTest
             var slider = tab.FindControl<Slider>("VoiceTypeSlider");
             slider.Value = 7;
             Assert.That(tab.FindControl<Label>("VoiceTypeValueLabel").Text, Does.StartWith("7 /"));
+            var pitchSlider = tab.FindControl<Slider>("PitchSlider");
+            var legacyPitch = VoiceProfileLegacyVoiceTypes.ForSex("Male").ElementAt(6).PitchSemitones;
+            var snappedPitch = pitchSlider.MinValue +
+                MathF.Round((legacyPitch - pitchSlider.MinValue) / pitchSlider.Step) * pitchSlider.Step;
+            Assert.That(pitchSlider.Value, Is.EqualTo(snappedPitch),
+                "choosing a legacy type must stage its pitch with the tuning controls");
 
-            // The character editor refreshes the tab when profile controls change.
-            // That must not snap the chosen preset type back to the current voice.
-            tab.UpdateProfile(profile);
+            // The character editor refreshes the tuning controls when profile
+            // controls change. That must not snap the chosen type back.
+            var updateTuning = typeof(VoiceProfileTab).GetMethod(
+                "UpdateTuning",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.That(updateTuning, Is.Not.Null);
+            updateTuning!.Invoke(tab, null);
             Assert.That(slider.Value, Is.EqualTo(7));
             Assert.That(tab.FindControl<Label>("VoiceTypeValueLabel").Text, Does.StartWith("7 /"));
         });
