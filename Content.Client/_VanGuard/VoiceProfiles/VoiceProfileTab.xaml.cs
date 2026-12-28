@@ -31,6 +31,7 @@ public sealed partial class VoiceProfileTab : Control
 
     private bool _pending;
     private bool _updatingTuning;
+    private string _selectedSex = string.Empty;
     private DateTime? _cooldownUntil;
 
     public VoiceProfileTab()
@@ -41,6 +42,8 @@ public sealed partial class VoiceProfileTab : Control
 
         PreviewCurrentButton.OnPressed += _ => PreviewCurrent();
         RandomizeButton.OnPressed += _ => Randomize();
+        VoiceMaleButton.OnPressed += _ => OnSexSelected("Male");
+        VoiceFemaleButton.OnPressed += _ => OnSexSelected("Female");
         SaveCurrentButton.OnPressed += _ => SaveCurrent();
 
         PitchSlider.OnValueChanged += _ => OnSliderChanged();
@@ -88,6 +91,7 @@ public sealed partial class VoiceProfileTab : Control
     {
         _pending = false;
         _state = state;
+        _selectedSex = state.Personal?.Recipe.Sex ?? string.Empty;
         _cooldownUntil = state.CooldownSeconds > 0
             ? DateTime.UtcNow.AddSeconds(state.CooldownSeconds)
             : null;
@@ -159,11 +163,48 @@ public sealed partial class VoiceProfileTab : Control
         RandomizeButton.Disabled = _pending || CooldownActive || !hasPersonal;
         PreviewCurrentButton.Disabled = _pending || !hasPersonal || !Enabled;
         SaveCurrentButton.Disabled = _pending || !CanSavePreset;
+        UpdateSexControls();
+    }
+
+    private void UpdateSexControls()
+    {
+        var allowedMale = IsSexAllowed("Male");
+        var allowedFemale = IsSexAllowed("Female");
+        var busy = _pending || _state?.Personal == null;
+
+        VoiceMaleButton.Pressed = _selectedSex == "Male";
+        VoiceFemaleButton.Pressed = _selectedSex == "Female";
+        VoiceMaleButton.Disabled = busy || !allowedMale;
+        VoiceFemaleButton.Disabled = busy || !allowedFemale;
+
+        SetSexButtonActive(VoiceMaleButton, _selectedSex == "Male" && allowedMale);
+        SetSexButtonActive(VoiceFemaleButton, _selectedSex == "Female" && allowedFemale);
+    }
+
+    private static void SetSexButtonActive(Button button, bool active)
+    {
+        button.RemoveStyleClass(VgStyleClass.PrimaryButton);
+        if (active)
+            button.AddStyleClass(VgStyleClass.PrimaryButton);
+    }
+
+    private void OnSexSelected(string sex)
+    {
+        if (_pending || !IsSexAllowed(sex) || _state?.Personal == null || _selectedSex == sex)
+        {
+            UpdateSexControls();
+            return;
+        }
+
+        _selectedSex = sex;
+        UpdateSexControls();
+        BeginPending();
+        _profiles.Randomize(sex);
     }
 
     private void UpdateCooldown()
     {
-        if (_state == null)
+        if (_state == null || _pending)
             return;
 
         if (_cooldownUntil is { } until)
@@ -171,7 +212,7 @@ public sealed partial class VoiceProfileTab : Control
             var remaining = (int) Math.Ceiling((until - DateTime.UtcNow).TotalSeconds);
             if (remaining > 0)
             {
-                VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-cooldown", ("seconds", remaining));
+                SetVoiceState(Loc.GetString("tts-voice-profile-cooldown", ("seconds", remaining)));
                 UpdateGenerationControls();
                 return;
             }
@@ -179,10 +220,16 @@ public sealed partial class VoiceProfileTab : Control
             _cooldownUntil = null;
         }
 
-        VoiceStateLabel.Text = !Enabled
+        SetVoiceState(!Enabled
             ? Loc.GetString("tts-voice-profile-status-disabled")
-            : Loc.GetString("tts-voice-profile-ready");
+            : string.Empty);
         UpdateGenerationControls();
+    }
+
+    private void SetVoiceState(string text)
+    {
+        VoiceStateLabel.Text = text;
+        VoiceStateLabel.Visible = !string.IsNullOrEmpty(text);
     }
 
     private void BuildCards()
@@ -377,7 +424,7 @@ public sealed partial class VoiceProfileTab : Control
             return;
 
         BeginPending();
-        _profiles.Randomize();
+        _profiles.Randomize(string.IsNullOrEmpty(_selectedSex) ? null : _selectedSex);
     }
 
     private void ApplyPreset(int slot)
@@ -419,7 +466,7 @@ public sealed partial class VoiceProfileTab : Control
     private void BeginPending()
     {
         _pending = true;
-        VoiceStateLabel.Text = Loc.GetString("tts-voice-profile-working");
+        SetVoiceState(Loc.GetString("tts-voice-profile-working"));
         BuildCards();
         UpdateGenerationControls();
         UpdateTuning();

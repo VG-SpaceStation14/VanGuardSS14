@@ -12,6 +12,14 @@
         VerticalAlignment="Center"
         Scale="0.3 0.3"
         ToolTip="{Loc 'humanoid-profile-editor-randomizer-lock-tooltip'}"/>
+    <!-- VG-Tweak Start: optional parameter icon keeps the voice row visually distinct. -->
+    <TextureRect Name="ParameterIcon"
+                 Visible="False"
+                 SetSize="16 16"
+                 Stretch="KeepAspectCentered"
+                 VerticalAlignment="Center"
+                 Margin="0 0 4 0"/>
+    <!-- VG-Tweak End -->
     <Label Name="LockName"/>
 
 </BoxContainer>

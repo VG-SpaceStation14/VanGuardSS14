@@ -24,8 +24,8 @@ public sealed partial class VoiceProfileClientSystem : EntitySystem
     public void RequestState()
         => RaiseNetworkEvent(new RequestVoiceProfileStateEvent());
 
-    public void Randomize()
-        => RaiseNetworkEvent(new RandomizeVoiceProfileEvent());
+    public void Randomize(string? sex = null)
+        => RaiseNetworkEvent(new RandomizeVoiceProfileEvent { Sex = sex ?? string.Empty });
 
     public void Configure(VoiceProfileRecipeData recipe)
         => RaiseNetworkEvent(new ConfigureVoiceProfileEvent { Recipe = recipe });

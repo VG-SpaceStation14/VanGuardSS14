@@ -299,13 +299,33 @@ public sealed partial class VoiceProfileSystem : EntitySystem
     // VG-Tweak Start: testable core operations.  Network handlers take the
     // selected character slot from server preferences; tests can pass the same
     // slot directly without synthesizing client network events.
-    internal async Task<VoiceProfileError> RandomizePersonalForUserAsync(NetUserId userId, int slot)
+    internal async Task<VoiceProfileError> RandomizePersonalForUserAsync(
+        NetUserId userId,
+        int slot,
+        string? requestedSex = null)
     {
         var data = await LoadAccountAsync(userId);
         if (GetCooldownSeconds(data) > 0)
             return VoiceProfileError.Cooldown;
 
-        var result = await _voices.EnsurePersonalVoiceAsync(userId, slot, forceRegenerate: true);
+        if (!string.IsNullOrWhiteSpace(requestedSex))
+        {
+            if (requestedSex is not ("Male" or "Female"))
+                return VoiceProfileError.InvalidRecipe;
+
+            var character = await _db.GetVoiceProfileForCharacterAsync(userId, slot);
+            if (character == null)
+                return VoiceProfileError.PersonalNotFound;
+
+            if (!VoiceProfilePolicy.CanGenerateSex(ParseSex(character.Sex), requestedSex))
+                return VoiceProfileError.SexMismatch;
+        }
+
+        var result = await _voices.EnsurePersonalVoiceAsync(
+            userId,
+            slot,
+            forceRegenerate: true,
+            requestedVoiceSex: string.IsNullOrWhiteSpace(requestedSex) ? null : requestedSex);
         if (result == null)
             return VoiceProfileError.PersonalNotFound;
 
@@ -470,7 +490,10 @@ public sealed partial class VoiceProfileSystem : EntitySystem
             if (!TryGetSelected(userId, out var slot, out _))
                 return;
 
-            var error = await RandomizePersonalForUserAsync(userId, slot);
+            var error = await RandomizePersonalForUserAsync(
+                userId,
+                slot,
+                string.IsNullOrWhiteSpace(ev.Sex) ? null : ev.Sex);
             var data = await LoadAccountAsync(userId);
             await SendStateAsync(session, data, error);
         });

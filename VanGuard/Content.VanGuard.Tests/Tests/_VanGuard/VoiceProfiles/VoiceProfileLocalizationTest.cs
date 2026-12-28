@@ -3,6 +3,7 @@ using System;
 using System.Reflection;
 using System.Threading.Tasks;
 using Content.Client._VanGuard.VoiceProfiles;
+using Content.Client.Lobby.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._VanGuard.VoiceProfiles;
 using Content.Shared.Humanoid;
@@ -31,6 +32,7 @@ public sealed class VoiceProfileLocalizationTest : GameTest
                 "humanoid-profile-editor-voice-panel-sponsor-closed-title",
                 "humanoid-profile-editor-voice-panel-sponsor-closed-description",
                 "humanoid-profile-editor-voice-panel-fine-tuning",
+                "humanoid-profile-editor-randomize-voice-button",
                 "tts-voice-profile-status-saved",
                 "tts-voice-profile-personal-details",
                 "tts-voice-profile-preview",
@@ -198,6 +200,70 @@ public sealed class VoiceProfileLocalizationTest : GameTest
         }
 
         return null;
+    }
+
+    [Test]
+    public async Task VoiceSexSwitchesFollowCharacterSexAndCurrentVoice()
+    {
+        await Client.WaitPost(() =>
+        {
+            AssertSwitches(Sex.Male, "Male", maleEnabled: true, femaleEnabled: false);
+            AssertSwitches(Sex.Female, "Female", maleEnabled: false, femaleEnabled: true);
+            AssertSwitches(Sex.Unsexed, "Male", maleEnabled: true, femaleEnabled: true);
+            AssertSwitches(Sex.Unsexed, "Female", maleEnabled: true, femaleEnabled: true);
+        });
+
+        void AssertSwitches(Sex characterSex, string voiceSex, bool maleEnabled, bool femaleEnabled)
+        {
+            using var tab = new VoiceProfileTab();
+            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Aidar" }.WithSex(characterSex));
+            ApplyState(tab, new VoiceProfileStateEvent
+            {
+                Enabled = true,
+                MaxSlots = 0,
+                Personal = Personal("Личный голос", "pv_test", voiceSex),
+            });
+
+            var male = tab.FindControl<Button>("VoiceMaleButton");
+            var female = tab.FindControl<Button>("VoiceFemaleButton");
+            Assert.Multiple(() =>
+            {
+                Assert.That(male.Disabled, Is.EqualTo(!maleEnabled));
+                Assert.That(female.Disabled, Is.EqualTo(!femaleEnabled));
+                Assert.That(male.Pressed, Is.EqualTo(voiceSex == "Male"));
+                Assert.That(female.Pressed, Is.EqualTo(voiceSex == "Female"));
+                Assert.That(male.StyleClasses.Contains("vg-primary"), Is.EqualTo(voiceSex == "Male" && maleEnabled));
+                Assert.That(female.StyleClasses.Contains("vg-primary"), Is.EqualTo(voiceSex == "Female" && femaleEnabled));
+            });
+        }
+    }
+
+    [Test]
+    public async Task VoiceRandomizerParameterCanBeLockedAndCarriesTheWaveIcon()
+    {
+        await Client.WaitPost(() =>
+        {
+            var button = new RandomizeLockButton
+            {
+                For = HumanoidCharacterProfile.RandomizeCfg.Voice,
+                IconPath = "/Textures/_VanGuard/Interface/TTS/voice-wave.svg.96dpi.png",
+            };
+
+            Assert.That(HumanoidCharacterProfile.RandomizeConfigAll.HasFlag(HumanoidCharacterProfile.RandomizeCfg.Voice),
+                Is.True, "the Voice parameter must participate by default");
+            Assert.That(RandomizeLockButton.RandomizeCfg.HasFlag(HumanoidCharacterProfile.RandomizeCfg.Voice),
+                Is.True);
+            Assert.That(button.FindControl<TextureRect>("ParameterIcon").Visible, Is.True);
+
+            var toggle = typeof(RandomizeLockButton).GetMethod("HandleToggle", BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.That(toggle, Is.Not.Null);
+            toggle!.Invoke(button, new object[] { true });
+            Assert.That(RandomizeLockButton.RandomizeCfg.HasFlag(HumanoidCharacterProfile.RandomizeCfg.Voice),
+                Is.False, "locking the Voice parameter must exclude it from general randomization");
+            toggle.Invoke(button, new object[] { false });
+            Assert.That(RandomizeLockButton.RandomizeCfg.HasFlag(HumanoidCharacterProfile.RandomizeCfg.Voice),
+                Is.True);
+        });
     }
 
     private static VoiceProfilePersonalData Personal(string name, string voiceId, string sex)

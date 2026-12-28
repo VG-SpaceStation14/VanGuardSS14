@@ -278,6 +278,9 @@ namespace Content.Shared.Preferences
             Eyes = 1 << 5,
             Skin = 1 << 6,
             Markings = 1 << 7,
+            // VG-Tweak Start: explicit voice participation in character randomization
+            Voice = 1 << 8,
+            // VG-Tweak End
         }
 
         /// <summary>
@@ -291,7 +294,10 @@ namespace Content.Shared.Preferences
             | RandomizeCfg.Gender
             | RandomizeCfg.Eyes
             | RandomizeCfg.Skin
-            | RandomizeCfg.Markings;
+            | RandomizeCfg.Markings
+            // VG-Tweak Start: the voice is an independently configurable randomizer parameter
+            | RandomizeCfg.Voice;
+            // VG-Tweak End
 
         /// <summary>
         /// Picks a random species from roundstart species.
@@ -431,7 +437,9 @@ namespace Content.Shared.Preferences
             profile.Gender = (randomizeCfg & RandomizeCfg.Gender) != 0 ? RandomGender(profile.Sex) : baseProfile.Gender;
             profile.Name = (randomizeCfg & RandomizeCfg.Name) != 0 ? RandomName(speciesProto, profile.Gender) : baseProfile.Name;
             profile.Age = (randomizeCfg & RandomizeCfg.Age) != 0 ? RandomAge(speciesProto) : baseProfile.Age;
-            profile.TTSVoice = (randomizeCfg & RandomizeCfg.Age) != 0 ? RandomTTS(profile.Voice) : baseProfile.TTSVoice; // Corvax-TTS
+            // VG-Tweak Start: the Voice parameter, not Age, controls the legacy fallback voice.
+            profile.TTSVoice = (randomizeCfg & RandomizeCfg.Voice) != 0 ? RandomTTS(profile.Voice) : baseProfile.TTSVoice;
+            // VG-Tweak End
 
             profile.Appearance = HumanoidCharacterAppearance.Random(speciesProto, profile.Sex, randomizeCfg, baseProfile.Appearance);
 

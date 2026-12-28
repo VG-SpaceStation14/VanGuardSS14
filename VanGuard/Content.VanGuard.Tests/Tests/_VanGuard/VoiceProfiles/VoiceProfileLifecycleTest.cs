@@ -9,10 +9,12 @@ using Content.Server._VanGuard.VoiceProfiles;
 using Content.Server.Database;
 using Content.Corvax.Interfaces.Shared;
 using Content.Shared._VanGuard.VoiceProfiles;
+using Content.Shared.Corvax.CCCVars;
 using Content.Shared.Humanoid;
 using Content.Shared.Preferences;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Configuration;
 using Robust.Shared.Network;
 using Robust.UnitTesting;
 using DbVoiceProfile = Content.Server.Database.VoiceProfile;
@@ -226,6 +228,53 @@ public sealed class VoiceProfileLifecycleTest : GameTest
         var reuse = await system.SavePresetForUserAsync(userId, 0, -1);
         Assert.That(reuse.Error, Is.EqualTo(VoiceProfileError.None),
             "deleting a preset must free a slot for a new save");
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task RequestedVoiceSexRespectsTheCharacterSexRules()
+    {
+        var pair = await PoolManager.GetServerClient();
+        var db = pair.Server.ResolveDependency<IServerDbManager>();
+        var manager = pair.Server.ResolveDependency<VoiceProfileManager>();
+        var system = pair.Server.ResolveDependency<IEntitySystemManager>().GetEntitySystem<VoiceProfileSystem>();
+        var cfg = pair.Server.ResolveDependency<IConfigurationManager>();
+        var userId = new NetUserId(Guid.NewGuid());
+
+        await Server.WaitPost(() => cfg.SetCVar(CCCVars.TTSVoiceRandomCooldown, 0f));
+        try
+        {
+            await CreateCharacterAsync(db, userId, 0, Sex.Male, "Male");
+            await CreateCharacterAsync(db, userId, 1, Sex.Female, "Female");
+            await CreateCharacterAsync(db, userId, 2, Sex.Unsexed, "Neutral");
+            await manager.EnsurePersonalVoiceAsync(userId, 0);
+            await manager.EnsurePersonalVoiceAsync(userId, 1);
+            await manager.EnsurePersonalVoiceAsync(userId, 2);
+
+            Assert.That(await system.RandomizePersonalForUserAsync(userId, 0, "Female"),
+                Is.EqualTo(VoiceProfileError.SexMismatch));
+            Assert.That(await system.RandomizePersonalForUserAsync(userId, 0, "Male"),
+                Is.EqualTo(VoiceProfileError.None));
+            Assert.That((await manager.GetPersonalAsync(userId, 0))!.Recipe.Sex, Is.EqualTo("Male"));
+
+            Assert.That(await system.RandomizePersonalForUserAsync(userId, 1, "Male"),
+                Is.EqualTo(VoiceProfileError.SexMismatch));
+            Assert.That(await system.RandomizePersonalForUserAsync(userId, 1, "Female"),
+                Is.EqualTo(VoiceProfileError.None));
+            Assert.That((await manager.GetPersonalAsync(userId, 1))!.Recipe.Sex, Is.EqualTo("Female"));
+
+            Assert.That(await system.RandomizePersonalForUserAsync(userId, 2, "Male"),
+                Is.EqualTo(VoiceProfileError.None));
+            Assert.That((await manager.GetPersonalAsync(userId, 2))!.Recipe.Sex, Is.EqualTo("Male"));
+            Assert.That(await system.RandomizePersonalForUserAsync(userId, 2, "Female"),
+                Is.EqualTo(VoiceProfileError.None));
+            Assert.That((await manager.GetPersonalAsync(userId, 2))!.Recipe.Sex, Is.EqualTo("Female"));
+        }
+        finally
+        {
+            await Server.WaitPost(() => cfg.SetCVar(CCCVars.TTSVoiceRandomCooldown, 3f));
+        }
 
         await pair.CleanReturnAsync();
     }

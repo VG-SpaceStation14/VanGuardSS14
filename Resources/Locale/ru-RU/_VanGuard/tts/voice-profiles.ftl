@@ -35,7 +35,6 @@ tts-voice-profile-warmth = Теплота: { $value } дБ
 tts-voice-profile-brightness = Яркость: { $value } дБ
 tts-voice-profile-resonance = Резонанс: { $value } дБ
 tts-voice-profile-cooldown = Следующий голос через { $seconds } с.
-tts-voice-profile-ready = Генератор готов.
 tts-voice-profile-working = Генерация…
 tts-voice-profile-sex-male = Мужской
 tts-voice-profile-sex-female = Женский

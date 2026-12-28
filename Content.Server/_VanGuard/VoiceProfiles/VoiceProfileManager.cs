@@ -116,7 +116,8 @@ public sealed partial class VoiceProfileManager
         NetUserId userId,
         int slot,
         bool forceRegenerate = false,
-        CancellationToken cancel = default)
+        CancellationToken cancel = default,
+        string? requestedVoiceSex = null)
     {
         var gate = Lock(userId);
         await gate.WaitAsync(cancel);
@@ -127,6 +128,15 @@ public sealed partial class VoiceProfileManager
                 return null;
 
             var sex = ParseSex(profile.Sex);
+            if (requestedVoiceSex != null
+                && !VoiceProfilePolicy.CanGenerateSex(sex, requestedVoiceSex))
+            {
+                return null;
+            }
+
+            if (requestedVoiceSex != null)
+                forceRegenerate = true;
+
             var oldId = profile.TTSProfile;
             var hasRecipe = VoiceProfileMapping.HasPersonalRecipe(profile);
             var keepRecipe = !forceRegenerate
@@ -159,7 +169,7 @@ public sealed partial class VoiceProfileManager
             }
             else
             {
-                recipe = VoiceProfileRandomizer.RandomRecipe(RandomVoiceSex(sex, rng), rng);
+                recipe = VoiceProfileRandomizer.RandomRecipe(requestedVoiceSex ?? RandomVoiceSex(sex, rng), rng);
                 var used = await _db.GetUsedVoiceNamesAsync(userId, cancel);
                 name = VoiceProfileNameGenerator.Generate(rng, used);
             }

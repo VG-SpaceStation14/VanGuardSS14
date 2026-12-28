@@ -3,6 +3,9 @@ using Content.Client._VanGuard.VoiceProfiles;
 // VG-Tweak End
 using Content.Shared.Corvax.CCCVars;
 using Robust.Client.UserInterface;
+// VG-Tweak Start: resolve the voice client system from the editor randomizer.
+using Robust.Shared.IoC;
+// VG-Tweak End
 
 namespace Content.Client.Lobby.UI;
 
@@ -52,5 +55,18 @@ public sealed partial class HumanoidProfileEditor
         _ttsTab.UpdateProfile(Profile);
         // VG-Tweak End
     }
+
+    // VG-Tweak Start: the "Voice" randomizer parameter re-rolls the server-owned
+    // personal voice after the local character preview has been randomized.
+    private void RandomizeVoiceFromGeneralRandomizer()
+    {
+        if (!_cfgManager.GetCVar(CCCVars.TTSEnabled))
+            return;
+
+        IoCManager.Resolve<IEntitySystemManager>()
+            .GetEntitySystem<VoiceProfileClientSystem>()
+            .Randomize();
+    }
+    // VG-Tweak End
 
 }

@@ -35,7 +35,6 @@ tts-voice-profile-warmth = Warmth: { $value } dB
 tts-voice-profile-brightness = Brightness: { $value } dB
 tts-voice-profile-resonance = Resonance: { $value } dB
 tts-voice-profile-cooldown = Next voice in { $seconds } s.
-tts-voice-profile-ready = Generator ready.
 tts-voice-profile-working = Generating…
 tts-voice-profile-sex-male = Male
 tts-voice-profile-sex-female = Female

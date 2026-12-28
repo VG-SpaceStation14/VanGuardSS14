@@ -84,6 +84,11 @@ public sealed class RequestVoiceProfileStateEvent : EntityEventArgs
 [Serializable, NetSerializable]
 public sealed class RandomizeVoiceProfileEvent : EntityEventArgs
 {
+    /// <summary>
+    ///     Optional requested voice sex.  The server still validates it against
+    ///     the character's fixed sex; neutral characters may request either.
+    /// </summary>
+    public string Sex = string.Empty;
 }
 
 [Serializable, NetSerializable]
