@@ -1156,6 +1156,10 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("text")
                         .HasColumnName("hair_name");
 
+                    b.Property<string>("HeadshotUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("headshot_url");
+
                     b.Property<JsonDocument>("Languages")
                         .HasColumnType("jsonb")
                         .HasColumnName("languages");

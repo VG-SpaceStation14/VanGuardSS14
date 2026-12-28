@@ -1,3 +1,6 @@
+// VG-Tweak Start: character headshots
+using Content.Client._VanGuard.CharacterHeadshot;
+// VG-Tweak End
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Utility;
 
@@ -7,7 +10,9 @@ public sealed partial class HumanoidProfileEditor
 {
     private bool _allowFlavorText;
 
-    private FlavorText.FlavorText? _flavorText;
+    // VG-Tweak Start: character headshots live alongside the description.
+    private CharacterDescriptionTab? _flavorText;
+    // VG-Tweak End
     private TextEdit? _flavorTextEdit;
 
     /// <summary>
@@ -20,12 +25,20 @@ public sealed partial class HumanoidProfileEditor
             if (_flavorText != null)
                 return;
 
-            _flavorText = new FlavorText.FlavorText();
+            // VG-Tweak Start: character headshots live alongside the description.
+            _flavorText = new CharacterDescriptionTab();
+            // VG-Tweak End
             TabContainer.AddChild(_flavorText);
             TabContainer.SetTabTitle(TabContainer.ChildCount - 1, Loc.GetString("humanoid-profile-editor-flavortext-tab"));
-            _flavorTextEdit = _flavorText.CFlavorTextInput;
+            // VG-Tweak Start: character headshots live alongside the description.
+            _flavorTextEdit = _flavorText.TextControl.CFlavorTextInput;
+            // VG-Tweak End
 
             _flavorText.OnFlavorTextChanged += OnFlavorTextChange;
+            // VG-Tweak Start: character headshots live alongside the description.
+            _flavorText.OnHeadshotUrlChanged += OnHeadshotUrlChange;
+            SyncHeadshotUrlEdit();
+            // VG-Tweak End
         }
         else
         {
@@ -34,6 +47,9 @@ public sealed partial class HumanoidProfileEditor
 
             TabContainer.RemoveChild(_flavorText);
             _flavorText.OnFlavorTextChanged -= OnFlavorTextChange;
+            // VG-Tweak Start: character headshots live alongside the description.
+            _flavorText.OnHeadshotUrlChanged -= OnHeadshotUrlChange;
+            // VG-Tweak End
             _flavorText.Dispose();
             _flavorTextEdit?.Dispose();
             _flavorTextEdit = null;
@@ -56,5 +72,9 @@ public sealed partial class HumanoidProfileEditor
         {
             _flavorTextEdit.TextRope = new Rope.Leaf(Profile?.FlavorText ?? "");
         }
+
+        // VG-Tweak Start: character headshots live alongside the description.
+        SyncHeadshotUrlEdit();
+        // VG-Tweak End
     }
 }

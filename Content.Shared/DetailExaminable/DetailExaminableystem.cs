@@ -1,3 +1,6 @@
+// VG-Tweak Start: character headshots in the standard Details tooltip.
+using Content.Shared._VanGuard.CharacterHeadshot;
+// VG-Tweak End
 using Content.Shared.Examine;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Verbs;
@@ -32,6 +35,11 @@ public sealed partial class DetailExaminableSystem : EntitySystem
                 var markup = new FormattedMessage();
                 markup.AddMarkupPermissive(ent.Comp.Content);
                 _examine.SendExamineTooltip(user, ent, markup, false, false);
+
+                // VG-Tweak Start: character headshots in the standard Details tooltip.
+                var headshotEv = new CharacterHeadshotDetailsOpenedEvent(user, ent.Owner);
+                RaiseLocalEvent(ent, ref headshotEv, broadcast: true);
+                // VG-Tweak End
             },
             Text = Loc.GetString("detail-examinable-verb-text"),
             Category = VerbCategory.Examine,

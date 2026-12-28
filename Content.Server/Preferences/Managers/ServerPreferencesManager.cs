@@ -236,6 +236,9 @@ namespace Content.Server.Preferences.Managers
                 // VG-Tweak Start: language system
                 Languages = languages,
                 // VG-Tweak End: language system
+                // VG-Tweak Start: character headshots
+                HeadshotUrl = profile.HeadshotUrl ?? string.Empty,
+                // VG-Tweak End
             };
         }
 

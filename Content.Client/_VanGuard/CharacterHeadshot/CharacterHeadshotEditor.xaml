@@ -1,0 +1,61 @@
+<PanelContainer xmlns="https://spacestation14.io"
+                xmlns:gfx="clr-namespace:Robust.Client.Graphics;assembly=Robust.Client"
+                StyleClasses="vg-panel"
+                Margin="10 0 10 10">
+    <BoxContainer Orientation="Vertical"
+                  Margin="10"
+                  SeparationOverride="6"
+                  HorizontalExpand="True">
+        <Label Text="{Loc 'character-headshot-section-title'}"
+               StyleClasses="LabelHeading" />
+        <BoxContainer Orientation="Horizontal"
+                      SeparationOverride="10"
+                      HorizontalExpand="True">
+            <BoxContainer Orientation="Vertical"
+                          SetWidth="132"
+                          VerticalAlignment="Top">
+                <PanelContainer SetSize="128 128"
+                                MinSize="128 128">
+                    <PanelContainer.PanelOverride>
+                        <gfx:StyleBoxFlat BackgroundColor="#1a1a1a" />
+                    </PanelContainer.PanelOverride>
+                    <TextureRect Name="PreviewImage"
+                                 Access="Public"
+                                 SetSize="128 128"
+                                 Stretch="KeepAspectCentered"
+                                 Visible="False" />
+                </PanelContainer>
+                <Label Name="PreviewPlaceholder"
+                       Access="Public"
+                       Text="{Loc 'character-headshot-preview-empty'}"
+                       HorizontalAlignment="Center"
+                       StyleClasses="LabelSubText" />
+            </BoxContainer>
+            <BoxContainer Orientation="Vertical"
+                          HorizontalExpand="True"
+                          SeparationOverride="4">
+                <Label Text="{Loc 'character-headshot-url-label'}"
+                       StyleClasses="LabelSubText" />
+                <Label Text="{Loc 'character-headshot-url-help'}"
+                       StyleClasses="LabelSubText" />
+                <LineEdit Name="UrlEdit"
+                          Access="Public"
+                          HorizontalExpand="True"
+                          PlaceHolder="{Loc 'character-headshot-url-placeholder'}" />
+                <Label Name="AllowedHostsLabel"
+                       Access="Public"
+                       StyleClasses="LabelSubText" />
+                <BoxContainer Orientation="Horizontal"
+                              SeparationOverride="6">
+                    <Button Name="PreviewButton"
+                            Access="Public"
+                            Text="{Loc 'character-headshot-preview-button'}" />
+                    <RichTextLabel Name="StatusLabel"
+                                   Access="Public"
+                                   HorizontalExpand="True"
+                                   VerticalAlignment="Center" />
+                </BoxContainer>
+            </BoxContainer>
+        </BoxContainer>
+    </BoxContainer>
+</PanelContainer>
