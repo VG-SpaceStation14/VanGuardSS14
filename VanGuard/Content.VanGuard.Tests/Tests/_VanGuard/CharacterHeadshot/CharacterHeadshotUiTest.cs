@@ -5,10 +5,14 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using Content.Client._VanGuard.CharacterHeadshot;
-using Content.Server._VanGuard.CharacterHeadshot;
+using Content.Client.Examine;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._VanGuard.CharacterHeadshot;
 using Content.Shared._VanGuard.CharacterHeadshot;
+using Content.Shared.DetailExaminable;
+using Content.Shared.Examine;
 using Content.Shared.Verbs;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
@@ -44,19 +48,23 @@ public sealed class CharacterHeadshotUiTest : GameTest
     }
 
     [Test]
-    public async Task CardRequestOpensWindow()
+    public async Task DetailsTooltipShowsHeadshot()
     {
         var map = await Pair.CreateTestMap();
         EntityUid examiner = default;
         EntityUid target = default;
+        var image = CreateImage();
 
         await Server.WaitPost(() =>
         {
             examiner = SSpawnAtPosition("MobHuman", map.GridCoords);
             target = SSpawnAtPosition("MobHuman", new EntityCoordinates(map.Grid, new Vector2(1f, 0f)));
 
+            var details = SEntMan.AddComponent<DetailExaminableComponent>(target);
+            details.Content = "1111";
+
             var snapshot = SEntMan.AddComponent<CharacterHeadshotSnapshotComponent>(target);
-            snapshot.Image = CreateImage();
+            snapshot.Image = image;
             snapshot.Hash = "test";
             SEntMan.AddComponent<CharacterHeadshotComponent>(target);
 
@@ -67,7 +75,11 @@ public sealed class CharacterHeadshotUiTest : GameTest
 
         var clientExaminer = ToClientUid(examiner);
         var clientTarget = ToClientUid(target);
-        var headshots = Client.System<CharacterHeadshotClientSystem>();
+
+        await Client.WaitAssertion(() =>
+        {
+            CEntMan.EnsureComponent<ExaminerComponent>(clientExaminer).SkipChecks = true;
+        });
 
         await Client.WaitAssertion(() =>
         {
@@ -81,27 +93,38 @@ public sealed class CharacterHeadshotUiTest : GameTest
                 true,
                 new List<VerbCategory>());
             CEntMan.EventBus.RaiseLocalEvent(clientTarget, verbs);
-            var expected = Loc.GetString("character-headshot-examine-verb");
-            Assert.That(verbs.Verbs.Any(verb => verb.Text == expected), Is.True);
+
+            var detailsVerb = verbs.Verbs.First(verb =>
+                verb.Text == Loc.GetString("detail-examinable-verb-text"));
+            detailsVerb.Act!.Invoke();
         });
 
-        await Client.WaitPost(() => headshots.RequestCard(clientTarget));
-
-        var field = typeof(CharacterHeadshotClientSystem).GetField(
-            "_window",
+        var examine = Client.System<ExamineSystem>();
+        var tooltipField = typeof(ExamineSystem).GetField(
+            "_examineTooltipOpen",
             BindingFlags.NonPublic | BindingFlags.Instance);
-        Assert.That(field, Is.Not.Null);
+        Assert.That(tooltipField, Is.Not.Null);
 
-        CharacterHeadshotWindow? window = null;
-        for (var i = 0; i < 20 && window == null; i++)
+        TextureRect? headshot = null;
+        for (var i = 0; i < 20 && headshot == null; i++)
         {
             await RunTicksSync(1);
-            await Client.WaitAssertion(() => window = (CharacterHeadshotWindow?) field!.GetValue(headshots));
+            await Client.WaitAssertion(() =>
+            {
+                var popup = (Popup?) tooltipField!.GetValue(examine);
+                var vBox = popup?.GetChild(0).GetChild(0);
+                headshot = vBox?.Children.FirstOrDefault(child =>
+                    child.Name == "VanguardCharacterHeadshot") as TextureRect;
+            });
         }
 
-        Assert.That(window, Is.Not.Null);
-        Assert.That(window!.HeadshotImage.Texture, Is.Not.Null);
-        window.Close();
+        Assert.That(headshot, Is.Not.Null);
+        Assert.That(headshot!.Texture, Is.Not.Null);
+
+        var buttons = headshot.Parent?.Children.FirstOrDefault(child =>
+            child.Name == "ExamineButtonsHBox");
+        Assert.That(buttons, Is.Not.Null);
+        Assert.That(headshot.GetPositionInParent(), Is.LessThan(buttons!.GetPositionInParent()));
     }
 
     [Test]

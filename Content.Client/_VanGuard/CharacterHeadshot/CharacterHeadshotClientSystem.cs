@@ -1,26 +1,25 @@
 using System;
+using Content.Client.Examine;
 using Content.Shared._VanGuard.CCVars;
 using Content.Shared._VanGuard.CharacterHeadshot;
-using Content.Shared.Examine;
-using Content.Shared.IdentityManagement;
-using Content.Shared.Verbs;
+using Robust.Client.Graphics;
 using Robust.Shared.Configuration;
-using Robust.Shared.Utility;
 
 namespace Content.Client._VanGuard.CharacterHeadshot;
 
 /// <summary>
-/// Client-side headshot examination and preview plumbing.
+/// Client-side headshot preview and Details tooltip plumbing.
 /// </summary>
 public sealed partial class CharacterHeadshotClientSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _configuration = default!;
-    [Dependency] private ExamineSystemShared _examine = default!;
+    [Dependency] private ExamineSystem _examine = default!;
+    [Dependency] private IClyde _clyde = default!;
 
-    private CharacterHeadshotWindow? _window;
-    private uint _nextCardRequest;
-    private uint _pendingCardRequest;
-    private NetEntity _pendingCardTarget;
+    private uint _nextDetailsRequest;
+    private uint _pendingDetailsRequest;
+    private NetEntity _pendingDetailsTargetId;
+    private EntityUid _pendingDetailsTarget;
 
     public event Action<HeadshotPreviewResponseEvent>? PreviewReceived;
 
@@ -28,34 +27,25 @@ public sealed partial class CharacterHeadshotClientSystem : EntitySystem
     {
         base.Initialize();
 
-        SubscribeLocalEvent<CharacterHeadshotComponent, GetVerbsEvent<ExamineVerb>>(OnGetExamineVerbs);
+        SubscribeLocalEvent<CharacterHeadshotDetailsOpenedEvent>(OnDetailsOpened);
         SubscribeNetworkEvent<HeadshotPreviewResponseEvent>(OnPreviewResponse);
-        SubscribeNetworkEvent<CharacterHeadshotResponseEvent>(OnCardResponse);
+        SubscribeNetworkEvent<CharacterHeadshotResponseEvent>(OnDetailsResponse);
     }
 
-    private void OnGetExamineVerbs(Entity<CharacterHeadshotComponent> ent, ref GetVerbsEvent<ExamineVerb> args)
+    private void OnDetailsOpened(ref CharacterHeadshotDetailsOpenedEvent ev)
     {
         if (!_configuration.GetCVar(VGCCVars.CharacterHeadshotEnabled))
             return;
 
-        if (Identity.Name(args.Target, EntityManager) != MetaData(args.Target).EntityName)
+        if (!HasComp<CharacterHeadshotComponent>(ev.Target))
             return;
 
-        var inRange = _examine.IsInDetailsRange(args.User, ent);
+        var requestId = ++_nextDetailsRequest;
+        _pendingDetailsRequest = requestId;
+        _pendingDetailsTargetId = GetNetEntity(ev.Target);
+        _pendingDetailsTarget = ev.Target;
 
-        var verb = new ExamineVerb
-        {
-            Act = () => RequestCard(ent.Owner),
-            Text = Loc.GetString("character-headshot-examine-verb"),
-            Category = VerbCategory.Examine,
-            Disabled = !inRange,
-            Message = inRange ? null : Loc.GetString("character-headshot-examine-verb-disabled"),
-            Icon = new SpriteSpecifier.Texture(new("/Textures/Interface/VerbIcons/examine.svg.192dpi.png")),
-            ClientExclusive = true,
-            ShowOnExamineTooltip = false,
-        };
-
-        args.Verbs.Add(verb);
+        RaiseNetworkEvent(new CharacterHeadshotRequestEvent(_pendingDetailsTargetId, requestId));
     }
 
     public void RequestPreview(uint requestId, string url)
@@ -63,41 +53,25 @@ public sealed partial class CharacterHeadshotClientSystem : EntitySystem
         RaiseNetworkEvent(new HeadshotPreviewRequestEvent(requestId, url));
     }
 
-    public void RequestCard(EntityUid target)
-    {
-        var requestId = ++_nextCardRequest;
-        _pendingCardRequest = requestId;
-        _pendingCardTarget = GetNetEntity(target);
-
-        RaiseNetworkEvent(new CharacterHeadshotRequestEvent(_pendingCardTarget, requestId));
-    }
-
     private void OnPreviewResponse(HeadshotPreviewResponseEvent ev)
     {
         PreviewReceived?.Invoke(ev);
     }
 
-    private void OnCardResponse(CharacterHeadshotResponseEvent ev)
+    private void OnDetailsResponse(CharacterHeadshotResponseEvent ev)
     {
         if (!ev.Success ||
-            ev.RequestId != _pendingCardRequest ||
-            ev.Target != _pendingCardTarget)
+            ev.RequestId != _pendingDetailsRequest ||
+            ev.Target != _pendingDetailsTargetId)
         {
             return;
         }
 
-        _window?.Close();
-        _window = null;
+        var target = _pendingDetailsTarget;
+        _pendingDetailsRequest = 0;
+        _pendingDetailsTargetId = default;
 
-        var window = new CharacterHeadshotWindow();
-        window.OnClose += () =>
-        {
-            if (_window == window)
-                _window = null;
-        };
-
-        window.SetCharacter(ev.Name, ev.Description, ev.Image);
-        _window = window;
-        window.OpenCentered();
+        var texture = CharacterHeadshotTexture.TryLoad(ev.Image, _clyde);
+        _examine.SetCharacterHeadshot(target, texture);
     }
 }

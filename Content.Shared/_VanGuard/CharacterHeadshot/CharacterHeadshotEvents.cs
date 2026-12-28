@@ -77,8 +77,6 @@ public sealed class CharacterHeadshotResponseEvent : EntityEventArgs
     public NetEntity Target;
     public uint RequestId;
     public bool Success;
-    public string Name = string.Empty;
-    public string Description = string.Empty;
     public byte[] Image = Array.Empty<byte>();
 
     public CharacterHeadshotResponseEvent()
@@ -89,15 +87,11 @@ public sealed class CharacterHeadshotResponseEvent : EntityEventArgs
         NetEntity target,
         uint requestId,
         bool success,
-        string name,
-        string description,
         byte[]? image)
     {
         Target = target;
         RequestId = requestId;
         Success = success;
-        Name = name;
-        Description = description;
         Image = image ?? Array.Empty<byte>();
     }
 }

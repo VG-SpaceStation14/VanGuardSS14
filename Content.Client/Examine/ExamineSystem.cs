@@ -311,6 +311,40 @@ namespace Content.Client.Examine
             AddVerbsToTooltip(totalVerbs);
         }
 
+        // VG-Tweak Start: character headshots are shown under the Details description.
+        public void SetCharacterHeadshot(EntityUid target, Texture? texture)
+        {
+            if (_examineTooltipOpen == null || _examinedEntity != target)
+                return;
+
+            var vBox = _examineTooltipOpen.GetChild(0).GetChild(0);
+            if (vBox == null)
+                return;
+
+            var existing = vBox.Children.FirstOrDefault(child => child.Name == "VanguardCharacterHeadshot");
+            if (existing != null)
+                vBox.RemoveChild(existing);
+
+            if (texture == null)
+                return;
+
+            var image = new TextureRect
+            {
+                Name = "VanguardCharacterHeadshot",
+                Texture = texture,
+                SetSize = new Vector2(128, 128),
+                Stretch = TextureRect.StretchMode.KeepAspectCentered,
+                Margin = new Thickness(4, 4, 4, 4),
+            };
+
+            vBox.AddChild(image);
+
+            var buttons = vBox.Children.FirstOrDefault(child => child.Name == "ExamineButtonsHBox");
+            if (buttons != null)
+                image.SetPositionInParent(buttons.GetPositionInParent());
+        }
+        // VG-Tweak End
+
         private void AddVerbsToTooltip(IEnumerable<Verb> verbs)
         {
             if (_examineTooltipOpen == null)

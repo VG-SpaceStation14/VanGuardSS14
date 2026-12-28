@@ -16,6 +16,3 @@ character-headshot-error-fetch-failed = Failed to download the image.
 character-headshot-error-invalid-image = The file is not a supported image.
 character-headshot-error-too-large = The image is too large.
 character-headshot-error-rate-limited = Too many requests. Try again later.
-character-headshot-examine-verb = Character card
-character-headshot-examine-verb-disabled = Move closer to examine this character.
-character-headshot-window-title = Character card

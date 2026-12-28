@@ -4,7 +4,6 @@ using Content.Server.Players.RateLimiting;
 using Content.Shared._VanGuard.CCVars;
 using Content.Shared._VanGuard.CharacterHeadshot;
 using Content.Shared.Cloning.Events;
-using Content.Shared.DetailExaminable;
 using Content.Shared.Examine;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Players.RateLimiting;
@@ -53,7 +52,7 @@ public sealed partial class CharacterHeadshotSystem : EntitySystem
         SubscribeLocalEvent<CharacterHeadshotComponent, CloningEvent>(OnCloning);
         SubscribeLocalEvent<CharacterHeadshotComponent, DnaScrambledEvent>(OnDnaScrambled);
         SubscribeNetworkEvent<HeadshotPreviewRequestEvent>(OnPreviewRequest);
-        SubscribeNetworkEvent<CharacterHeadshotRequestEvent>(OnCardRequest);
+        SubscribeNetworkEvent<CharacterHeadshotRequestEvent>(OnDetailsRequest);
     }
 
     public override void Shutdown()
@@ -166,7 +165,7 @@ public sealed partial class CharacterHeadshotSystem : EntitySystem
             session.Channel);
     }
 
-    private void OnCardRequest(CharacterHeadshotRequestEvent ev, EntitySessionEventArgs args)
+    private void OnDetailsRequest(CharacterHeadshotRequestEvent ev, EntitySessionEventArgs args)
     {
         var session = args.SenderSession;
 
@@ -203,19 +202,13 @@ public sealed partial class CharacterHeadshotSystem : EntitySystem
         if (Identity.Name(target.Value, EntityManager) != MetaData(target.Value).EntityName)
             return;
 
-        var description = TryComp<DetailExaminableComponent>(target.Value, out var detail)
-            ? detail.Content
-            : string.Empty;
-
         RaiseNetworkEvent(
             new CharacterHeadshotResponseEvent(
                 ev.Target,
                 ev.RequestId,
                 true,
-                MetaData(target.Value).EntityName,
-                description,
                 snapshot.Image),
             session.Channel);
-        _sawmill.Debug($"Served headshot card for {ToPrettyString(target.Value)}.");
+        _sawmill.Debug($"Served headshot for examine details of {ToPrettyString(target.Value)}.");
     }
 }

@@ -16,6 +16,3 @@ character-headshot-error-fetch-failed = Не удалось загрузить �
 character-headshot-error-invalid-image = Файл не является подходящим изображением.
 character-headshot-error-too-large = Изображение слишком большое.
 character-headshot-error-rate-limited = Слишком много запросов. Попробуйте чуть позже.
-character-headshot-examine-verb = Карточка персонажа
-character-headshot-examine-verb-disabled = Подойдите ближе, чтобы рассмотреть персонажа.
-character-headshot-window-title = Карточка персонажа
