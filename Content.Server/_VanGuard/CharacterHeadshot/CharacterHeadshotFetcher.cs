@@ -136,17 +136,33 @@ public sealed class CharacterHeadshotFetcher : IDisposable
                 timeout.Token);
 
             if (response.StatusCode != HttpStatusCode.OK)
+            {
+                _sawmill.Debug(
+                    $"Headshot request for {DescribeUrl(normalizedUrl)} returned HTTP {(int) response.StatusCode}.");
                 return CharacterHeadshotImageResult.Fail(CharacterHeadshotError.FetchFailed);
+            }
 
             if (response.Content.Headers.ContentEncoding.Count > 0)
+            {
+                _sawmill.Debug(
+                    $"Headshot for {DescribeUrl(normalizedUrl)} used unsupported content encoding.");
                 return CharacterHeadshotImageResult.Fail(CharacterHeadshotError.InvalidImage);
+            }
 
             var mediaType = response.Content.Headers.ContentType?.MediaType;
             if (mediaType == null || !AllowedMediaTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase))
+            {
+                _sawmill.Debug(
+                    $"Headshot for {DescribeUrl(normalizedUrl)} returned unsupported content type '{mediaType ?? "(none)"}'.");
                 return CharacterHeadshotImageResult.Fail(CharacterHeadshotError.InvalidImage);
+            }
 
             if (response.Content.Headers.ContentLength > MaxDownloadBytes)
+            {
+                _sawmill.Debug(
+                    $"Headshot for {DescribeUrl(normalizedUrl)} declared {response.Content.Headers.ContentLength} bytes.");
                 return CharacterHeadshotImageResult.Fail(CharacterHeadshotError.TooLarge);
+            }
 
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
             using var buffer = new MemoryStream();
@@ -159,7 +175,11 @@ public sealed class CharacterHeadshotFetcher : IDisposable
                     break;
 
                 if (buffer.Length + read > MaxDownloadBytes)
+                {
+                    _sawmill.Debug(
+                        $"Headshot for {DescribeUrl(normalizedUrl)} exceeded {MaxDownloadBytes} bytes while downloading.");
                     return CharacterHeadshotImageResult.Fail(CharacterHeadshotError.TooLarge);
+                }
 
                 buffer.Write(chunk, 0, read);
             }
@@ -169,16 +189,19 @@ public sealed class CharacterHeadshotFetcher : IDisposable
                 string.Empty,
                 CharacterHeadshotError.None);
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException e)
         {
+            _sawmill.Debug($"Headshot request for {DescribeUrl(normalizedUrl)} failed: {e.Message}");
             return CharacterHeadshotImageResult.Fail(CharacterHeadshotError.FetchFailed);
         }
         catch (OperationCanceledException)
         {
+            _sawmill.Debug($"Headshot request for {DescribeUrl(normalizedUrl)} timed out.");
             return CharacterHeadshotImageResult.Fail(CharacterHeadshotError.FetchFailed);
         }
-        catch (IOException)
+        catch (IOException e)
         {
+            _sawmill.Debug($"Headshot download for {DescribeUrl(normalizedUrl)} failed: {e.Message}");
             return CharacterHeadshotImageResult.Fail(CharacterHeadshotError.FetchFailed);
         }
     }
