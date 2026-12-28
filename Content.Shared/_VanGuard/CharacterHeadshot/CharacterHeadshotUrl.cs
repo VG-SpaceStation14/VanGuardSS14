@@ -23,10 +23,20 @@ public static class CharacterHeadshotUrl
         if (trimmed.Length > MaxLength)
             return false;
 
-        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+        Uri uri;
+        try
+        {
+            uri = new Uri(trimmed);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+
+        if (!uri.IsAbsoluteUri)
             return false;
 
-        if (!uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        if (!uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
             return false;
 
         if (!string.IsNullOrEmpty(uri.UserInfo))
@@ -35,15 +45,18 @@ public static class CharacterHeadshotUrl
         if (!uri.IsDefaultPort)
             return false;
 
-        if (uri.HostNameType != UriHostNameType.Dns || string.IsNullOrWhiteSpace(uri.Host))
+        if (string.IsNullOrWhiteSpace(uri.Host))
             return false;
 
-        var builder = new UriBuilder(uri)
-        {
-            Fragment = string.Empty,
-        };
+        if (IsNumericOrAddressLiteral(uri.Host))
+            return false;
 
-        normalized = builder.Uri.AbsoluteUri;
+        var absolute = uri.AbsoluteUri;
+        var fragmentIndex = absolute.IndexOf('#');
+        if (fragmentIndex >= 0)
+            absolute = absolute.Substring(0, fragmentIndex);
+
+        normalized = absolute;
         return normalized.Length <= MaxLength;
     }
 
@@ -68,7 +81,7 @@ public static class CharacterHeadshotUrl
         if (allowedHosts.Count == 0)
             return false;
 
-        var uri = new Uri(normalized, UriKind.Absolute);
+        var uri = new Uri(normalized);
         var host = uri.IdnHost.TrimEnd('.');
 
         foreach (var allowed in allowedHosts)
@@ -78,5 +91,23 @@ public static class CharacterHeadshotUrl
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Rejects IP literals without using System.UriHostNameType, which content
+    /// assemblies are not allowed to reference under the client sandbox.
+    /// </summary>
+    private static bool IsNumericOrAddressLiteral(string host)
+    {
+        if (host.Length == 0 || host.StartsWith('[') || host.Contains(':'))
+            return true;
+
+        foreach (var character in host)
+        {
+            if (character != '.' && character is < '0' or > '9')
+                return false;
+        }
+
+        return true;
     }
 }

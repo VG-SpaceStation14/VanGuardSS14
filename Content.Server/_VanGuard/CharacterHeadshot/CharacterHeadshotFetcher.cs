@@ -129,7 +129,7 @@ public sealed class CharacterHeadshotFetcher : IDisposable
         try
         {
             using var timeout = new CancellationTokenSource(FetchTimeout);
-            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(normalizedUrl, UriKind.Absolute));
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(normalizedUrl));
             using var response = await _httpClient.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
@@ -330,9 +330,14 @@ public sealed class CharacterHeadshotFetcher : IDisposable
 
     private static string DescribeUrl(string url)
     {
-        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            ? uri.IdnHost
-            : "invalid-url";
+        try
+        {
+            return new Uri(url).IdnHost;
+        }
+        catch (Exception)
+        {
+            return "invalid-url";
+        }
     }
 
     public void Dispose()
