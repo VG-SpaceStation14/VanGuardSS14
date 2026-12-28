@@ -39,8 +39,7 @@
                                 <ui:RandomizeLockButton For="Markings" LabelText="{Loc 'humanoid-profile-editor-randomize-markings-button'}"/>
                                 <!-- VG-Tweak Start: the voice is an independently lockable randomization parameter. -->
                                 <ui:RandomizeLockButton For="Voice"
-                                                        LabelText="{Loc 'humanoid-profile-editor-randomize-voice-button'}"
-                                                        IconPath="/Textures/_VanGuard/Interface/TTS/voice-wave.svg.96dpi.png"/>
+                                                        LabelText="{Loc 'humanoid-profile-editor-randomize-voice-button'}"/>
                                 <!-- VG-Tweak End -->
                             </GridContainer>
                             <Button

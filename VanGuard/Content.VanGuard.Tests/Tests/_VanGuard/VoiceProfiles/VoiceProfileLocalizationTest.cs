@@ -239,21 +239,21 @@ public sealed class VoiceProfileLocalizationTest : GameTest
     }
 
     [Test]
-    public async Task VoiceRandomizerParameterCanBeLockedAndCarriesTheWaveIcon()
+    public async Task VoiceRandomizerParameterCanBeLockedAndMatchesOtherRows()
     {
         await Client.WaitPost(() =>
         {
             var button = new RandomizeLockButton
             {
                 For = HumanoidCharacterProfile.RandomizeCfg.Voice,
-                IconPath = "/Textures/_VanGuard/Interface/TTS/voice-wave.svg.96dpi.png",
             };
 
             Assert.That(HumanoidCharacterProfile.RandomizeConfigAll.HasFlag(HumanoidCharacterProfile.RandomizeCfg.Voice),
                 Is.True, "the Voice parameter must participate by default");
             Assert.That(RandomizeLockButton.RandomizeCfg.HasFlag(HumanoidCharacterProfile.RandomizeCfg.Voice),
                 Is.True);
-            Assert.That(button.FindControl<TextureRect>("ParameterIcon").Visible, Is.True);
+            Assert.Throws<ArgumentException>(() => button.FindControl<TextureRect>("ParameterIcon"),
+                "the randomizer row must be text-only like the other parameters");
 
             var toggle = typeof(RandomizeLockButton).GetMethod("HandleToggle", BindingFlags.NonPublic | BindingFlags.Instance);
             Assert.That(toggle, Is.Not.Null);
