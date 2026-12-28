@@ -48,5 +48,20 @@ public sealed partial class TTSComponent : Component
     /// </summary>
     [DataField("effect")]
     public string Effect { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional immutable VanGuard voice profile.  When set, TTS resolves the
+    /// recipe by id.  The legacy prototype above remains the fallback.
+    /// </summary>
+    [DataField("voiceProfile"), ViewVariables(VVAccess.ReadWrite)]
+    public string? VoiceProfileId { get; set; }
+
+    /// <summary>
+    /// Legacy prototype that accompanied the custom profile when it was
+    /// applied.  If another system changes VoicePrototypeId later, the custom
+    /// profile is considered overridden.
+    /// </summary>
+    [DataField("voiceProfileFallback")]
+    public ProtoId<TTSVoicePrototype>? VoiceProfileFallbackId { get; set; }
     // VG-Tweak End
 }

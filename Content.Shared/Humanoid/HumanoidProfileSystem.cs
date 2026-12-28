@@ -51,11 +51,18 @@ public sealed partial class HumanoidProfileSystem : EntitySystem
         // Corvax-TTS-start
         ent.Comp.TTSVoice = profile.TTSVoice;
         // VG-Tweak Start
-        if (TryComp<TTSComponent>(ent, out var _TTSComponent) && _TTSComponent.VoicePrototypeId == "Aidar")
+        if (TryComp<TTSComponent>(ent, out var _TTSComponent)
+            && _TTSComponent.VoicePrototypeId == "Aidar"
+            && _TTSComponent.VoiceProfileId is null)
         // VG-Tweak End
         // if (TryComp<TTSComponent>(ent, out var _TTSComponent) && _TTSComponent.VoicePrototypeId == "Taskmaster") // VG-Tweak
         {
             _TTSComponent.VoicePrototypeId = profile.TTSVoice;
+            // VG-Tweak Start: apply the selected voice profile unless an admin
+            // override or a mask already replaced the component's voice state.
+            _TTSComponent.VoiceProfileId = profile.TTSProfile;
+            _TTSComponent.VoiceProfileFallbackId = profile.TTSVoice;
+            // VG-Tweak End
         }
         // Corvax-TTS-end
         Dirty(ent);

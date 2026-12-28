@@ -1086,6 +1086,10 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("integer")
                         .HasColumnName("selected_character_slot");
 
+                    b.Property<string>("TtsVoiceData")
+                        .HasColumnType("text")
+                        .HasColumnName("ttsvoice_data");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -1152,6 +1156,10 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("text")
                         .HasColumnName("hair_name");
 
+                    b.Property<JsonDocument>("Languages")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("languages");
+
                     b.Property<JsonDocument>("Markings")
                         .HasColumnType("jsonb")
                         .HasColumnName("markings");
@@ -1159,10 +1167,6 @@ namespace Content.Server.Database.Migrations.Postgres
                     b.Property<JsonDocument>("OrganMarkings")
                         .HasColumnType("jsonb")
                         .HasColumnName("organ_markings");
-
-                    b.Property<JsonDocument>("Languages")
-                        .HasColumnType("jsonb")
-                        .HasColumnName("languages");
 
                     b.Property<int>("PreferenceId")
                         .HasColumnType("integer")
@@ -1195,7 +1199,11 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("text")
                         .HasColumnName("species");
 
-                    b.Property<string>("TTSVoice")  // Corvax-TTS
+                    b.Property<string>("TTSProfile")
+                        .HasColumnType("text")
+                        .HasColumnName("ttsprofile");
+
+                    b.Property<string>("TTSVoice")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("ttsvoice");
@@ -1204,11 +1212,52 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("text")
                         .HasColumnName("voice");
 
+                    b.Property<string>("VoiceBaseSpeaker")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("voicebase");
+
+                    b.Property<double>("VoiceBrightnessDb")
+                        .HasColumnType("double precision")
+                        .HasColumnName("voicebrightness");
+
+                    b.Property<DateTime?>("VoiceCreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voicecreated");
+
+                    b.Property<string>("VoiceName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("voicename");
+
+                    b.Property<double>("VoicePitchSemitones")
+                        .HasColumnType("double precision")
+                        .HasColumnName("voicepitch");
+
+                    b.Property<double>("VoiceResonanceDb")
+                        .HasColumnType("double precision")
+                        .HasColumnName("voiceresonance");
+
+                    b.Property<string>("VoiceSex")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("voicesex");
+
+                    b.Property<double>("VoiceTempo")
+                        .HasColumnType("double precision")
+                        .HasColumnName("voicetempo");
+
+                    b.Property<double>("VoiceWarmthDb")
+                        .HasColumnType("double precision")
+                        .HasColumnName("voicewarmth");
+
                     b.HasKey("Id")
                         .HasName("PK_profile");
 
                     b.HasIndex("PreferenceId")
                         .HasDatabaseName("IX_profile_preference_id");
+
+                    b.HasIndex("TTSProfile");
 
                     b.HasIndex("Slot", "PreferenceId")
                         .IsUnique();
@@ -1503,6 +1552,79 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasDatabaseName("IX_uploaded_resource_log_date");
 
                     b.ToTable("uploaded_resource_log", (string)null);
+                });
+
+            modelBuilder.Entity("Content.Server.Database.VoiceProfile", b =>
+                {
+                    b.Property<string>("VoiceId")
+                        .HasColumnType("text")
+                        .HasColumnName("voice_id");
+
+                    b.Property<string>("BaseSpeaker")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("base_speaker");
+
+                    b.Property<double>("BrightnessDb")
+                        .HasColumnType("double precision")
+                        .HasColumnName("brightness_db");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived");
+
+                    b.Property<bool>("IsDraft")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_draft");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("Owner")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner");
+
+                    b.Property<double>("PitchSemitones")
+                        .HasColumnType("double precision")
+                        .HasColumnName("pitch_semitones");
+
+                    b.Property<double>("ResonanceDb")
+                        .HasColumnType("double precision")
+                        .HasColumnName("resonance_db");
+
+                    b.Property<string>("Sex")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sex");
+
+                    b.Property<double>("Tempo")
+                        .HasColumnType("double precision")
+                        .HasColumnName("tempo");
+
+                    b.Property<double>("WarmthDb")
+                        .HasColumnType("double precision")
+                        .HasColumnName("warmth_db");
+
+                    b.HasKey("VoiceId")
+                        .HasName("PK_voice_profile");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("Owner");
+
+                    b.HasIndex("Owner", "IsDraft");
+
+                    b.ToTable("voice_profile", (string)null);
                 });
 
             modelBuilder.Entity("Content.Server.Database.Whitelist", b =>

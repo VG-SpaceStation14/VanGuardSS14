@@ -6,6 +6,9 @@ using Content.Server.Afk;
 using Content.Server.Chat.Managers;
 using Content.Server.Connection;
 using Content.Server.Corvax.TTS;
+// VG-Tweak Start: voice profile manager
+using Content.Server._VanGuard.VoiceProfiles;
+// VG-Tweak End
 using Content.Server.Database;
 using Content.Server.Discord;
 using Content.Server.Discord.DiscordLink;
@@ -90,6 +93,9 @@ internal static class ServerContentIoC
         deps.Register<ISharedFeedbackManager, ServerFeedbackManager>();
         deps.Register<WhitelistManager>();
         IoCManager.Register<TTSManager>(); // Corvax-TTS
+        // VG-Tweak Start: SS14-owned personal voice lifecycle and internal TTS lookup
+        IoCManager.Register<VoiceProfileManager>();
+        // VG-Tweak End
         IoCManager.Register<VgBanWebhookSender>(); // VG-Tweak
         // VG-Tweak Start: Discord Auth & Sponsors
         deps.Register<DiscordDb>();

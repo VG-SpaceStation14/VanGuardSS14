@@ -213,6 +213,17 @@ public sealed partial class HumanoidProfileEditor
     {
         Profile = Profile?.WithSpecies(newSpecies);
 
+        // VG-Tweak Start: species with no selectable sex must normalize the
+        // preview profile immediately, or the voice card keeps the previous
+        // sex until the character is saved.
+        if (Profile != null
+            && _prototypeManager.TryIndex<SpeciesPrototype>(newSpecies, out var speciesPrototype)
+            && !speciesPrototype.Sexes.Contains(Profile.Sex))
+        {
+            SetSex(speciesPrototype.Sexes[0]);
+        }
+        // VG-Tweak End
+
         // VG-Tweak Start: markings have to know about the new species' organs before any colors get resolved.
         // The profile data has to be refreshed first, as the marking UI is rebuilt from the organ data.
         if (Profile != null)

@@ -26,10 +26,17 @@ public sealed partial class HumanoidProfileEditor
     /// </summary>
     private void RandomizeProfile()
     {
+        // VG-Tweak Start: the voice is a server-owned parameter; remember whether
+        // this randomization included it before rebuilding the local preview.
+        var randomizeCfg = RandomizeLockButton.RandomizeCfg;
         Profile = Profile == null
             ? HumanoidCharacterProfile.Random()
-            : HumanoidCharacterProfile.Random(RandomizeLockButton.RandomizeCfg, Profile!);
+            : HumanoidCharacterProfile.Random(randomizeCfg, Profile!);
         SetProfile(Profile, CharacterSlot);
         SetDirty();
+
+        if ((randomizeCfg & HumanoidCharacterProfile.RandomizeCfg.Voice) != 0)
+            RandomizeVoiceFromGeneralRandomizer();
+        // VG-Tweak End
     }
 }

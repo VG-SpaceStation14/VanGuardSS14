@@ -1,4 +1,5 @@
 #nullable enable
+using System.Reflection;
 using Content.Client.Humanoid;
 using Content.Client.Lobby;
 using Content.Client.Lobby.UI;
@@ -8,6 +9,7 @@ using Content.Shared.Humanoid;
 using Content.Shared.Humanoid.Markings;
 using Content.Shared.Preferences;
 using Robust.Client.Player;
+using Robust.Shared.Enums;
 using Robust.Client.UserInterface;
 using Robust.Shared.Configuration;
 using Robust.Shared.ContentPack;
@@ -24,6 +26,44 @@ namespace Content.IntegrationTests.Tests._VanGuard.Quirks;
 public sealed class QuirkTabUiTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { InLobby = true };
+
+    [Test]
+    public async Task NoSexSpeciesNormalizesProfileSex()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var editor = new HumanoidProfileEditor(
+                Client.Resolve<IClientPreferencesManager>(),
+                Client.Resolve<IConfigurationManager>(),
+                CEntMan,
+                Client.Resolve<IFileDialogManager>(),
+                Client.Resolve<ILogManager>(),
+                Client.Resolve<IPlayerManager>(),
+                CProtoMan,
+                Client.Resolve<IResourceManager>(),
+                Client.Resolve<JobRequirementsManager>(),
+                Client.Resolve<MarkingManager>());
+
+            editor.SetProfile(HumanoidCharacterProfile.DefaultWithSpecies("Human", Sex.Male), 0);
+
+            var setSpecies = typeof(HumanoidProfileEditor).GetMethod(
+                "SetSpecies",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.That(setSpecies, Is.Not.Null);
+            setSpecies!.Invoke(editor, new object[] { "Arachnid" });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.Profile, Is.Not.Null);
+                Assert.That(editor.Profile!.Sex, Is.EqualTo(Sex.Unsexed),
+                    "a species without a selectable sex must normalize the preview profile immediately");
+                Assert.That(editor.Profile.Voice.Id, Is.EqualTo("UnisexArachnid"));
+                Assert.That(editor.Profile.Gender, Is.EqualTo(Gender.Epicene));
+            });
+
+            editor.Dispose();
+        });
+    }
 
     [Test]
     public async Task EditorBuildsQuirkTab()

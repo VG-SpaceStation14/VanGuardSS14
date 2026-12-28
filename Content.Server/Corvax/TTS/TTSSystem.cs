@@ -1,5 +1,8 @@
 using System.Linq;
 using System.Threading.Tasks;
+// VG-Tweak Start: voice profiles
+using Content.Corvax.Interfaces.Shared;
+// VG-Tweak End
 using Content.Server.Communications;
 using Content.Server.Power.Components;
 using Content.Server.Radio.EntitySystems;
@@ -22,6 +25,10 @@ using Robust.Shared.Random;
 using Robust.Shared.Timing;
 using Content.Shared.Speech.Muting;
 using Content.Shared.Ghost.Components;
+// VG-Tweak Start: voice profiles
+using Content.Server._VanGuard.VoiceProfiles;
+using Content.Shared._VanGuard.VoiceProfiles;
+// VG-Tweak End
 
 namespace Content.Server.Corvax.TTS;
 
@@ -34,6 +41,9 @@ public sealed partial class TTSSystem : EntitySystem
     [Dependency] private TTSManager _ttsManager = default!;
     [Dependency] private StationSystem _stationSystem = default!;
     [Dependency] private IRobustRandom _rng = default!;
+    // VG-Tweak Start
+    [Dependency] private ISharedSponsorsManager _sponsors = default!;
+    // VG-Tweak End
 
     private readonly HashSet<string> _sampleText = new()
     {
@@ -90,6 +100,10 @@ public sealed partial class TTSSystem : EntitySystem
     // VG-Tweak Start
     private static readonly ProtoId<TTSVoicePrototype> AnnouncementSpeaker = "Baya";
     // VG-Tweak End
+
+    // VG-Tweak Start: stable default used as a fallback for profile lookups
+    private static readonly ProtoId<TTSVoicePrototype> DefaultVoice = "Aidar";
+    // VG-Tweak End
     // private static readonly ProtoId<TTSVoicePrototype> AnnouncementSpeaker = "Glados"; // VG-Tweak
 
     private const int MaxMessageChars = 100 * 2; // same as SingleBubbleCharLimit * 2
@@ -111,14 +125,43 @@ public sealed partial class TTSSystem : EntitySystem
     [SubscribeNetworkEvent]
     private async void OnRequestPreviewTTS(RequestPreviewTTSEvent ev, EntitySessionEventArgs args)
     {
-        if (!_isEnabled || !ProtoMan.TryIndex<TTSVoicePrototype>(ev.VoiceId, out var protoVoice))
+        if (!_isEnabled)
             return;
+
+        // VG-Tweak Start: preview supports immutable profile ids as well as the
+        // legacy prototype list.  SponsorOnly prototype previews now check the
+        // server-side sponsor tier instead of trusting the client.
+        var isProfile = VoiceProfileIds.IsProfile(ev.VoiceId);
+        string fallbackSpeaker;
+        if (isProfile)
+        {
+            fallbackSpeaker = "Aidar";
+        }
+        else
+        {
+            if (!ProtoMan.TryIndex<TTSVoicePrototype>(ev.VoiceId, out var protoVoice))
+                return;
+
+            if (protoVoice.SponsorOnly
+                && !VoiceProfilePolicy.CanUseSponsorOnlyVoice(_sponsors.GetServerTier(args.SenderSession.UserId)))
+            {
+                return;
+            }
+
+            fallbackSpeaker = protoVoice.Speaker;
+        }
+        // VG-Tweak End
 
         if (HandleRateLimit(args.SenderSession) != RateLimitStatus.Allowed)
             return;
 
         var previewText = _rng.Pick(_sampleText);
-        var soundData = await GenerateTTS(previewText, protoVoice.Speaker);
+        // VG-Tweak Start
+        var soundData = await GenerateTTS(
+            previewText,
+            fallbackSpeaker,
+            voiceProfileId: isProfile ? ev.VoiceId : null);
+        // VG-Tweak End
         if (soundData is null)
             return;
 
@@ -145,6 +188,7 @@ public sealed partial class TTSSystem : EntitySystem
 
         // VG-Tweak Start
         string effect = "";
+        string? voiceProfileId = null;
         // VG-Tweak End
 
         if (TryComp<TTSComponent>(ev.Sender, out var ttsComp) && !HasComp<MutedStatusEffectComponent>(ev.Sender))
@@ -155,6 +199,7 @@ public sealed partial class TTSSystem : EntitySystem
             }
             // VG-Tweak Start
             effect = ttsComp.Effect;
+            voiceProfileId = ttsComp.VoiceProfileId;
             // VG-Tweak End
         }
 
@@ -165,7 +210,7 @@ public sealed partial class TTSSystem : EntitySystem
         }
 
         // VG-Tweak Start
-        HandleConsoleAnnouncement(ev.Text, voicePrototype.Speaker, ev.Component.Sound, station.Value, effect);
+        HandleConsoleAnnouncement(ev.Text, voicePrototype.Speaker, ev.Component.Sound, station.Value, effect, voiceProfileId);
         // VG-Tweak End
         // HandleConsoleAnnouncement(ev.Text, voicePrototype.Speaker, ev.Component.Sound, station.Value); // VG-Tweak
     }
@@ -176,7 +221,8 @@ public sealed partial class TTSSystem : EntitySystem
         string speaker,
         SoundSpecifier sound,
         EntityUid station,
-        string effect = "")
+        string effect = "",
+        string? voiceProfileId = null)
     // VG-Tweak End
     // private async void HandleConsoleAnnouncement(
     //     string text,
@@ -194,8 +240,8 @@ public sealed partial class TTSSystem : EntitySystem
         var ssmlTraits = SoundTraits.RateFast | SoundTraits.PitchMedium;
         var textSsml = ToSsmlText(textSanitized, ssmlTraits);
 
-        // VG-Tweak Start
-        var soundData = await _ttsManager.ConvertTextToSpeech(speaker, textSsml, effect);
+        // VG-Tweak Start: TTS resolves the SS14-owned recipe by voice_id
+        var soundData = await _ttsManager.ConvertTextToSpeech(speaker, textSsml, effect, voiceProfileId);
         // VG-Tweak End
         // var soundData = await _ttsManager.ConvertTextToSpeech(speaker, textSsml); // VG-Tweak
 
@@ -225,37 +271,67 @@ public sealed partial class TTSSystem : EntitySystem
     [SubscribeLocalEvent(before: [typeof(RadioSystem), typeof(HeadsetSystem)])]  // Before the channel is cleared
     private void OnEntitySpoke(Entity<TTSComponent> ent, ref EntitySpokeEvent args)
     {
-        var voiceId = ent.Comp.VoicePrototypeId;
-        if (!_isEnabled || string.IsNullOrEmpty(voiceId))
+        if (!_isEnabled || args.Message.Length > MaxMessageChars)
             return;
 
-        if (args.Message.Length > MaxMessageChars)
+        // VG-Tweak Start: a selected immutable profile is independent of the
+        // legacy fallback prototype.  Masks and other overrides suppress it.
+        var legacyVoiceId = ent.Comp.VoicePrototypeId?.Id;
+        var voiceProfileId = ent.Comp.VoiceProfileId;
+        if (string.IsNullOrEmpty(legacyVoiceId) && string.IsNullOrEmpty(voiceProfileId))
             return;
 
-        var voiceEv = new TransformSpeakerVoiceEvent(ent, voiceId);
+        var voiceEv = new TransformSpeakerVoiceEvent(ent, legacyVoiceId ?? string.Empty);
         RaiseLocalEvent(ent, voiceEv);
-        voiceId = voiceEv.VoiceId;
+        var voiceId = voiceEv.VoiceId;
 
-        if (!ProtoMan.TryIndex(voiceId, out var protoVoice))
-            return;
+        if (voiceEv.OverridesProfile)
+        {
+            voiceProfileId = null;
+        }
+        else if (voiceProfileId != null
+                 && ent.Comp.VoiceProfileFallbackId is { } fallback
+                 && !string.IsNullOrEmpty(voiceId)
+                 && voiceId != fallback.Id)
+        {
+            // Another system changed VoicePrototypeId after spawn.  Treat that
+            // as an override instead of letting the profile silently win.
+            voiceProfileId = null;
+        }
+        // VG-Tweak End
+
+        // VG-Tweak Start: safe fallback speaker for profile voices
+        if (!ProtoMan.TryIndex<TTSVoicePrototype>(voiceId, out var protoVoice))
+        {
+            if (voiceProfileId == null || !ProtoMan.TryIndex<TTSVoicePrototype>(DefaultVoice, out protoVoice))
+                return;
+        }
+        // VG-Tweak End
 
         if (args.ObfuscatedMessage != null)
         {
-            HandleWhisper(ent, args.Message, protoVoice.Speaker, args.Channel);
+            HandleWhisper(ent, args.Message, protoVoice.Speaker, args.Channel, voiceProfileId);
             return;
         }
 
-        HandleSay(ent, args.Message, protoVoice.Speaker, args.Channel);
+        HandleSay(ent, args.Message, protoVoice.Speaker, args.Channel, voiceProfileId);
     }
 
-    private async void HandleSay(EntityUid uid, string message, string speaker, RadioChannelPrototype? channel)
+    private async void HandleSay(
+        EntityUid uid,
+        string message,
+        string speaker,
+        RadioChannelPrototype? channel,
+        // VG-Tweak Start: optional immutable voice profile
+        string? voiceProfileId = null)
+        // VG-Tweak End
     {
         // VG-Tweak Start
         string effect = "";
         if (TryComp<TTSComponent>(uid, out var ttsComp))
             effect = ttsComp.Effect;
 
-        var soundData = await GenerateTTS(message, speaker, false, effect);
+        var soundData = await GenerateTTS(message, speaker, false, effect, voiceProfileId);
         // VG-Tweak End
         // var soundData = await GenerateTTS(message, speaker); // VG-Tweak
 
@@ -276,7 +352,7 @@ public sealed partial class TTSSystem : EntitySystem
             if (!string.IsNullOrEmpty(effect))
                 radioEffect = $"{effect},{radioEffect}";
 
-            var radioSoundData = await GenerateTTS(message, speaker, false, radioEffect);
+            var radioSoundData = await GenerateTTS(message, speaker, false, radioEffect, voiceProfileId);
             if (radioSoundData != null)
                 SendTTSToRadio(radioSoundData, uid, channel, false);
             // VG-Tweak End
@@ -288,14 +364,17 @@ public sealed partial class TTSSystem : EntitySystem
         EntityUid uid,
         string message,
         string speaker,
-        RadioChannelPrototype? channel)
+        RadioChannelPrototype? channel,
+        // VG-Tweak Start: optional immutable voice profile
+        string? voiceProfileId = null)
+        // VG-Tweak End
     {
         // VG-Tweak Start
         string effect = "";
         if (TryComp<TTSComponent>(uid, out var ttsComp))
             effect = ttsComp.Effect;
 
-        var fullSoundData = await GenerateTTS(message, speaker, true, effect);
+        var fullSoundData = await GenerateTTS(message, speaker, true, effect, voiceProfileId);
         // VG-Tweak End
         // var fullSoundData = await GenerateTTS(message, speaker, true); // VG-Tweak
 
@@ -318,7 +397,7 @@ public sealed partial class TTSSystem : EntitySystem
             if (!string.IsNullOrEmpty(effect))
                 radioEffect = $"{effect},{radioEffect}";
 
-            var radioSoundData = await GenerateTTS(message, speaker, true, radioEffect);
+            var radioSoundData = await GenerateTTS(message, speaker, true, radioEffect, voiceProfileId);
             if (radioSoundData != null)
                 SendTTSToRadio(radioSoundData, uid, channel);
             // VG-Tweak End
@@ -484,7 +563,12 @@ public sealed partial class TTSSystem : EntitySystem
 
     // ReSharper disable once InconsistentNaming
     // VG-Tweak Start
-    private async Task<byte[]?> GenerateTTS(string text, string speaker, bool isWhisper = false, string effect = "")
+    private async Task<byte[]?> GenerateTTS(
+        string text,
+        string speaker,
+        bool isWhisper = false,
+        string effect = "",
+        string? voiceProfileId = null)
     // VG-Tweak End
     // private async Task<byte[]?> GenerateTTS(string text, string speaker, bool isWhisper = false) // VG-Tweak
     {
@@ -507,8 +591,8 @@ public sealed partial class TTSSystem : EntitySystem
         }
 
         var textSsml = ToSsmlText(textSanitized, ssmlTraits);
-        // VG-Tweak Start
-        return await _ttsManager.ConvertTextToSpeech(speaker, textSsml, effect);
+        // VG-Tweak Start: TTS resolves the SS14-owned recipe by voice_id
+        return await _ttsManager.ConvertTextToSpeech(speaker, textSsml, effect, voiceProfileId);
         // VG-Tweak End
         // return await _ttsManager.ConvertTextToSpeech(speaker, textSsml); // VG-Tweak
     }
