@@ -254,6 +254,9 @@ public sealed partial class VoiceProfileManager
         VoiceProfileRecipeData recipe,
         CancellationToken cancel = default)
     {
+        if (!VoiceProfileRecipeRules.IsValid(recipe))
+            return null;
+
         var gate = Lock(userId);
         await gate.WaitAsync(cancel);
         try

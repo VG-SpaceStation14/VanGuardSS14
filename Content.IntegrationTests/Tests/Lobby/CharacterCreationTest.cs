@@ -87,6 +87,12 @@ public sealed class CharacterCreationTest : GameTest
         if (a.MemberwiseEquals(b))
             return;
 
+        // VG-Tweak Start: newly created characters receive a server-owned
+        // permanent voice id; the client-side random preview does not have it.
+        if (a.WithTtsProfile(b.TTSProfile).MemberwiseEquals(b))
+            return;
+        // VG-Tweak End
+
         using (Assert.EnterMultipleScope())
         {
             Assert.That(a.Name, Is.EqualTo(b.Name));

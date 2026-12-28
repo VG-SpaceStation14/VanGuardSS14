@@ -136,7 +136,9 @@ public sealed class VoiceProfileLifecycleTest : GameTest
             {
                 BaseSpeaker = male.Recipe.BaseSpeaker,
                 Sex = male.Recipe.Sex,
-                PitchSemitones = male.Recipe.PitchSemitones + 0.5f,
+                PitchSemitones = male.Recipe.PitchSemitones > 2.5f
+                    ? male.Recipe.PitchSemitones - 0.5f
+                    : male.Recipe.PitchSemitones + 0.5f,
                 Tempo = male.Recipe.Tempo,
                 WarmthDb = male.Recipe.WarmthDb,
                 BrightnessDb = male.Recipe.BrightnessDb,
