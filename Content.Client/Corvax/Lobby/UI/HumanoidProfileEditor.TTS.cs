@@ -2,6 +2,9 @@
 using Content.Client._VanGuard.VoiceProfiles;
 // VG-Tweak End
 using Content.Shared.Corvax.CCCVars;
+// VG-Tweak Start: character sex is used to keep the general randomizer consistent.
+using Content.Shared.Humanoid;
+// VG-Tweak End
 using Robust.Client.UserInterface;
 // VG-Tweak Start: resolve the voice client system from the editor randomizer.
 using Robust.Shared.IoC;
@@ -60,12 +63,30 @@ public sealed partial class HumanoidProfileEditor
     // personal voice after the local character preview has been randomized.
     private void RandomizeVoiceFromGeneralRandomizer()
     {
-        if (!_cfgManager.GetCVar(CCCVars.TTSEnabled))
+        if (!_cfgManager.GetCVar(CCCVars.TTSEnabled) || Profile == null)
             return;
 
-        IoCManager.Resolve<IEntitySystemManager>()
-            .GetEntitySystem<VoiceProfileClientSystem>()
-            .Randomize();
+        var voice = IoCManager.Resolve<IEntitySystemManager>()
+            .GetEntitySystem<VoiceProfileClientSystem>();
+        var currentVoice = voice.State?.Personal;
+        if (currentVoice == null)
+            return;
+
+        // A fixed-sex character can only use a matching voice.  If the local
+        // character sex changed in this preview, defer the voice roll to Save;
+        // SetProfile will regenerate it for the newly saved sex.  Otherwise the
+        // existing server randomize can run immediately with the correct sex.
+        if (Profile.Sex is Sex.Male or Sex.Female)
+        {
+            var wanted = Profile.Sex == Sex.Male ? "Male" : "Female";
+            if (!string.Equals(currentVoice.Recipe.Sex, wanted, StringComparison.Ordinal))
+                return;
+
+            voice.Randomize(wanted);
+            return;
+        }
+
+        voice.Randomize();
     }
     // VG-Tweak End
 
