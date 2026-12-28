@@ -6,17 +6,20 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Content.Shared.Chat.Prototypes;
 using Content.Corvax.Interfaces.Shared;
 using Content.Server.Database;
 using Content.Server.Preferences.Managers;
 using Content.Shared._VanGuard.VoiceProfiles;
 using Content.Shared.Corvax.CCCVars;
+using Content.Shared.Corvax.TTS;
 using Content.Shared.Humanoid;
 using Content.Shared.Preferences;
 using Robust.Shared.Configuration;
 using Robust.Shared.Log;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using DbVoiceProfile = Content.Server.Database.VoiceProfile;
 
 namespace Content.Server._VanGuard.VoiceProfiles;
@@ -360,7 +363,8 @@ public sealed partial class VoiceProfileSystem : EntitySystem
     internal async Task<PresetSaveResult> SavePresetForUserAsync(
         NetUserId userId,
         int characterSlot,
-        int requestedSlot)
+        int requestedSlot,
+        string legacyVoiceId)
     {
         var fail = new PresetSaveResult(VoiceProfileError.None, string.Empty, -1);
         var data = await LoadAccountAsync(userId);
@@ -383,16 +387,48 @@ public sealed partial class VoiceProfileSystem : EntitySystem
         if (data.FindSlot(target) != null)
             return fail with { Error = VoiceProfileError.SlotOutOfRange };
 
+        if (!VoiceProfileLegacyVoiceTypes.TryGet(legacyVoiceId, out var legacyType)
+            || !ProtoMan.TryIndex<TTSVoicePrototype>(legacyVoiceId, out var legacyPrototype)
+            || !legacyPrototype.RoundStart
+            || !string.Equals(legacyPrototype.Sex.ToString(), legacyType.Sex, StringComparison.Ordinal))
+        {
+            return fail with { Error = VoiceProfileError.InvalidVoiceType };
+        }
+
+        if (!string.Equals(personal.Recipe.Sex, legacyType.Sex, StringComparison.Ordinal))
+            return fail with { Error = VoiceProfileError.SexMismatch };
+
+        var character = await _db.GetVoiceProfileForCharacterAsync(userId, characterSlot);
+        if (character == null
+            || !VoiceProfilePolicy.CanGenerateSex(ParseSex(character.Sex), legacyType.Sex)
+            || (!string.IsNullOrWhiteSpace(character.Voice)
+                && !HumanoidCharacterProfile.CanHaveVoice(
+                    legacyPrototype,
+                    new ProtoId<EmoteSoundsPrototype>(character.Voice))))
+        {
+            return fail with { Error = VoiceProfileError.InvalidVoiceType };
+        }
+
+        var recipe = VoiceProfileRecipeRules.Clone(personal.Recipe);
+        recipe.BaseSpeaker = legacyType.BaseSpeaker;
+        recipe.Sex = legacyType.Sex;
+        recipe.PitchSemitones = legacyType.PitchSemitones;
+        if (!VoiceProfileRecipeRules.IsValid(recipe))
+            return fail with { Error = VoiceProfileError.InvalidRecipe };
+
+        var names = (await _db.GetVoiceProfilesAsync(userId)).Select(ownedPreset => ownedPreset.Name);
+        var presetName = NextPresetName(VoiceProfileNameGenerator.PresetBaseName, names);
+
         var preset = new DbVoiceProfile
         {
             VoiceId = await NewPresetIdAsync(),
             Owner = userId.UserId,
-            Name = personal.Name,
+            Name = presetName,
             IsDraft = false,
             IsArchived = false,
             CreatedAt = DateTime.UtcNow,
         };
-        VoiceProfileMapping.SetPreset(preset, personal.Name, personal.Recipe);
+        VoiceProfileMapping.SetPreset(preset, presetName, recipe);
         await _db.AddVoiceProfileAsync(preset);
         data.Slots.Add(new StoredVoiceProfileSlot
         {
@@ -401,6 +437,20 @@ public sealed partial class VoiceProfileSystem : EntitySystem
         });
         await SaveAccountAsync(userId, data);
         return new PresetSaveResult(VoiceProfileError.None, preset.VoiceId, target);
+    }
+
+    internal static string NextPresetName(string baseName, IEnumerable<string> usedNames)
+    {
+        var used = new HashSet<string>(usedNames, StringComparer.OrdinalIgnoreCase);
+        if (!used.Contains(baseName))
+            return baseName;
+
+        for (var number = 1; ; number++)
+        {
+            var candidate = $"{baseName} ({number})";
+            if (!used.Contains(candidate))
+                return candidate;
+        }
     }
 
     internal async Task<VoiceProfileError> ApplyPresetForUserAsync(
@@ -523,7 +573,7 @@ public sealed partial class VoiceProfileSystem : EntitySystem
             if (!TryGetSelected(userId, out var slot, out _))
                 return;
 
-            var result = await SavePresetForUserAsync(userId, slot, ev.Slot);
+            var result = await SavePresetForUserAsync(userId, slot, ev.Slot, ev.LegacyVoiceId);
             var data = await LoadAccountAsync(userId);
             await SendStateAsync(session, data, result.Error, result.VoiceId, result.Slot);
         });

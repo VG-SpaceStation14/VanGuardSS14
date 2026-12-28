@@ -10,6 +10,8 @@ humanoid-profile-editor-voice-panel-sponsor-closed-description = Sponsors can tu
 humanoid-profile-editor-voice-panel-fine-tuning = Fine tuning
 humanoid-profile-editor-voice-panel-apply-tuning = Apply settings
 
+tts-voice-profile-voice-type = Voice type
+tts-voice-profile-voice-type-value = { $value } / { $count }
 tts-voice-profile-status-saved = Voice saved to presets.
 tts-voice-profile-status-disabled = The voice service is currently unavailable.
 tts-voice-profile-personal-details = Personal voice · { $sex }
@@ -52,3 +54,4 @@ tts-voice-profile-error-storage = Could not read or save voice data.
 tts-voice-profile-error-sex-mismatch = The voice does not match the selected character sex.
 tts-voice-profile-error-personal = Personal voice not found. Regenerate it.
 tts-voice-profile-error-preset = Saved preset not found.
+tts-voice-profile-error-voice-type = This voice type is not available for the character.

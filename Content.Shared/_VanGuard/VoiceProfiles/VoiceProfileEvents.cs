@@ -54,6 +54,7 @@ public enum VoiceProfileError : byte
     SexMismatch,
     PersonalNotFound,
     PresetNotFound,
+    InvalidVoiceType,
 }
 
 /// <summary>
@@ -101,6 +102,13 @@ public sealed class ConfigureVoiceProfileEvent : EntityEventArgs
 public sealed class SaveVoiceProfilePresetEvent : EntityEventArgs
 {
     public int Slot = -1;
+
+    /// <summary>
+    ///     Existing legacy voice type selected in the preset UI.  The server
+    ///     converts it into the saved preset recipe, so the choice directly
+    ///     affects the synthesis result.
+    /// </summary>
+    public string LegacyVoiceId = string.Empty;
 }
 
 [Serializable, NetSerializable]

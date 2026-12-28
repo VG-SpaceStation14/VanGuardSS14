@@ -10,6 +10,8 @@ humanoid-profile-editor-voice-panel-sponsor-closed-description = Спонсор�
 humanoid-profile-editor-voice-panel-fine-tuning = Точечные настройки
 humanoid-profile-editor-voice-panel-apply-tuning = Применить настройки
 
+tts-voice-profile-voice-type = Тип голоса
+tts-voice-profile-voice-type-value = { $value } / { $count }
 tts-voice-profile-status-saved = Голос сохранён в пресеты.
 tts-voice-profile-status-disabled = Голосовой сервис сейчас недоступен.
 tts-voice-profile-personal-details = Личный голос · { $sex }
@@ -52,3 +54,4 @@ tts-voice-profile-error-storage = Не удалось прочитать или 
 tts-voice-profile-error-sex-mismatch = Голос не подходит выбранному полу персонажа.
 tts-voice-profile-error-personal = Личный голос не найден. Перегенерируйте его.
 tts-voice-profile-error-preset = Сохранённый пресет не найден.
+tts-voice-profile-error-voice-type = Этот тип голоса недоступен для персонажа.

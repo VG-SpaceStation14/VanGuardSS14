@@ -6,11 +6,13 @@ using Content.Client._VanGuard.VoiceProfiles;
 using Content.Client.Lobby.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._VanGuard.VoiceProfiles;
+using Content.Shared.Chat.Prototypes;
 using Content.Shared.Humanoid;
 using Content.Shared.Preferences;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Localization;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._VanGuard.VoiceProfiles;
 
@@ -33,6 +35,9 @@ public sealed class VoiceProfileLocalizationTest : GameTest
                 "humanoid-profile-editor-voice-panel-sponsor-closed-description",
                 "humanoid-profile-editor-voice-panel-fine-tuning",
                 "humanoid-profile-editor-randomize-voice-button",
+                "tts-voice-profile-voice-type",
+                "tts-voice-profile-voice-type-value",
+                "tts-voice-profile-error-voice-type",
                 "tts-voice-profile-status-saved",
                 "tts-voice-profile-personal-details",
                 "tts-voice-profile-preview",
@@ -94,7 +99,9 @@ public sealed class VoiceProfileLocalizationTest : GameTest
         await Client.WaitPost(() =>
         {
             using var tab = new VoiceProfileTab();
-            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Baya" }.WithSex(Sex.Female));
+            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Baya" }
+                .WithSex(Sex.Female)
+                .WithVoice(new ProtoId<EmoteSoundsPrototype>("FemaleHuman")));
             ApplyState(tab, new VoiceProfileStateEvent
             {
                 Enabled = true,
@@ -134,7 +141,9 @@ public sealed class VoiceProfileLocalizationTest : GameTest
         await Client.WaitPost(() =>
         {
             using var tab = new VoiceProfileTab();
-            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Baya" }.WithSex(Sex.Female));
+            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Baya" }
+                .WithSex(Sex.Female)
+                .WithVoice(new ProtoId<EmoteSoundsPrototype>("FemaleHuman")));
             ApplyState(tab, new VoiceProfileStateEvent
             {
                 Enabled = true,
@@ -200,6 +209,115 @@ public sealed class VoiceProfileLocalizationTest : GameTest
         }
 
         return null;
+    }
+
+    [Test]
+    public async Task VoiceTypeSliderOffersSexMatchedLegacyTypes()
+    {
+        await Client.WaitPost(() =>
+        {
+            AssertTypeSlider(Sex.Male, "Male", "MaleHuman", 10);
+            AssertTypeSlider(Sex.Female, "Female", "FemaleHuman", 15);
+            AssertTypeSlider(Sex.Unsexed, "Male", "UnisexArachnid", 10, "Arachnid");
+            AssertTypeSlider(Sex.Unsexed, "Female", "UnisexArachnid", 15, "Arachnid");
+        });
+
+        void AssertTypeSlider(Sex sex, string voiceSex, string voicePrototype, float expectedMax, string species = "Human")
+        {
+            using var tab = new VoiceProfileTab();
+            tab.UpdateProfile(new HumanoidCharacterProfile
+            {
+                Species = species,
+                TTSVoice = voiceSex == "Female" ? "Baya" : "Aidar",
+            }.WithSex(sex).WithVoice(new ProtoId<EmoteSoundsPrototype>(voicePrototype)));
+            ApplyState(tab, new VoiceProfileStateEvent
+            {
+                Enabled = true,
+                MaxSlots = 2,
+                UsedSlots = 0,
+                Personal = Personal("Личный голос", "pv_test", voiceSex),
+            });
+
+            var slider = tab.FindControl<Slider>("VoiceTypeSlider");
+            Assert.Multiple(() =>
+            {
+                Assert.That(slider.MaxValue, Is.EqualTo(expectedMax));
+                Assert.That(slider.Disabled, Is.False);
+                Assert.That(tab.FindControl<Label>("VoiceTypeValueLabel").Text,
+                    Does.EndWith($"/ {expectedMax}"));
+            });
+        }
+    }
+
+    [Test]
+    public async Task VoiceTypeSelectionSurvivesVoiceTabRefresh()
+    {
+        await Client.WaitPost(() =>
+        {
+            var profile = new HumanoidCharacterProfile { TTSVoice = "Aidar" }
+                .WithSex(Sex.Male)
+                .WithVoice(new ProtoId<EmoteSoundsPrototype>("MaleHuman"));
+            using var tab = new VoiceProfileTab();
+            tab.UpdateProfile(profile);
+            ApplyState(tab, new VoiceProfileStateEvent
+            {
+                Enabled = true,
+                MaxSlots = 2,
+                UsedSlots = 0,
+                Personal = Personal("Личный голос", "pv_test", "Male"),
+            });
+
+            var slider = tab.FindControl<Slider>("VoiceTypeSlider");
+            slider.Value = 7;
+            Assert.That(tab.FindControl<Label>("VoiceTypeValueLabel").Text, Does.StartWith("7 /"));
+
+            // The character editor refreshes the tab when profile controls change.
+            // That must not snap the chosen preset type back to the current voice.
+            tab.UpdateProfile(profile);
+            Assert.That(slider.Value, Is.EqualTo(7));
+            Assert.That(tab.FindControl<Label>("VoiceTypeValueLabel").Text, Does.StartWith("7 /"));
+        });
+    }
+
+    [Test]
+    public async Task CurrentVoiceCardIsOutsideTheScrollingPresetArea()
+    {
+        await Client.WaitPost(() =>
+        {
+            using var tab = new VoiceProfileTab();
+            tab.UpdateProfile(new HumanoidCharacterProfile { TTSVoice = "Baya" }
+                .WithSex(Sex.Female)
+                .WithVoice(new ProtoId<EmoteSoundsPrototype>("FemaleHuman")));
+            ApplyState(tab, new VoiceProfileStateEvent
+            {
+                Enabled = true,
+                MaxSlots = 2,
+                UsedSlots = 0,
+                Personal = Personal("Личный голос", "pv_test", "Female"),
+            });
+
+            var control = (Control?) tab.FindControl<Label>("CurrentVoiceLabel");
+            var insideScroll = false;
+            while (control != null)
+            {
+                if (control is ScrollContainer)
+                    insideScroll = true;
+                control = control.Parent;
+            }
+
+            Assert.That(insideScroll, Is.False, "the current voice card must stay pinned above the scroll area");
+
+            var savedInsideScroll = false;
+            var saved = (Control?) tab.FindControl<Control>("SavedSection");
+            while (saved != null)
+            {
+                if (saved is ScrollContainer)
+                    savedInsideScroll = true;
+                saved = saved.Parent;
+            }
+
+            Assert.That(savedInsideScroll, Is.True, "the preset management must remain in the scroll area");
+        });
     }
 
     [Test]

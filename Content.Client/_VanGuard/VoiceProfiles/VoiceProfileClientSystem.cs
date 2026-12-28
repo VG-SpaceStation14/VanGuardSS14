@@ -30,8 +30,12 @@ public sealed partial class VoiceProfileClientSystem : EntitySystem
     public void Configure(VoiceProfileRecipeData recipe)
         => RaiseNetworkEvent(new ConfigureVoiceProfileEvent { Recipe = recipe });
 
-    public void SavePreset(int slot = -1)
-        => RaiseNetworkEvent(new SaveVoiceProfilePresetEvent { Slot = slot });
+    public void SavePreset(string legacyVoiceId, int slot = -1)
+        => RaiseNetworkEvent(new SaveVoiceProfilePresetEvent
+        {
+            Slot = slot,
+            LegacyVoiceId = legacyVoiceId,
+        });
 
     public void ApplyPreset(int slot)
         => RaiseNetworkEvent(new ApplyVoiceProfilePresetEvent { Slot = slot });
