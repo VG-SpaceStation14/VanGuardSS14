@@ -106,6 +106,7 @@ public sealed partial class CharacterHeadshotSystem : EntitySystem
 
         // Add the network marker last so clients never see a marker without server data.
         EnsureComp<CharacterHeadshotComponent>(entity);
+        _sawmill.Debug($"Attached headshot to {ToPrettyString(entity)} ({result.Hash}).");
     }
 
     private void OnCloning(Entity<CharacterHeadshotComponent> ent, ref CloningEvent args)
@@ -215,5 +216,6 @@ public sealed partial class CharacterHeadshotSystem : EntitySystem
                 description,
                 snapshot.Image),
             session.Channel);
+        _sawmill.Debug($"Served headshot card for {ToPrettyString(target.Value)}.");
     }
 }
