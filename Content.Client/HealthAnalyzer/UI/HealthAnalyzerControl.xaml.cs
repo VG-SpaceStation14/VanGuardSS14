@@ -255,7 +255,9 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
     /// <summary>
     ///     Render the reagent list sent by the server. Reagents are localized via their
     ///     prototype; an empty list means the analyzer never reported anything and the
-    ///     section is hidden.
+    ///     section is hidden. Each row carries a colored swatch matching the reagent's
+    ///     <see cref="ReagentPrototype.SubstanceColor"/>, so the medic can spot what
+    ///     is in the patient at a glance.
     /// </summary>
     private void PopulateChemicals(List<ReagentStatus>? chemicals)
     {
@@ -276,15 +278,44 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
             Text = Loc.GetString("health-analyzer-window-chemicals-title"),
         });
 
-        foreach (var entry in chemicals)
+        // Sorted by quantity so the most concentrated reagent is on top - same ordering
+        // the old analyzer used.
+        foreach (var entry in chemicals.OrderByDescending(c => c.Quantity))
         {
-            var localized = Loc.GetString("health-analyzer-window-chemicals-entry",
-                ("reagent", _prototypes.TryIndex<ReagentPrototype>(entry.Reagent, out var proto)
-                    ? proto.LocalizedName
-                    : entry.Reagent),
-                ("quantity", entry.Quantity));
+            var (name, color) = _prototypes.TryIndex<ReagentPrototype>(entry.Reagent, out var proto)
+                ? (proto.LocalizedName, proto.SubstanceColor)
+                : (entry.Reagent, Color.White);
 
-            ChemicalsContainer.AddChild(new Label { Text = localized });
+            var row = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Horizontal,
+                Margin = new Thickness(0, 2, 0, 2),
+                HorizontalExpand = true,
+            };
+
+            var swatch = new PanelContainer
+            {
+                MinWidth = 10,
+                MinHeight = 16,
+                Margin = new Thickness(0, 0, 6, 0),
+            };
+            swatch.PanelOverride = new StyleBoxFlat(color);
+            row.AddChild(swatch);
+
+            row.AddChild(new Label
+            {
+                Text = name,
+                HorizontalExpand = true,
+                HorizontalAlignment = HAlignment.Left,
+            });
+
+            row.AddChild(new Label
+            {
+                Text = Loc.GetString("health-analyzer-window-chemicals-quantity", ("quantity", entry.Quantity)),
+                HorizontalAlignment = HAlignment.Right,
+            });
+
+            ChemicalsContainer.AddChild(row);
         }
     }
     // VG-Tweak End

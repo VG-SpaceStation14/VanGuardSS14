@@ -27,5 +27,5 @@ health-analyzer-popup-scan-target = { CAPITALIZE($user) } пытается пр�
 
 # VG-Tweak Start: химический состав организма
 health-analyzer-window-chemicals-title = Химические вещества:
-health-analyzer-window-chemicals-entry = { $reagent }: { $amount } ед.
+health-analyzer-window-chemicals-quantity = { $quantity } ед.
 # VG-Tweak End

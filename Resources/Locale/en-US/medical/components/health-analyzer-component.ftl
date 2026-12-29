@@ -27,5 +27,5 @@ health-analyzer-popup-scan-target = {CAPITALIZE(THE($user))} is trying to scan y
 
 # VG-Tweak Start: chemical composition of the bloodstream
 health-analyzer-window-chemicals-title = Chemicals:
-health-analyzer-window-chemicals-entry = {$reagent}: {$quantity}u
+health-analyzer-window-chemicals-quantity = {$quantity}u
 # VG-Tweak End
