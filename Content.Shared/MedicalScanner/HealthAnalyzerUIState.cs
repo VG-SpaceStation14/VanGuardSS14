@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared._VanGuard.Medicine.Reagents;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared.MedicalScanner;
@@ -19,6 +20,10 @@ public sealed class HealthAnalyzerUiState : BoundUserInterfaceState
 
     // VG-Tweak Start: server-built anatomical report
     public List<AnatomyPartStatus>? Anatomy;
+    // VG-Tweak End
+
+    // VG-Tweak Start: reagents currently present in the bloodstream
+    public List<ReagentStatus>? Chemicals;
     // VG-Tweak End
 
     public HealthAnalyzerUiState() {}

@@ -7,9 +7,11 @@ using Content.Shared.Atmos;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
-// VG-Tweak Start: anatomical damage doll
+// VG-Tweak Start: anatomical damage doll and chemical composition
 using Content.Shared._VanGuard.Medicine.Anatomy;
+using Content.Shared._VanGuard.Medicine.Reagents;
 using Content.Shared.Body;
+using Content.Shared.Chemistry.Reagent;
 using Content.Client._VanGuard.Medicine.Anatomy;
 // VG-Tweak End
 using Content.Shared.FixedPoint;
@@ -64,6 +66,9 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
         // VG-Tweak End
         if (!float.IsNaN(state.Temperature))
             PopulateTemperature(state.TargetEntity, state.Temperature);
+        // VG-Tweak Start: chemical composition of the bloodstream
+        PopulateChemicals(state.Chemicals);
+        // VG-Tweak End
     }
 
     /// <summary>
@@ -245,6 +250,75 @@ public sealed partial class HealthAnalyzerControl : BoxContainer
             ? $"{temperature - Atmospherics.T0C:F1} °C ({temperature:F1} K)"
             : Loc.GetString("health-analyzer-window-entity-unknown-temperature-text");
     }
+
+    // VG-Tweak Start: chemical composition of the bloodstream
+    /// <summary>
+    ///     Render the reagent list sent by the server. Reagents are localized via their
+    ///     prototype; an empty list means the analyzer never reported anything and the
+    ///     section is hidden. Each row carries a colored swatch matching the reagent's
+    ///     <see cref="ReagentPrototype.SubstanceColor"/>, so the medic can spot what
+    ///     is in the patient at a glance.
+    /// </summary>
+    private void PopulateChemicals(List<ReagentStatus>? chemicals)
+    {
+        ChemicalsContainer.RemoveAllChildren();
+
+        if (chemicals == null || chemicals.Count == 0)
+        {
+            ChemicalsContainer.Visible = false;
+            ChemicalsDivider.Visible = false;
+            return;
+        }
+
+        ChemicalsContainer.Visible = true;
+        ChemicalsDivider.Visible = true;
+
+        ChemicalsContainer.AddChild(new Label
+        {
+            Text = Loc.GetString("health-analyzer-window-chemicals-title"),
+        });
+
+        // Sorted by quantity so the most concentrated reagent is on top - same ordering
+        // the old analyzer used.
+        foreach (var entry in chemicals.OrderByDescending(c => c.Quantity))
+        {
+            var (name, color) = _prototypes.TryIndex<ReagentPrototype>(entry.Reagent, out var proto)
+                ? (proto.LocalizedName, proto.SubstanceColor)
+                : (entry.Reagent, Color.White);
+
+            var row = new BoxContainer
+            {
+                Orientation = BoxContainer.LayoutOrientation.Horizontal,
+                Margin = new Thickness(0, 2, 0, 2),
+                HorizontalExpand = true,
+            };
+
+            var swatch = new PanelContainer
+            {
+                MinWidth = 10,
+                MinHeight = 16,
+                Margin = new Thickness(0, 0, 6, 0),
+            };
+            swatch.PanelOverride = new StyleBoxFlat(color);
+            row.AddChild(swatch);
+
+            row.AddChild(new Label
+            {
+                Text = name,
+                HorizontalExpand = true,
+                HorizontalAlignment = HAlignment.Left,
+            });
+
+            row.AddChild(new Label
+            {
+                Text = Loc.GetString("health-analyzer-window-chemicals-quantity", ("quantity", entry.Quantity)),
+                HorizontalAlignment = HAlignment.Right,
+            });
+
+            ChemicalsContainer.AddChild(row);
+        }
+    }
+    // VG-Tweak End
 
     private static string GetStatus(MobState mobState)
     {

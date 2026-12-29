@@ -56,4 +56,15 @@
         Orientation="Vertical">
     </BoxContainer>
 
+    <!-- VG-Tweak Start: chemicals in the bloodstream -->
+    <controls:Separator Name="ChemicalsDivider" Visible="False" StyleClasses="LowDivider"/>
+
+    <BoxContainer
+        Name="ChemicalsContainer"
+        Visible="False"
+        Margin="0 5 0 5"
+        Orientation="Vertical">
+    </BoxContainer>
+    <!-- VG-Tweak End -->
+
 </BoxContainer>
