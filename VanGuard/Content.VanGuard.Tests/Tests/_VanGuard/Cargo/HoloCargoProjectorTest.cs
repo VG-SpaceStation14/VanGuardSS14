@@ -6,6 +6,8 @@ using Content.Shared.Trigger.Components;
 using Content.Shared.Trigger.Components.Effects;
 using Content.Shared.Trigger.Components.Triggers;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Cargo;
@@ -89,6 +91,16 @@ public sealed class HoloCargoProjectorTest : GameTest
             Is.True, "CrateGeneric must have EntityStorageComponent");
         Assert.That(storage!.Capacity, Is.EqualTo(30),
             "CrateGeneric must keep default capacity of 30");
+    }
+
+    [Test]
+    public void HoloCrateDoesNotCollide()
+    {
+        var crateProto = SProtoMan.Index<EntityPrototype>(HoloCrate);
+        Assert.That(crateProto.TryComp<PhysicsComponent>(out var physics, SEntMan.ComponentFactory),
+            Is.True, "HoloCrateCargo must have PhysicsComponent");
+        Assert.That(physics!.CanCollide, Is.False,
+            "HoloCrateCargo must be passable (CanCollide == false) so players can walk through it when closed");
     }
 
     [Test]
