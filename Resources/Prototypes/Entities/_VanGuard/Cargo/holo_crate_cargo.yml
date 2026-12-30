@@ -1,0 +1,61 @@
+- type: entity
+  parent: CrateGeneric
+  id: HoloCrateCargo
+  name: holographic crate
+  description: A temporary hard light crate that will disappear after 5 minutes.
+  components:
+  - type: TriggerOnSpawn
+  - type: TimerTrigger
+    delay: 300
+    keyOut: timer
+    beepSound: null
+    examinable: false
+    popup: null
+  - type: DamageOnTrigger
+    damage:
+      types:
+        Blunt: 5000
+    keysIn:
+    - timer
+  - type: EmptyContainersOnTrigger
+    keysIn:
+    - timer
+  - type: DeleteOnTrigger
+    keysIn:
+    - timer
+  - type: Construction
+    graph: HoloCrateCargo
+    node: holocrate
+    containers:
+    - entity_storage
+  - type: StaticPrice
+    price: 0
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 10
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          path: /Audio/Effects/stealthoff.ogg
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
+  - type: EntityStorage
+    capacity: 60
+  - type: Sprite
+    sprite: _VanGuard/Structures/Storage/Crates/cargoholo.rsi
+    layers:
+    - state: base
+      map: ["enum.StorageVisualLayers.Base"]
+    - state: closed
+      map: ["enum.StorageVisualLayers.Door"]
+    - state: welded
+      visible: false
+      map: ["enum.WeldableLayers.BaseWelded"]
+    - state: paper
+      sprite: Structures/Storage/Crates/labels.rsi
+      map: ["enum.PaperLabelVisuals.Layer"]
+  - type: Physics
+    canCollide: false

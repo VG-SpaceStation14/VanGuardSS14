@@ -1,0 +1,20 @@
+- type: constructionGraph
+  id: HoloCrateCargo
+  start: start
+  graph:
+    - node: start
+      edges:
+        - to: holocrate
+    - node: holocrate
+      entity: HoloCrateCargo
+      edges:
+        - to: start
+          steps:
+            - tool: Screwing
+              doAfter: 2
+          conditions:
+            - !type:StorageWelded
+              welded: false
+          completed:
+            - !type:EmptyAllContainers
+            - !type:DeleteEntity

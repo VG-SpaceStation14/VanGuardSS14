@@ -142,6 +142,7 @@
   - MineralScannerEmpty
   - OreProcessorIndustrialMachineCircuitboard
   - ClothingMaskWeldingGas
+  - HoloprojectorCargo # VG-Tweak: holographic cargo crate projector
   technologyPrerequisites:
   - PowerGeneration
 

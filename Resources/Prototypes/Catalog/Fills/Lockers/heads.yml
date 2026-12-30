@@ -17,6 +17,9 @@
       prob: 0.02
     - id: PrinterDocFlatpack # Corvax-Printer
     - id: HandheldSalvageShuttleConsole # VG-Added: Handheld console for the salvage shuttle, for quartermasters on the go.
+    # VG-Tweak Start: holographic cargo crate projector.
+    - id: HoloprojectorCargo
+    # VG-Tweak End
 
 - type: entity
   id: LockerQuarterMasterFilled
