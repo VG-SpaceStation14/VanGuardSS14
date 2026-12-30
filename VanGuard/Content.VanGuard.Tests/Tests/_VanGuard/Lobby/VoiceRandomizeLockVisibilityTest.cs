@@ -32,77 +32,107 @@ public sealed class VoiceRandomizeLockVisibilityTest : GameTest
     [Test]
     public async Task VoiceRandomizeLock_HiddenWhenTtsDisabled()
     {
-        // The default value of CCCVars.TTSEnabled is false, so no explicit SetCVar is needed
-        // for this assertion. We still assert it for clarity.
+        // TTSEnabled defaults to false on the server. Be defensive in case a
+        // previous test flipped it on; restore the default before checking.
+        await Server.WaitPost(() => Server.CfgMan.SetCVar(CCCVars.TTSEnabled, false));
+        await WaitForClientCVar(false);
+
         HumanoidProfileEditor? editor = null;
-
-        await Client.WaitAssertion(() =>
+        try
         {
-            Assert.That(Client.Resolve<IConfigurationManager>().GetCVar<bool>(CCCVars.TTSEnabled), Is.False);
+            await Client.WaitAssertion(() =>
+            {
+                editor = new HumanoidProfileEditor(
+                    Client.Resolve<IClientPreferencesManager>(),
+                    Client.Resolve<IConfigurationManager>(),
+                    CEntMan,
+                    Client.Resolve<IFileDialogManager>(),
+                    Client.Resolve<ILogManager>(),
+                    Client.Resolve<IPlayerManager>(),
+                    CProtoMan,
+                    Client.Resolve<IResourceManager>(),
+                    Client.Resolve<JobRequirementsManager>(),
+                    Client.Resolve<MarkingManager>());
 
-            editor = new HumanoidProfileEditor(
-                Client.Resolve<IClientPreferencesManager>(),
-                Client.Resolve<IConfigurationManager>(),
-                CEntMan,
-                Client.Resolve<IFileDialogManager>(),
-                Client.Resolve<ILogManager>(),
-                Client.Resolve<IPlayerManager>(),
-                CProtoMan,
-                Client.Resolve<IResourceManager>(),
-                Client.Resolve<JobRequirementsManager>(),
-                Client.Resolve<MarkingManager>());
+                editor.SetProfile(HumanoidCharacterProfile.DefaultWithSpecies("Human", Sex.Male), 0);
+            });
 
-            editor.SetProfile(HumanoidCharacterProfile.DefaultWithSpecies("Human", Sex.Male), 0);
-        });
+            await RunTicksSync(5);
 
-        await RunTicksSync(5);
-
-        await Client.WaitAssertion(() =>
+            await Client.WaitAssertion(() =>
+            {
+                var button = FindVoiceButton(editor!);
+                Assert.That(button, Is.Not.Null, "Voice randomize lock button must exist in the editor tree");
+                Assert.That(button!.Visible, Is.False,
+                    "Voice randomize lock button must be hidden while TTS is disabled");
+            });
+        }
+        finally
         {
-            var button = FindVoiceButton(editor!);
-            Assert.That(button, Is.Not.Null, "Voice randomize lock button must exist in the editor tree");
-            Assert.That(button!.Visible, Is.False,
-                "Voice randomize lock button must be hidden while TTS is disabled");
-        });
-
-        await Client.WaitAssertion(() => editor!.Dispose());
+            if (editor is not null)
+                await Client.WaitAssertion(() => editor.Dispose());
+        }
     }
 
     [Test]
     public async Task VoiceRandomizeLock_ShownWhenTtsEnabled()
     {
+        // TTSEnabled is a SERVER-owned CVar; flip it on the server and let the
+        // replication channel propagate the value to the client.
+        await Server.WaitPost(() => Server.CfgMan.SetCVar(CCCVars.TTSEnabled, true));
+        await WaitForClientCVar(true);
+
         HumanoidProfileEditor? editor = null;
-
-        await Client.WaitAssertion(() =>
+        try
         {
-            Client.Resolve<IConfigurationManager>().SetCVar(CCCVars.TTSEnabled, true);
+            await Client.WaitAssertion(() =>
+            {
+                editor = new HumanoidProfileEditor(
+                    Client.Resolve<IClientPreferencesManager>(),
+                    Client.Resolve<IConfigurationManager>(),
+                    CEntMan,
+                    Client.Resolve<IFileDialogManager>(),
+                    Client.Resolve<ILogManager>(),
+                    Client.Resolve<IPlayerManager>(),
+                    CProtoMan,
+                    Client.Resolve<IResourceManager>(),
+                    Client.Resolve<JobRequirementsManager>(),
+                    Client.Resolve<MarkingManager>());
 
-            editor = new HumanoidProfileEditor(
-                Client.Resolve<IClientPreferencesManager>(),
-                Client.Resolve<IConfigurationManager>(),
-                CEntMan,
-                Client.Resolve<IFileDialogManager>(),
-                Client.Resolve<ILogManager>(),
-                Client.Resolve<IPlayerManager>(),
-                CProtoMan,
-                Client.Resolve<IResourceManager>(),
-                Client.Resolve<JobRequirementsManager>(),
-                Client.Resolve<MarkingManager>());
+                editor.SetProfile(HumanoidCharacterProfile.DefaultWithSpecies("Human", Sex.Male), 0);
+            });
 
-            editor.SetProfile(HumanoidCharacterProfile.DefaultWithSpecies("Human", Sex.Male), 0);
-        });
+            await RunTicksSync(5);
 
-        await RunTicksSync(5);
-
-        await Client.WaitAssertion(() =>
+            await Client.WaitAssertion(() =>
+            {
+                var button = FindVoiceButton(editor!);
+                Assert.That(button, Is.Not.Null, "Voice randomize lock button must exist in the editor tree");
+                Assert.That(button!.Visible, Is.True,
+                    "Voice randomize lock button must be visible while TTS is enabled");
+            });
+        }
+        finally
         {
-            var button = FindVoiceButton(editor!);
-            Assert.That(button, Is.Not.Null, "Voice randomize lock button must exist in the editor tree");
-            Assert.That(button!.Visible, Is.True,
-                "Voice randomize lock button must be visible while TTS is enabled");
-        });
+            if (editor is not null)
+                await Client.WaitAssertion(() => editor.Dispose());
 
-        await Client.WaitAssertion(() => editor!.Dispose());
+            // Restore the default so other tests in the pool are not affected.
+            await Server.WaitPost(() => Server.CfgMan.SetCVar(CCCVars.TTSEnabled, false));
+        }
+    }
+
+    private async Task WaitForClientCVar(bool expected)
+    {
+        // Replicated CVars are propagated to the client via network ticks; poll
+        // the client's view until it agrees with the server.
+        var clientCfg = Client.Resolve<IConfigurationManager>();
+        for (var i = 0; i < 30; i++)
+        {
+            await RunTicksSync(1);
+            if (clientCfg.GetCVar<bool>(CCCVars.TTSEnabled) == expected)
+                return;
+        }
     }
 
     private static RandomizeLockButton? FindVoiceButton(HumanoidProfileEditor editor)
