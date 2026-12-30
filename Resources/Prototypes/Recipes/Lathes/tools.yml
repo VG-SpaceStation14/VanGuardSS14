@@ -232,3 +232,13 @@
     Steel: 750
     Plasma: 150
     Uranium: 150
+
+- type: latheRecipe
+  parent: BaseToolRecipe
+  id: HoloprojectorCargo
+  result: HoloprojectorCargoEmpty
+  completetime: 3
+  materials:
+    Steel: 500
+    Plasma: 300
+    Glass: 100
