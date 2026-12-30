@@ -110,6 +110,10 @@ namespace Content.Client.Lobby.UI
             _controller = UserInterfaceManager.GetUIController<LobbyUIController>();
             _sprite = _entManager.System<SpriteSystem>();
 
+            // VG-Tweak Start: hide the Voice randomize entry when the TTS feature is disabled.
+            VoiceRandomizeVisibility.Apply(this, _cfgManager);
+            // VG-Tweak End
+
             _maxNameLength = _cfgManager.GetCVar(CCVars.MaxNameLength);
             _allowFlavorText = _cfgManager.GetCVar(CCVars.FlavorText);
 
