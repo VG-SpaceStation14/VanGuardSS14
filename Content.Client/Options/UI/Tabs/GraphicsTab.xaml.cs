@@ -25,6 +25,7 @@ public sealed partial class GraphicsTab : Control
         var vSync = Control.AddOptionCheckBox(CVars.DisplayVSync, VSyncCheckBox);
         Control.AddOption(new OptionSliderIntInput(Control, _cfg, CVars.DisplayMaxFPS, MaxFpsInput, 0, 500));
         Control.AddOptionCheckBox(CCVars.AmbientOcclusion, AmbientOcclusionCheckBox);
+        Control.AddOptionCheckBox(CCVars.PostProcess, PostProcessCheckBox);
         Control.AddOption(new OptionFullscreen(Control, _cfg, FullscreenCheckBox));
         Control.AddOption(new OptionLightingQuality(Control, _cfg, DropDownLightingQuality));
 
@@ -94,6 +95,15 @@ public sealed partial class GraphicsTab : Control
         Control.AddOptionPercentSlider(StarlightCCVars.ColorGradingStrength, ColorGradingStrengthSlider);
         Control.AddOptionCheckBox(StarlightCCVars.LightTonemap, LightTonemapCheckBox);
 
+        var gi = Control.AddOptionCheckBox(StarlightCCVars.GlobalIllumination, GlobalIlluminationCheckBox);
+        Control.AddOption(new OptionSliderIntCVar(Control, _cfg, StarlightCCVars.GlobalIlluminationRays,
+            GlobalIlluminationRaysSlider, 4, 32, (_, value) => value.ToString()));
+        Control.AddOptionCheckBox(StarlightCCVars.GlobalIlluminationStarlight, GlobalIlluminationStarlightCheckBox);
+        Control.AddOptionCheckBox(StarlightCCVars.GlobalIlluminationSurfaceColor, GlobalIlluminationSurfaceColorCheckBox);
+        gi.ImmediateValueChanged += _ => UpdateLightingSettingsVisibility();
+        AddPerformanceWarningMarker(GlobalIlluminationCheckBox);
+        _surfaceColorRow = AddPerformanceWarningMarker(GlobalIlluminationSurfaceColorCheckBox);
+
         var nightVision = Control.AddOptionCheckBox(StarlightCCVars.NightVision, NightVisionCheckBox);
         Control.AddOptionPercentSlider(StarlightCCVars.NightVisionStrength, NightVisionStrengthSlider);
         var vignette = Control.AddOptionCheckBox(StarlightCCVars.Vignette, VignetteCheckBox);
@@ -145,9 +155,42 @@ public sealed partial class GraphicsTab : Control
     }
 
     // VG-Tweak Start: screen post and light tonemap visibility from StarLight (MIT).
+    private BoxContainer? _surfaceColorRow;
+
+    private BoxContainer? AddPerformanceWarningMarker(CheckBox checkBox)
+    {
+        var rowParent = checkBox.Parent;
+        if (rowParent == null)
+            return null;
+
+        var warning = new Label
+        {
+            Text = "(!)",
+            FontColorOverride = Color.Red,
+            VerticalAlignment = VAlignment.Center,
+            MouseFilter = Robust.Client.UserInterface.Control.MouseFilterMode.Stop,
+            ToolTip = Loc.GetString("ui-options-perf-warning"),
+        };
+        var row = new BoxContainer
+        {
+            Orientation = BoxContainer.LayoutOrientation.Horizontal,
+            SeparationOverride = 4,
+        };
+        var index = checkBox.GetPositionInParent();
+        rowParent.RemoveChild(checkBox);
+        row.AddChild(checkBox);
+        row.AddChild(warning);
+        rowParent.AddChild(row);
+        row.SetPositionInParent(index);
+        return row;
+    }
+
     private void UpdateLightingSettingsVisibility()
     {
         ColorGradingStrengthSlider.Visible = ColorGradingCheckBox.Pressed;
+        GlobalIlluminationRaysSlider.Visible = GlobalIlluminationCheckBox.Pressed;
+        GlobalIlluminationStarlightCheckBox.Visible = GlobalIlluminationCheckBox.Pressed;
+        _surfaceColorRow?.Visible = GlobalIlluminationCheckBox.Pressed;
         NightVisionStrengthSlider.Visible = NightVisionCheckBox.Pressed;
         VignetteStrengthSlider.Visible = VignetteCheckBox.Pressed;
         BloomSettings.Visible = BloomCheckBox.Pressed;

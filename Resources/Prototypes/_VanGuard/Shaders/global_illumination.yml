@@ -1,0 +1,32 @@
+# Copyright (c) 2024-2026 Starlight
+# Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+
+- type: shader
+  id: GiSeed
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gi_seed.swsl"
+
+- type: shader
+  id: GiJumpFlood
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gi_jump_flood.swsl"
+
+- type: shader
+  id: GiTrace
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gi_trace.swsl"
+
+- type: shader
+  id: GiComposite
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gi_composite.swsl"
+
+- type: shader
+  id: GiDebug
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gi_debug.swsl"
+
+- type: shader
+  id: GiEmissionSeed
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gi_emission_seed.swsl"
