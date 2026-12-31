@@ -71,9 +71,11 @@ public sealed partial class ExplosionOverlaySystem : EntitySystem
     /// Sets up the light source and textures for the explosion effect.
     /// </summary>
     /// <param name="ent">Ent with a <see cref="ExplosionVisualsComponent"/></param>
-    /// <param name="args"><see cref="ComponentStartup"/> event arguments.</param>
+    // VG-Tweak Start: ScreenImpactSystem also observes the startup event.
+    /// <param name="args"><see cref="ComponentInit"/> event arguments.</param>
     [SubscribeLocalEvent]
-    private void OnExplosionInit(Entity<ExplosionVisualsComponent> ent, ref ComponentStartup args)
+    private void OnExplosionInit(Entity<ExplosionVisualsComponent> ent, ref ComponentInit args)
+    // VG-Tweak End
     {
         EnsureComp<ExplosionVisualsTexturesComponent>(ent);
 
