@@ -25,8 +25,33 @@
                 <CheckBox Name="ParallaxLowQualityCheckBox" Text="{Loc 'ui-options-parallax-low-quality'}" />
                 <CheckBox Name="AmbientOcclusionCheckBox" Text="{Loc 'ui-options-ambient-occlusion'}" />
                 <ui:OptionSlider Name="SharpnessSlider" Title="{Loc 'ui-options-sharpness'}" />
-                <!-- VG-Tweak Start: VanGuard bloom toggle. -->
-                <CheckBox Name="BloomEnabledCheckBox" Text="{Loc 'ui-options-bloom'}" />
+                <!-- VG-Tweak Start: screen post and light tonemap settings from StarLight (MIT). -->
+                <Label Text="{Loc 'ui-options-atmosphere-label'}" StyleClasses="LabelKeyText"/>
+                <ui:OptionSlider Name="ScreenBrightnessSlider" Title="{Loc 'ui-options-screen-brightness'}" />
+                <ui:OptionSlider Name="LightBoostSlider" Title="{Loc 'ui-options-light-boost'}" />
+                <CheckBox Name="ColorGradingCheckBox" Text="{Loc 'ui-options-color-grading'}" ToolTip="{Loc 'ui-options-color-grading-tooltip'}" />
+                <ui:OptionSlider Name="ColorGradingStrengthSlider" Title="{Loc 'ui-options-color-grading-strength'}" />
+                <CheckBox Name="LightTonemapCheckBox" Text="{Loc 'ui-options-light-tonemap'}" ToolTip="{Loc 'ui-options-light-tonemap-tooltip'}" />
+                <CheckBox Name="NightVisionCheckBox" Text="{Loc 'ui-options-night-vision'}" ToolTip="{Loc 'ui-options-night-vision-tooltip'}" />
+                <ui:OptionSlider Name="NightVisionStrengthSlider" Title="{Loc 'ui-options-night-vision-strength'}" />
+                <CheckBox Name="VignetteCheckBox" Text="{Loc 'ui-options-vignette'}" ToolTip="{Loc 'ui-options-vignette-tooltip'}" />
+                <ui:OptionSlider Name="VignetteStrengthSlider" Title="{Loc 'ui-options-vignette-strength'}" />
+                <CheckBox Name="BloomCheckBox" Text="{Loc 'ui-options-bloom'}" ToolTip="{Loc 'ui-options-bloom-tooltip'}" />
+                <BoxContainer Name="BloomSettings" Orientation="Vertical" SeparationOverride="4">
+                    <ui:OptionSlider Name="BloomStrengthSlider" Title="{Loc 'ui-options-bloom-strength'}" />
+                    <ui:OptionSlider Name="BloomThresholdSlider" Title="{Loc 'ui-options-bloom-threshold'}" />
+                    <ui:OptionSlider Name="BloomRadiusSlider" Title="{Loc 'ui-options-bloom-radius'}" />
+                </BoxContainer>
+                <CheckBox Name="FilmGrainCheckBox" Text="{Loc 'ui-options-film-grain'}" ToolTip="{Loc 'ui-options-film-grain-tooltip'}" />
+                <ui:OptionSlider Name="FilmGrainStrengthSlider" Title="{Loc 'ui-options-film-grain-strength'}" />
+                <CheckBox Name="ImpactEffectsCheckBox" Text="{Loc 'ui-options-impact-effects'}" ToolTip="{Loc 'ui-options-impact-effects-tooltip'}" />
+                <ui:OptionSlider Name="ImpactEffectsStrengthSlider" Title="{Loc 'ui-options-impact-effects-strength'}" />
+                <CheckBox Name="DustMotesCheckBox" Text="{Loc 'ui-options-dust-motes'}" ToolTip="{Loc 'ui-options-dust-motes-tooltip'}" />
+                <ui:OptionSlider Name="DustMotesStrengthSlider" Title="{Loc 'ui-options-dust-motes-strength'}" />
+                <CheckBox Name="HeatHazeCheckBox" Text="{Loc 'ui-options-heat-haze'}" ToolTip="{Loc 'ui-options-heat-haze-tooltip'}" />
+                <ui:OptionSlider Name="HeatHazeStrengthSlider" Title="{Loc 'ui-options-heat-haze-strength'}" />
+                <CheckBox Name="FloorGlossCheckBox" Text="{Loc 'ui-options-floor-gloss'}" ToolTip="{Loc 'ui-options-floor-gloss-tooltip'}" />
+                <ui:OptionSlider Name="FloorGlossStrengthSlider" Title="{Loc 'ui-options-floor-gloss-strength'}" />
                 <!-- VG-Tweak End -->
 
                 <!-- Interface -->
