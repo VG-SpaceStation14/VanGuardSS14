@@ -22,6 +22,9 @@ namespace Content.Shared.Entry
 #endif
 
         private readonly ResPath _ignoreFileDirectory = new("/IgnoredPrototypes/");
+        // VG-Tweak Start: StarLight partial prototype directory list.
+        private readonly ResPath _partialFileDirectory = new("/PartialPrototypes/");
+        // VG-Tweak End
 
         public override void PreInit()
         {
@@ -31,6 +34,9 @@ namespace Content.Shared.Entry
         public override void Init()
         {
             IgnorePrototypes();
+            // VG-Tweak Start: load partial prototypes after abstracting ignored prototypes.
+            PartialPrototypes();
+            // VG-Tweak End
         }
 
         public override void PostInit()
@@ -68,6 +74,41 @@ namespace Content.Shared.Entry
                 }
             }
         }
+
+        // VG-Tweak Start: StarLight partial prototype support.
+        private void PartialPrototypes()
+        {
+            var i = 0;
+            foreach (var path in TryReadFilesPaths(_partialFileDirectory))
+            {
+                if (string.IsNullOrEmpty(path.Extension))
+                    _prototypeManager.PartialDirectory(path, i++);
+                else
+                    _prototypeManager.PartialFile(path, i++);
+            }
+        }
+
+        private IEnumerable<ResPath> TryReadFilesPaths(ResPath directory)
+        {
+            foreach (var path in _resMan.ContentFindFiles(directory).OrderBy(p => p.CanonPath))
+            {
+                if (!_resMan.TryContentFileRead(path, out var stream))
+                    continue;
+
+                using var reader = new StreamReader(stream, EncodingHelpers.UTF8);
+                var documents = DataNodeParser.ParseYamlStream(reader).FirstOrDefault();
+
+                if (documents == null)
+                    continue;
+
+                var sequence = (SequenceDataNode) documents.Root;
+                foreach (var node in sequence.Sequence)
+                {
+                    yield return new ResPath(((ValueDataNode) node).Value);
+                }
+            }
+        }
+        // VG-Tweak End
 
         private bool TryReadFile([NotNullWhen(true)] out List<SequenceDataNode>? sequence)
         {
