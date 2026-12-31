@@ -21,7 +21,6 @@
   - type: Pullable
   - type: Clickable
   - type: InteractionOutline
-  - type: BloomOverlayVisuals
   - type: Sprite
     drawdepth: WallMountedItems
     offset: 0, 1
