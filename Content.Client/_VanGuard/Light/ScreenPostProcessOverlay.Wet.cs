@@ -2,6 +2,8 @@
 // Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
 using System.Numerics;
 using DrawDepth = Content.Shared.DrawDepth.DrawDepth;
+using Content.Shared._VanGuard.Blood;
+using Content.Shared._VanGuard.Footprints;
 using Content.Shared.Fluids.Components;
 using Content.Shared.Maps;
 using Content.Shared.Tag;
@@ -146,6 +148,12 @@ public sealed partial class ScreenPostProcessOverlay
             LookupFlags.Static | LookupFlags.Sundries | LookupFlags.Approximate);
         foreach (var puddle in _puddles)
         {
+            // Footprints and blood splats carry a PuddleComponent for their solution, but they are
+            // decals, not standing liquid. Keep them out of the glossy-floor mask so their shapes
+            // do not pick up a moving reflection.
+            if (_entMan.HasComponent<FootprintComponent>(puddle.Owner) || _entMan.HasComponent<SplatComponent>(puddle.Owner))
+                continue;
+
             if (!_entMan.TryGetComponent<SpriteComponent>(puddle.Owner, out var sprite) || !sprite.Visible)
                 continue;
 
@@ -170,6 +178,11 @@ public sealed partial class ScreenPostProcessOverlay
         foreach (var sprite in _coverCandidates)
         {
             if (!sprite.Comp.Visible || sprite.Comp.DrawDepth <= (int) DrawDepth.Puddles)
+                continue;
+
+            // Decals with PuddleComponent (footprints, drag marks, blood splats) must not cut
+            // holes into the gloss mask either.
+            if (_entMan.HasComponent<FootprintComponent>(sprite.Owner) || _entMan.HasComponent<SplatComponent>(sprite.Owner))
                 continue;
 
             var (position, rotation) = _xform.GetWorldPositionRotation(sprite.Owner);
