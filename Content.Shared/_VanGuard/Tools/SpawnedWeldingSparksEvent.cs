@@ -1,3 +1,5 @@
+using Content.Shared._VanGuard.Particles;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._VanGuard.Tools;
@@ -9,13 +11,15 @@ namespace Content.Shared._VanGuard.Tools;
 public sealed class SpawnedWeldingSparksEvent : EntityEventArgs
 {
     public NetEntity ToolTarget { get; }
-    public NetEntity SparkEffect { get; }
+    public ProtoId<ParticleEffectPrototype> Effect { get; }
     public TimeSpan Lifetime { get; }
+    public int Id { get; }
 
-    public SpawnedWeldingSparksEvent(NetEntity toolTarget, NetEntity sparkEffect, TimeSpan lifetime)
+    public SpawnedWeldingSparksEvent(NetEntity toolTarget, ProtoId<ParticleEffectPrototype> effect, TimeSpan lifetime, int id)
     {
         ToolTarget = toolTarget;
-        SparkEffect = sparkEffect;
+        Effect = effect;
         Lifetime = lifetime;
+        Id = id;
     }
 }

@@ -1,26 +1,25 @@
-using System.Numerics;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
+using Content.Shared._VanGuard.Particles;
 using Robust.Shared.Map;
+using Robust.Shared.Player;
 using Robust.Shared.Network;
-using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
 namespace Content.Shared._VanGuard.Effects;
 
 /// <summary>
-/// Spawns short-lived spark particles at a location. Only the server creates the entities; clients
-/// receive them through normal entity PVS.
+/// Requests short-lived spark particles at a location. The server picks the timing and sound;
+/// nearby clients render the bursts through the particle runtime.
 /// </summary>
 public sealed partial class SparksSystem : EntitySystem
 {
-    private const string SparkEntity = "EffectSpark";
+    private static readonly ProtoId<ParticleEffectPrototype> SparkEffect = "VgSpark";
 
     [Dependency] private INetManager _network = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedTransformSystem _transforms = default!;
-    [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
 
     private static readonly SoundSpecifier SparkSound = new SoundCollectionSpecifier("sparks");
@@ -44,17 +43,14 @@ public sealed partial class SparksSystem : EntitySystem
             _audio.PlayPvs(SparkSound, origin);
 
         var mapOrigin = _transforms.ToMapCoordinates(origin);
-        var fixedSpeed = minSpeed >= maxSpeed ? minSpeed : (float?) null;
-
-        for (var i = 0; i < count; i++)
+        // Keep the caller's speed range; the client particle runtime picks the per-spark velocity.
+        if (minSpeed >= maxSpeed)
         {
-            var spark = Spawn(SparkEntity, mapOrigin);
-            var direction = _random.NextVector2();
-            if (direction == Vector2.Zero)
-                direction = Vector2.UnitX;
-
-            var speed = fixedSpeed ?? _random.NextFloat(minSpeed, maxSpeed);
-            _physics.SetLinearVelocity(spark, direction.Normalized() * speed);
+            minSpeed = maxSpeed;
         }
+
+        RaiseNetworkEvent(
+            new SpawnParticleEffectEvent(SparkEffect, mapOrigin, count, minSpeed, maxSpeed),
+            Filter.Pvs(mapOrigin, 1.5f));
     }
 }

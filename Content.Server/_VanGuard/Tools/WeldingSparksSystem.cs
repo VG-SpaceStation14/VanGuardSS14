@@ -15,10 +15,12 @@ public sealed partial class WeldingSparksSystem : EntitySystem
     private sealed class ActiveWeld
     {
         public EntityUid Tool;
-        public EntityUid Spark;
+        public NetEntity Target;
+        public int Id;
     }
 
     private readonly Dictionary<DoAfterId, ActiveWeld> _running = new();
+    private int _nextWeldId = 1;
 
     public override void Update(float frameTime)
     {
@@ -53,19 +55,21 @@ public sealed partial class WeldingSparksSystem : EntitySystem
         if (!TryComp<WeldingSparksComponent>(tool, out var sparks))
             return false;
 
-        var effect = Spawn(sparks.EffectPrototype, Transform(target).Coordinates);
         BeginSound(tool);
 
-        _running[id] = new ActiveWeld
+        var weld = new ActiveWeld
         {
             Tool = tool,
-            Spark = effect,
+            Target = GetNetEntity(target),
+            Id = _nextWeldId++,
         };
+        _running[id] = weld;
 
         RaiseNetworkEvent(new SpawnedWeldingSparksEvent(
-            GetNetEntity(target),
-            GetNetEntity(effect),
-            doAfter.Args.Delay));
+            weld.Target,
+            sparks.EffectPrototype,
+            doAfter.Args.Delay,
+            weld.Id));
 
         return true;
     }
@@ -76,9 +80,7 @@ public sealed partial class WeldingSparksSystem : EntitySystem
             return;
 
         EndSound(weld.Tool);
-
-        if (Exists(weld.Spark))
-            QueueDel(weld.Spark);
+        RaiseNetworkEvent(new StoppedWeldingSparksEvent(weld.Id));
     }
 
     private void RemoveStaleWelds()
@@ -89,7 +91,7 @@ public sealed partial class WeldingSparksSystem : EntitySystem
         List<DoAfterId>? stale = null;
         foreach (var (id, weld) in _running)
         {
-            if (Exists(weld.Tool) && Exists(weld.Spark))
+            if (Exists(weld.Tool))
                 continue;
 
             stale ??= new List<DoAfterId>();
@@ -104,8 +106,7 @@ public sealed partial class WeldingSparksSystem : EntitySystem
             if (_running.Remove(id, out var weld))
             {
                 EndSound(weld.Tool);
-                if (Exists(weld.Spark))
-                    QueueDel(weld.Spark);
+                RaiseNetworkEvent(new StoppedWeldingSparksEvent(weld.Id));
             }
         }
     }
