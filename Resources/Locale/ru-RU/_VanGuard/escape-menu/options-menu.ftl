@@ -43,3 +43,9 @@ ui-options-gi-surface-color = Цветной отражённый свет
 ui-options-gi-surface-color-tooltip = Отражённый свет принимает цвет стен и полов, от которых отражается; красный ковёр даёт окружающей области слабое красное свечение.
 cp14-ui-options-postprocess = Аддитивное освещение
 cp14-ui-options-postprocess-tooltip = Когда включено, отображаются косметические постэффекты, такие как аддитивное освещение. Это не управляет постэффектами, влияющими на игровой процесс.
+
+ui-options-particles-label = Качество частиц:
+ui-options-particles-off = Выкл.
+ui-options-particles-low = Низкое
+ui-options-particles-medium = Среднее
+ui-options-particles-high = Высокое

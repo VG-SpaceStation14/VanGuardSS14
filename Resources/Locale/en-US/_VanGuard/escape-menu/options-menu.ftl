@@ -43,3 +43,9 @@ ui-options-gi-surface-color = Coloured bounce light
 ui-options-gi-surface-color-tooltip = Bounce light takes the colour of the walls and floors it comes off, so a red carpet gives the area around it a faint red glow.
 cp14-ui-options-postprocess = Additive lighting
 cp14-ui-options-postprocess-tooltip = When enabled, cosmetic post-processing effects such as additive lighting will be present. This does not control post-process effects that affect the game or otherwise carry some form of gameplay-related meaning.
+
+ui-options-particles-label = Particle Quality:
+ui-options-particles-off = Off
+ui-options-particles-low = Low
+ui-options-particles-medium = Medium
+ui-options-particles-high = High

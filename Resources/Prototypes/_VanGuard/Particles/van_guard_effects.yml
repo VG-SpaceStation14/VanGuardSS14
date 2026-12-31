@@ -1,0 +1,122 @@
+# Copyright (c) 2024-2026 Starlight
+# Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+
+- type: particleEffect
+  id: VgDropletDrop
+  sprite:
+    sprite: _VanGuard/Effects/water_droplets.rsi
+    state: drop
+  startColor: "#FFFFFFD9"
+  endColor: "#FFFFFF00"
+  lifetime: 0.9
+  lifetimeVariance: 0.15
+  speed: 0.2
+  speedVariance: 0.1
+  particleSize: 1
+  emissionRate: 0
+  maxCount: 1
+  burst: true
+  gravity: 1
+  drag: 0.1
+  spreadAngle: 60
+  emitAngle: 180
+
+- type: particleEffect
+  id: VgDropletDot
+  sprite:
+    sprite: _VanGuard/Effects/water_droplets.rsi
+    state: dot
+  startColor: "#FFFFFFD9"
+  endColor: "#FFFFFF00"
+  lifetime: 0.9
+  lifetimeVariance: 0.15
+  speed: 0.2
+  speedVariance: 0.1
+  particleSize: 1
+  emissionRate: 0
+  maxCount: 1
+  burst: true
+  gravity: 1
+  drag: 0.1
+  spreadAngle: 60
+  emitAngle: 180
+
+- type: particleEffect
+  id: VgSpark
+  sprite:
+    sprite: _VanGuard/Effects/sparks.rsi
+    state: sparks
+  shader: unshaded
+  startColor: "#FFFFFFFF"
+  endColor: "#FFFFFF00"
+  lifetime: 1
+  lifetimeVariance: 0.2
+  speed: 2.5
+  speedVariance: 0
+  particleSize: 1
+  emissionRate: 0
+  maxCount: 1
+  burst: true
+  drag: 0.3
+  spreadAngle: 360
+
+- type: particleEffect
+  parent: SfWeldingSparks
+  id: VgWeldingSparks
+  worldSpace: false
+
+- type: particleEffect
+  parent: VgWeldingSparks
+  id: VgWeldingSparksExp
+  colorOverLifetime:
+    - time: 0.0
+      color: "#FFFFFFFF"
+    - time: 0.1
+      color: "#B8FFF3FF"
+    - time: 0.5
+      color: "#57E6C8BB"
+    - time: 1.0
+      color: "#067B6B00"
+
+- type: particleEffect
+  parent: SfSmoke
+  id: VgWeldingSmoke
+  worldSpace: false
+
+- type: particleEffect
+  id: VgWeldingContactCross
+  sprite:
+    sprite: _VanGuard/Particles/generic.rsi
+    state: cross
+  shader: unshaded
+  startColor: "#FFF2C8FF"
+  endColor: "#FFF2C8FF"
+  lifetime: 0.08
+  lifetimeVariance: 0
+  particleSize: 0.7
+  emissionRate: 0
+  maxCount: 1
+  burst: true
+  speed: 0
+  spreadAngle: 0
+  emitAngle: 0
+  worldSpace: false
+
+- type: particleEffect
+  id: VgWeldingContactDot
+  sprite:
+    sprite: _VanGuard/Particles/generic.rsi
+    state: dot
+  shader: unshaded
+  startColor: "#FFFFFFFF"
+  endColor: "#FFFFFFFF"
+  lifetime: 0.08
+  lifetimeVariance: 0
+  particleSize: 0.55
+  emissionRate: 0
+  maxCount: 1
+  burst: true
+  speed: 0
+  spreadAngle: 0
+  emitAngle: 0
+  worldSpace: false
