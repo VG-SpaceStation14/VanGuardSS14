@@ -11,6 +11,11 @@ using Content.Shared.Emp;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Light.Components;
+using Content.Shared._VanGuard.Light;
+using Content.Shared._VanGuard.Light.BackupLight;
+using Content.Shared._VanGuard.Light.Flicker;
+using Content.Shared._VanGuard.Light.NightLighting;
+using Content.Shared._VanGuard.Shadekin.Components;
 using Content.Shared.Power;
 using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
@@ -271,11 +276,13 @@ public abstract partial class SharedPoweredLightSystem : EntitySystem
         return true;
     }
 
-    protected void UpdateLight(EntityUid uid,
+    // VG-Tweak Start: StarLight light behavior systems call UpdateLight.
+    public void UpdateLight(EntityUid uid,
         PoweredLightComponent? light = null,
         SharedApcPowerReceiverComponent? powerReceiver = null,
         AppearanceComponent? appearance = null,
         EntityUid? user = null)
+    // VG-Tweak End
     {
         // We don't do anything during state application on the client as if
         // it's due to an entity spawn, we'd have to wait for component init to
@@ -299,18 +306,39 @@ public abstract partial class SharedPoweredLightSystem : EntitySystem
         if (bulbUid == null || !TryComp<LightBulbComponent>(bulbUid.Value, out var lightBulb))
         {
             SetLight(uid, false, light: light);
-            powerReceiver.Load = 0;
+            powerReceiver.Load = GetBackupLoad(uid);
             _appearance.SetData(uid, PoweredLightVisuals.BulbState, PoweredLightState.Empty, appearance);
+            // VG-Tweak Start: StarLight flicker profile selection.
+            UpdateFlicker(uid, null, false, false);
+            // VG-Tweak End
             return;
         }
+
+        // VG-Tweak Start: StarLight dimming events.
+        var lightEnergy = lightBulb.LightEnergy;
+        var lightRadius = lightBulb.LightRadius;
+        var powerUse = lightBulb.PowerUse;
+        var lightColor = lightBulb.Color;
+
+        var lightLevelEv = new GetDimmedLightLevelEvent(lightEnergy, lightRadius, powerUse, lightColor, lightBulb.Dimmable);
+        RaiseLocalEvent(uid, lightLevelEv);
+
+        lightEnergy = lightLevelEv.LightEnergy;
+        lightRadius = lightLevelEv.LightRadius;
+        powerUse = (int) Math.Ceiling(lightLevelEv.PowerUse);
+        lightColor = lightLevelEv.Color;
+        // VG-Tweak End
 
         switch (lightBulb.State)
         {
             case LightBulbState.Normal:
-                if (powerReceiver.Powered && light.On)
+                if (powerReceiver.Powered && light.On && lightEnergy > 0)
                 {
-                    SetLight(uid, true, lightBulb.Color, light, lightBulb.LightRadius, lightBulb.LightEnergy, lightBulb.LightSoftness);
+                    // VG-Tweak Start: StarLight backup light and dark-light marker.
+                    SetLight(uid, true, lightColor, light, lightRadius, lightEnergy, lightBulb.LightSoftness, HasComp<DarkLightComponent>(bulbUid.Value));
                     _appearance.SetData(uid, PoweredLightVisuals.BulbState, PoweredLightState.On, appearance);
+                    ClearBackupLight(uid, appearance);
+                    // VG-Tweak End
                     var time = GameTiming.CurTime;
                     if (time > light.LastThunk + ThunkDelay)
                     {
@@ -319,7 +347,7 @@ public abstract partial class SharedPoweredLightSystem : EntitySystem
                         _audio.PlayPredicted(light.TurnOnSound, uid, user: user, light.TurnOnSound.Params.AddVolume(-6f));
                     }
                 }
-                else
+                else if (!TrySetBackupLight(uid, light, (bulbUid.Value, lightBulb), powerReceiver, appearance)) // VG-Tweak: StarLight backup fallback
                 {
                     SetLight(uid, false, light: light);
                     _appearance.SetData(uid, PoweredLightVisuals.BulbState, PoweredLightState.Off, appearance);
@@ -335,7 +363,13 @@ public abstract partial class SharedPoweredLightSystem : EntitySystem
                 break;
         }
 
-        powerReceiver.Load = (light.On && lightBulb.State == LightBulbState.Normal) ? lightBulb.PowerUse : 0;
+        // VG-Tweak Start: StarLight backup load and flicker profile selection.
+        powerReceiver.Load = ((light.On && lightBulb.State == LightBulbState.Normal) ? powerUse : 0) + GetBackupLoad(uid);
+        UpdateFlicker(uid,
+            bulbUid,
+            lightBulb.State == LightBulbState.Normal && powerReceiver.Powered && light.On && lightEnergy > 0,
+            lightBulb.State == LightBulbState.Broken && powerReceiver.Powered && light.On);
+        // VG-Tweak End
     }
 
     /// <summary>
@@ -371,7 +405,9 @@ public abstract partial class SharedPoweredLightSystem : EntitySystem
             args.Affected = true;
     }
 
-    private void SetLight(EntityUid uid, bool value, Color? color = null, PoweredLightComponent? light = null, float? radius = null, float? energy = null, float? softness = null)
+    // VG-Tweak Start: optional dark-light marker from StarLight light behavior.
+    private void SetLight(EntityUid uid, bool value, Color? color = null, PoweredLightComponent? light = null, float? radius = null, float? energy = null, float? softness = null, bool darklight = false)
+    // VG-Tweak End
     {
         if (!Resolve(uid, ref light))
             return;
@@ -398,6 +434,13 @@ public abstract partial class SharedPoweredLightSystem : EntitySystem
                 _pointLight.SetSoftness(uid, (float)softness, pointLight);
         }
 
+        // VG-Tweak Start: StarLight dark-light marker.
+        if (darklight)
+            EnsureComp<DarkLightComponent>(uid);
+        else
+            RemComp<DarkLightComponent>(uid);
+        // VG-Tweak End
+
         // light bulbs burn your hands!
         if (TryComp<DamageOnInteractComponent>(uid, out var damageOnInteractComp))
             _damageOnInteractSystem.SetIsDamageActiveTo((uid, damageOnInteractComp), value);
@@ -421,6 +464,37 @@ public abstract partial class SharedPoweredLightSystem : EntitySystem
         Dirty(uid, light);
         UpdateLight(uid, light);
     }
+
+    // VG-Tweak Start: allow StarLight night shift to suppress the wall of light thunks.
+    public void SuppressLightThunk(Entity<PoweredLightComponent> light)
+    {
+        light.Comp.LastThunk = GameTiming.CurTime;
+        Dirty(light);
+    }
+    // VG-Tweak End
+
+    // VG-Tweak Start: StarLight backup-light flicker control.
+    public void ToggleBlinkingLight(EntityUid uid, PoweredLightComponent? light = null, bool value = true, TimeSpan? duration = null)
+    {
+        if (!Resolve(uid, ref light, false))
+            return;
+
+        if (value)
+        {
+            var blinking = EnsureComp<BlinkingPoweredLightComponent>(uid);
+
+            if (duration != null)
+                blinking.StopBlinkingTime = GameTiming.CurTime + duration.Value;
+            else
+                blinking.StopBlinkingTime = null;
+
+            Dirty(uid, blinking);
+            return;
+        }
+
+        RemCompDeferred<BlinkingPoweredLightComponent>(uid);
+    }
+    // VG-Tweak End
 
     private void OnDoAfter(EntityUid uid, PoweredLightComponent component, DoAfterEvent args)
     {
