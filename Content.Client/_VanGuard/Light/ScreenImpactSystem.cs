@@ -3,6 +3,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Client._VanGuard.Computers.RemoteControl;
+using Content.Client._VanGuard.Explosion;
 using Content.Shared._VanGuard.CCVars;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -25,6 +26,7 @@ public sealed partial class ScreenImpactSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     private RemoteControlInterface _remoteControl = default!;
+    [Dependency] private ExplosionFireSystem _explosionFire = default!;
 
     /// <summary>
     /// Seconds for the colour split to fade to about a third.
@@ -125,6 +127,8 @@ public sealed partial class ScreenImpactSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnExplosionStartup(Entity<ExplosionVisualsComponent> ent, ref ComponentStartup args)
     {
+        _explosionFire.StartBlast(ent.AsNullable());
+
         if (!_enabled)
             return;
 
