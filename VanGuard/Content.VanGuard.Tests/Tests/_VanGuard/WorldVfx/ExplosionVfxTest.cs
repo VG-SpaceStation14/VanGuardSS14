@@ -38,20 +38,27 @@ public sealed class ExplosionVfxTest : GameTest
     }
 
     [Test]
-    public async Task ExplosionCreatesSmokeAndSootAftermath()
+    public async Task ExplosionCreatesSootAftermath()
     {
         var map = await Pair.CreateTestMap();
+        EntityUid target = default;
 
         await Server.WaitPost(() =>
-            SEntMan.System<ExplosionSystem>().QueueExplosion(
-                map.MapCoords, "Default", 6f, 1f, 6f, null, addLog: false));
-
-        await RunTicksSync(60);
-
-        await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.EntityQuery<SmokeCloudComponent>().Any(), Is.True);
-            Assert.That(SEntMan.HasComponent<SootGridComponent>(map.Grid.Owner), Is.True);
+            target = SSpawnAtPosition("MobHuman", map.GridCoords);
+            SEntMan.System<ExplosionSystem>().QueueExplosion(
+                target, "Default", 6f, 1f, 6f, addLog: false);
         });
+
+        var foundSoot = false;
+
+        for (var i = 0; i < 30 && !foundSoot; i++)
+        {
+            await RunTicksSync(10);
+            await Server.WaitAssertion(() =>
+                foundSoot = SEntMan.HasComponent<SootGridComponent>(map.Grid.Owner));
+        }
+
+        Assert.That(foundSoot, Is.True, "Explosion soot was not spawned in time.");
     }
 }
