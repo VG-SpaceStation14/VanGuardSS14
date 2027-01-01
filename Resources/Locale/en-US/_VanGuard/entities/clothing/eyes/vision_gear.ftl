@@ -18,3 +18,7 @@ ent-ActionToggleThermal = Toggle Thermal Vision
     .desc = Enable or disable thermal vision.
 ent-ActionToggleTacticalVisor = Toggle Tactical Visor
     .desc = Switch the visor's onboard computer on or off. The phosphor filter can be adjusted on the worn visor.
+ent-EffectThermalVision = thermal vision
+    .desc = Thermal vision light effect.
+ent-EffectThermalVisionRevenant = thermal vision
+    .desc = Thermal vision light effect.
