@@ -252,3 +252,4 @@
   save: false
   components:
   - type: Crawler
+  - type: DarkenedVision
