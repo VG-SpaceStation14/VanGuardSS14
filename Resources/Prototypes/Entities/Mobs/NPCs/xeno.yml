@@ -8,6 +8,7 @@
   - type: LanguageSpeaker
     languages:
       Xeno: Speak
+  - type: ThermalVision
   - type: Insulated
   - type: CombatMode
   - type: InputMover

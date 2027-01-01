@@ -8,6 +8,8 @@
   components:
   - type: Emag
     emagType: All
+  - type: ThermalVision
+    effectPrototype: EffectThermalVisionRevenant
   - type: Input
     context: "ghost"
   - type: Spectral

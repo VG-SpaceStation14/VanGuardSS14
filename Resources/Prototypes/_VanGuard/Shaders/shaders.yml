@@ -43,3 +43,28 @@
     ref: 2
     op: Keep
     func: Equal
+
+- type: shader
+  id: ThermalVisionScreenShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/thermal-screen.swsl"
+  params:
+    ThermalBoost: 1.5
+    ThermalIntensity: 1
+    ThermalAlpha: 1
+
+- type: shader
+  id: ThermalVisionScreenShaderHalfAlpha
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/thermal-screen.swsl"
+  params:
+    ThermalBoost: 1.5
+    ThermalIntensity: 1
+    ThermalAlpha: 0.5
+
+- type: shader
+  id: BrightnessShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/brightness.swsl"
+  params:
+    brightness: 1.5
