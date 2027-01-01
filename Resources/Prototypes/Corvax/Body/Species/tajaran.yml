@@ -156,6 +156,7 @@
   parent:
   - AppearanceTajaran
   - BaseSpeciesMobOrganic
+  - MobNightVision
   id: MobTajaran
   components:
   - type: Satiation

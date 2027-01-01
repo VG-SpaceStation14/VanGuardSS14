@@ -1,0 +1,36 @@
+#nullable enable
+using Content.IntegrationTests.Fixtures;
+using Content.Shared.Overlays;
+using NUnit.Framework;
+using Robust.Shared.GameObjects;
+
+namespace Content.IntegrationTests.Tests._VanGuard.Vision;
+
+[TestFixture]
+public sealed class SpeciesNightVisionTest : GameTest
+{
+    [Test]
+    public async Task VulpkaninAndTajaranHaveLowLightVision()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid vulpkanin = default;
+        EntityUid tajaran = default;
+
+        await Server.WaitPost(() =>
+        {
+            vulpkanin = SSpawnAtPosition("MobVulpkanin", map.GridCoords);
+            tajaran = SSpawnAtPosition("MobTajaran", map.GridCoords);
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var uid in new[] { vulpkanin, tajaran })
+            {
+                Assert.That(SEntMan.TryGetComponent<NightVisionComponent>(uid, out var vision), Is.True);
+                Assert.That(vision!.RelayOverlay, Is.False);
+                Assert.That(vision.Prioritized, Is.False);
+                Assert.That(vision.LightingColor.A, Is.EqualTo(0x15 / 255f).Within(0.001f));
+            }
+        });
+    }
+}

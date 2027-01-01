@@ -192,6 +192,7 @@
   parent:
   - AppearanceVulpkanin
   - BaseSpeciesMobOrganic
+  - MobNightVision
   id: MobVulpkanin
   name: Urist McArfArf
   components:
