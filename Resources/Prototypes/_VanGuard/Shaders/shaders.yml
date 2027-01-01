@@ -85,3 +85,17 @@
   id: CP14BlueNoir
   kind: source
   path: "/Textures/_VanGuard/Shaders/blue_noir.swsl"
+
+- type: shader
+  id: XenoShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/xeno.swsl"
+  params:
+    ShiftIntensity: 1.0
+
+- type: shader
+  id: CycloriteShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/cyclorite.swsl"
+  params:
+    ShiftIntensity: 1.0

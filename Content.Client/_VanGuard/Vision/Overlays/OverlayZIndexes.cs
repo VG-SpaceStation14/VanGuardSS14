@@ -5,6 +5,8 @@ namespace Content.Client._VanGuard.Vision.Overlays;
 // Order does not matter here, only uniqueness.
 public enum OverlayZIndexes
 {
+    Xeno = 9999,
+    Cyclorite = 10000,
     ThermalVisionEntityHighlight = 10002,
     ThermalVision = 10003,
 }
