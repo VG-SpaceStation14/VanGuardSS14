@@ -1,5 +1,7 @@
 using System.Numerics;
 using Content.Client.Graphics;
+using Content.Client._VanGuard.Silicons.StationAi;
+using Content.Shared.Pinpointer;
 using Content.Shared.CCVar;
 using Content.Shared.Silicons.StationAi;
 using Robust.Client.Graphics;
@@ -37,11 +39,13 @@ public sealed partial class StationAiOverlay : Overlay
     private float _updateRate = 1f / 30f;
     private float _accumulator;
 
+    private readonly CyberspaceNavMapRenderer _cyberspaceRenderer;
+
     public StationAiOverlay()
     {
         IoCManager.InjectDependencies(this);
         _cfg.OnValueChanged(CCVars.DisableAiStatic, OnAiStaticChanged, invokeImmediately: true);
-
+        _cyberspaceRenderer = new CyberspaceNavMapRenderer(_proto);
     }
 
     private void OnAiStaticChanged(bool toggle)
@@ -72,6 +76,7 @@ public sealed partial class StationAiOverlay : Overlay
         var gridUid = playerXform?.GridUid ?? EntityUid.Invalid;
         _entManager.TryGetComponent(gridUid, out MapGridComponent? grid);
         _entManager.TryGetComponent(gridUid, out BroadphaseComponent? broadphase);
+        _entManager.TryGetComponent(gridUid, out NavMapComponent? navMap);
 
         var invMatrix = args.Viewport.GetWorldToLocalMatrix();
         _accumulator -= (float) _timing.FrameTime.TotalSeconds;
@@ -80,6 +85,8 @@ public sealed partial class StationAiOverlay : Overlay
         {
             var lookups = _entManager.System<EntityLookupSystem>();
             var xforms = _entManager.System<SharedTransformSystem>();
+
+            _cyberspaceRenderer.Update((float) _timing.FrameTime.TotalSeconds, gridUid, navMap, grid, xforms, worldBounds);
 
             if (_accumulator <= 0f)
             {
@@ -108,6 +115,12 @@ public sealed partial class StationAiOverlay : Overlay
             worldHandle.RenderInRenderTarget(res.StaticTexture!,
             () =>
             {
+                if (navMap != null)
+                {
+                    _cyberspaceRenderer.Draw(worldHandle, matty);
+                    return;
+                }
+
                 worldHandle.SetTransform(invMatrix);
                 var shader = _proto.Index(_activeShader).Instance();
                 worldHandle.UseShader(shader);
