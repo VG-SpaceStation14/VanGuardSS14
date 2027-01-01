@@ -3,6 +3,10 @@
   parent: BaseItem
   id: BaseWeaponBatteryNoAmmoCounter
   components:
+  - type: GunHeat
+    heatPerShot: 5000
+    jamTemperature: 553.15
+    maxJamChance: 0
   - type: Sprite
   - type: Item
     size: Huge
@@ -89,6 +93,10 @@
   parent: BaseItem
   abstract: true
   components:
+  - type: GunHeat
+    heatPerShot: 2000
+    jamTemperature: 553.15
+    maxJamChance: 0
   - type: Sprite
   - type: Item
     size: Huge

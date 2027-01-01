@@ -174,3 +174,40 @@
     baseStretch: 1.1
     colorLow: 0.02, 0.15, 0.3
     colorHigh: 0.05, 0.3, 0.7
+
+- type: shader
+  id: GunHeat
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gun_heat.swsl"
+  params:
+    heat: 0
+
+- type: shader
+  id: GunHeatInhand
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gun_heat_inhand.swsl"
+  params:
+    heat: 0
+    displaced: 0
+
+- type: shader
+  id: GunHeatInhandDisplaced
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gun_heat_inhand.swsl"
+  params:
+    heat: 0
+    displaced: 1
+    displacementSize: 127
+
+- type: shader
+  id: GunHeatInhandDisplacedStencil
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gun_heat_inhand.swsl"
+  stencil:
+    ref: 1
+    op: Keep
+    func: NotEqual
+  params:
+    heat: 0
+    displaced: 1
+    displacementSize: 127
