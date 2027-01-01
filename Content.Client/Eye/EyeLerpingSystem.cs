@@ -16,6 +16,7 @@ public sealed partial class EyeLerpingSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedEyeSystem _eye = default!;
     [Dependency] private SharedMoverController _mover = default!;
+    [Dependency] private SharedContentEyeSystem _contentEye = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     // Convenience variable for for VV.
@@ -36,6 +37,7 @@ public sealed partial class EyeLerpingSystem : EntitySystem
         UpdatesAfter.Add(typeof(TransformSystem));
         UpdatesAfter.Add(typeof(Robust.Client.Physics.PhysicsSystem));
         UpdatesBefore.Add(typeof(SharedEyeSystem));
+        UpdatesBefore.Add(typeof(EyeSystem));
         UpdatesOutsidePrediction = true;
     }
 
@@ -66,7 +68,7 @@ public sealed partial class EyeLerpingSystem : EntitySystem
 
         if (component.Eye != null)
         {
-            _eye.SetRotation(uid, lerpInfo.TargetRotation, component);
+            _contentEye.SetBaseRotation(uid, lerpInfo.TargetRotation);
             _eye.SetZoom(uid, lerpInfo.TargetZoom, component);
         }
     }
@@ -199,7 +201,7 @@ public sealed partial class EyeLerpingSystem : EntitySystem
 
             if (!NeedsLerp(mover))
             {
-                _eye.SetRotation(entity, lerpInfo.TargetRotation, eye);
+                _contentEye.SetBaseRotation(entity, lerpInfo.TargetRotation);
                 continue;
             }
 
@@ -207,11 +209,11 @@ public sealed partial class EyeLerpingSystem : EntitySystem
 
             if (Math.Abs(shortest.Theta) < lerpMinimum)
             {
-                _eye.SetRotation(entity, lerpInfo.TargetRotation, eye);
+                _contentEye.SetBaseRotation(entity, lerpInfo.TargetRotation);
                 continue;
             }
 
-            _eye.SetRotation(entity, shortest * tickFraction + lerpInfo.LastRotation, eye);
+            _contentEye.SetBaseRotation(entity, shortest * tickFraction + lerpInfo.LastRotation);
         }
     }
 }

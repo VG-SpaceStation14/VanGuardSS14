@@ -1386,6 +1386,9 @@
   id: SpreaderIgnore # Used by SpreaderSystem to block spreading in a direction when a tagged airtight entity is on the same tile.
 
 - type: Tag
+  id: Stairs # Marks stairs so buckled/moving riders get a camera shake.
+
+- type: Tag
   id: StationAi # Storage whitelist: AiHolder
 
 - type: Tag

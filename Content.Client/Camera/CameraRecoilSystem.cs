@@ -10,6 +10,7 @@ public sealed partial class CameraRecoilSystem : SharedCameraRecoilSystem
     [Dependency] private IConfigurationManager _configManager = default!;
 
     private float _intensity;
+    private float _reducedMotionScale = 1f;
 
     public override void Initialize()
     {
@@ -17,11 +18,17 @@ public sealed partial class CameraRecoilSystem : SharedCameraRecoilSystem
         SubscribeNetworkEvent<CameraKickEvent>(OnCameraKick);
 
         Subs.CVar(_configManager, CCVars.ScreenShakeIntensity, OnCvarChanged, true);
+        Subs.CVar(_configManager, CCVars.ReducedMotion, OnReducedMotionChanged, true);
     }
 
     private void OnCvarChanged(float value)
     {
         _intensity = value;
+    }
+
+    private void OnReducedMotionChanged(bool value)
+    {
+        _reducedMotionScale = value ? 0.25f : 1f;
     }
 
     private void OnCameraKick(CameraKickEvent ev)
@@ -37,7 +44,7 @@ public sealed partial class CameraRecoilSystem : SharedCameraRecoilSystem
         if (!Resolve(uid, ref component, false))
             return;
 
-        recoil *= _intensity;
+        recoil *= _intensity * _reducedMotionScale;
 
         // Use really bad math to "dampen" kicks when we're already kicked.
         var existing = component.CurrentKick.Length();
