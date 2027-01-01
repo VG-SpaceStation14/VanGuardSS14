@@ -7,4 +7,6 @@ namespace Content.Shared._VanGuard.CCVars;
 [CVarDefs]
 public sealed partial class StarlightCCVars
 {
+    public static readonly CVarDef<bool> TracesEnabled =
+        CVarDef.Create("opt.traces_enabled", true, CVar.CLIENTONLY | CVar.ARCHIVE);
 }

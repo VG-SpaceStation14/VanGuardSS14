@@ -1,3 +1,4 @@
+using Content.Client._VanGuard.Shaders;
 using Content.Client.Administration.Managers;
 using Content.Client.Audio.Midi;
 using Content.Client.Changelog;
@@ -45,6 +46,7 @@ namespace Content.Client.IoC
         {
             SharedContentIoC.Register(collection);
             collection.Register<IParallaxManager, ParallaxManager>();
+            collection.Register<IStarlightShaderManager, StarlightShaderManager>();
             collection.Register<GeneratedParallaxCache>();
             collection.Register<EntityScreenshotRenderService>(); // Corvax-Wiki
             collection.Register<EntityScreenshotGenerator>(); // Corvax-Wiki
