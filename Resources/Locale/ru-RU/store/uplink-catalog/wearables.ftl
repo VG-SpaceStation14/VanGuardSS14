@@ -50,3 +50,6 @@ uplink-night-vision-desc = Пара очков ночного видения, у
 
 uplink-blue-noir-name = Сине-нуарные очки
 uplink-blue-noir-desc = Очки с синим фильтром: синие оттенки остаются, остальное становится серым.
+
+uplink-nullspace-name = Очки NullSpace
+uplink-nullspace-desc = Очки, позволяющие заглянуть в NullSpace и усиливающие слабое освещение.

@@ -217,3 +217,13 @@
     Telecrystal: 2
   categories:
   - UplinkWearables
+
+- type: listing
+  id: UplinkNullSpaceGoggles
+  name: uplink-nullspace-name
+  description: uplink-nullspace-desc
+  productEntity: ClothingEyesGlassesNullSpace
+  cost:
+    Telecrystal: 4
+  categories:
+  - UplinkWearables

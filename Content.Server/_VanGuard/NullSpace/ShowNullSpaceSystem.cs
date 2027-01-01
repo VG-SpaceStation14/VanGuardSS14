@@ -1,0 +1,45 @@
+// Copyright (c) 2024-2026 Starlight
+// Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+using Content.Shared.Eye;
+using Robust.Server.GameObjects;
+using Content.Shared.Inventory.Events;
+using Content.Shared.Clothing.Components;
+using Content.Shared._VanGuard.NullSpace.Components;
+using Content.Shared._VanGuard.NullSpace.Systems;
+
+namespace Content.Server._VanGuard.NullSpace;
+
+public sealed partial class ShowNullSpaceSystem : SharedShowNullSpaceSystem
+{
+    [Dependency] private EyeSystem _eye = default!;
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<ShowNullSpaceComponent, MapInitEvent>(OnInit);
+        SubscribeLocalEvent<ShowNullSpaceComponent, ComponentRemove>(OnRemove);
+        SubscribeLocalEvent<ShowNullSpaceComponent, GotEquippedEvent>(OnEquipped);
+        SubscribeLocalEvent<ShowNullSpaceComponent, GotUnequippedEvent>(OnUnequipped);
+        SubscribeLocalEvent<ShowNullSpaceComponent, GetVisMaskEvent>(OnGetVisMask);
+    }
+
+    private void OnGetVisMask(Entity<ShowNullSpaceComponent> uid, ref GetVisMaskEvent args) =>
+        args.VisibilityMask |= (int)VisibilityFlags.NullSpace;
+
+    private void OnInit(EntityUid uid, ShowNullSpaceComponent component, MapInitEvent args) =>
+        _eye.RefreshVisibilityMask(uid);
+
+    public void OnRemove(EntityUid uid, ShowNullSpaceComponent component, ComponentRemove args) =>
+        _eye.RefreshVisibilityMask(uid);
+
+    private void OnEquipped(EntityUid uid, ShowNullSpaceComponent component, GotEquippedEvent args)
+    {
+        if (!TryComp<ClothingComponent>(uid, out var clothing)
+            || !clothing.Slots.HasFlag(args.SlotFlags))
+            return;
+
+        CopyComp(uid, args.EquipTarget, component);
+    }
+
+    private void OnUnequipped(EntityUid uid, ShowNullSpaceComponent component, GotUnequippedEvent args) =>
+        RemComp<ShowNullSpaceComponent>(args.EquipTarget);
+}

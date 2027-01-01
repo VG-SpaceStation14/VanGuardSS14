@@ -9,4 +9,5 @@ public enum OverlayZIndexes
     Cyclorite = 10000,
     ThermalVisionEntityHighlight = 10002,
     ThermalVision = 10003,
+    NullSpace = 10004,
 }

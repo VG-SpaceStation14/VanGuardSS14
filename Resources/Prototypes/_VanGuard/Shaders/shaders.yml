@@ -133,3 +133,8 @@
   id: ChemicalFoam
   kind: source
   path: "/Textures/_VanGuard/Shaders/chemical_foam.swsl"
+
+- type: shader
+  id: NullSpaceShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/nullspace.swsl"
