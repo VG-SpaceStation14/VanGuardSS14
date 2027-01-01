@@ -25,6 +25,7 @@
   - DeviceDesynchronizer
   - ClothingBackpackHarmpack
   - TeleporterChipBlank
+  - ClothingEyesGlassesNullSpace
 
 - type: latheRecipePack
   id: ScienceClothing

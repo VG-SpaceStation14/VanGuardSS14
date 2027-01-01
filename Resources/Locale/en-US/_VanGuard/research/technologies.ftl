@@ -10,3 +10,5 @@ research-technology-civilian-mobility = Civilian Mobility
 
 research-technology-vg-surgical-tools = Advanced Surgical Instruments
 research-technology-vg-prosthetics = Universal Limb Prostheses
+research-technology-advanced-optics = Advanced Optics
+research-technology-nullspace-optics = NullSpace Optics

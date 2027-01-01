@@ -1,0 +1,32 @@
+# Copyright (c) 2024-2026 Starlight
+# Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+
+- type: technology
+  id: AdvancedOptics
+  position: 5, 0
+  name: research-technology-advanced-optics
+  icon:
+    sprite: _VanGuard/Clothing/Eyes/TacticalVisor/v1.rsi
+    state: icon
+  discipline: Arsenal
+  tier: 2
+  cost: 6000
+  recipeUnlocks:
+  - ClothingEyesNightVision
+  - ClothingEyesGlassesBlueNoir
+  - ClothingEyesTacticalVisor
+  - ClothingEyesTacticalVisorV2
+  - TacticalVisorAdministrationCircuitboard
+
+- type: technology
+  id: NullSpaceOptics
+  position: 3, 1
+  name: research-technology-nullspace-optics
+  icon:
+    sprite: _VanGuard/Clothing/Eyes/Glasses/nullspacegoogles.rsi
+    state: icon
+  discipline: Experimental
+  tier: 2
+  cost: 8000
+  recipeUnlocks:
+  - ClothingEyesGlassesNullSpace

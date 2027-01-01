@@ -1,0 +1,68 @@
+# Copyright (c) 2024-2026 Starlight
+# Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+
+- type: latheRecipe
+  id: ClothingEyesNightVision
+  result: ClothingEyesNightVision
+  categories:
+  - Clothing
+  completetime: 5
+  materials:
+    Steel: 400
+    Glass: 400
+    Plastic: 200
+    Copper: 100
+
+- type: latheRecipe
+  id: ClothingEyesGlassesBlueNoir
+  result: ClothingEyesGlassesBlueNoir
+  categories:
+  - Clothing
+  completetime: 4
+  materials:
+    Steel: 200
+    Glass: 300
+    Plastic: 200
+
+- type: latheRecipe
+  id: ClothingEyesGlassesNullSpace
+  result: ClothingEyesGlassesNullSpace
+  categories:
+  - Clothing
+  completetime: 6
+  materials:
+    Steel: 300
+    Glass: 400
+    Plastic: 200
+    BluespaceCrystal: 100
+
+- type: latheRecipe
+  id: ClothingEyesTacticalVisor
+  result: ClothingEyesTacticalVisor
+  categories:
+  - Clothing
+  completetime: 6
+  materials:
+    Steel: 500
+    Glass: 500
+    Plastic: 300
+    Copper: 200
+    Gold: 100
+
+- type: latheRecipe
+  id: ClothingEyesTacticalVisorV2
+  result: ClothingEyesTacticalVisorV2
+  categories:
+  - Clothing
+  completetime: 6
+  materials:
+    Steel: 500
+    Glass: 500
+    Plastic: 300
+    Copper: 200
+    Gold: 200
+
+- type: latheRecipe
+  parent: [ BaseGoldCircuitboardRecipe, BaseSecurityComputerRecipeCategory ]
+  id: TacticalVisorAdministrationCircuitboard
+  result: TacticalVisorAdministrationCircuitboard

@@ -10,3 +10,5 @@ research-technology-civilian-mobility = Гражданская мобильно�
 
 research-technology-vg-surgical-tools = Продвинутые хирургические инструменты
 research-technology-vg-prosthetics = Универсальные протезы конечностей
+research-technology-advanced-optics = Продвинутая оптика
+research-technology-nullspace-optics = Оптика NullSpace
