@@ -44,3 +44,6 @@ uplink-clothing-eyes-hud-syndicate-desc = The syndicate's professional head-up d
 
 uplink-backpack-syndicate-name = Syndicate backpack
 uplink-backpack-syndicate-desc = A lightweight expanded backpack with explosion proofing for holding various traitor goods.
+
+uplink-night-vision-name = Night Vision Goggles
+uplink-night-vision-desc = A pair of night vision goggles that amplify low light.

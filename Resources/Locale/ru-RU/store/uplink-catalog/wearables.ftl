@@ -44,3 +44,6 @@ uplink-clothing-eyes-hud-syndicate-desc = Профессиональный ви�
 
 uplink-backpack-syndicate-name = Рюкзак Синдиката
 uplink-backpack-syndicate-desc = Лёгкий, расширенный, взрывоустойчивый рюкзак для хранения различных предательских штучек.
+
+uplink-night-vision-name = Очки ночного видения
+uplink-night-vision-desc = Пара очков ночного видения, усиливающих слабое освещение.

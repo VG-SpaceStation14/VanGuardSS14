@@ -197,3 +197,13 @@
     Telecrystal: 2
   categories:
     - UplinkWearables
+
+- type: listing
+  id: UplinkNightVisionGoggles
+  name: uplink-night-vision-name
+  description: uplink-night-vision-desc
+  productEntity: ClothingEyesNightVision
+  cost:
+    Telecrystal: 2
+  categories:
+  - UplinkWearables

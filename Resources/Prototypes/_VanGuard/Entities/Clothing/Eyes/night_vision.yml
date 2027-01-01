@@ -1,0 +1,15 @@
+- type: entity
+  parent: [ ClothingEyesBase, BaseMajorContraband ]
+  id: ClothingEyesNightVision
+  name: night vision goggles
+  description: A pair of goggles that amplify low light, useful in unlit maintenance tunnels.
+  components:
+  - type: Sprite
+    sprite: Clothing/Eyes/Glasses/ninjavisor.rsi
+  - type: Clothing
+    sprite: Clothing/Eyes/Glasses/ninjavisor.rsi
+  - type: NightVision
+    relayOverlay: true
+    action: ActionToggleNightVision
+  - type: IdentityBlocker
+    coverage: EYES
