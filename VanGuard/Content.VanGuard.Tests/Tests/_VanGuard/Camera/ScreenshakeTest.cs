@@ -75,6 +75,31 @@ public sealed class ScreenshakeTest : GameTest
     }
 
     [Test]
+    public async Task ClientContentEyeAppliesBaseRotation()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid uid = default;
+
+        await Server.WaitPost(() =>
+        {
+            uid = SSpawnAtPosition("MobHuman", map.GridCoords);
+        });
+        await RunTicksSync(3);
+
+        await Client.WaitAssertion(() =>
+        {
+            CEntMan.System<SharedContentEyeSystem>().SetBaseRotation(ToClientUid(uid), Angle.FromDegrees(45));
+        });
+        await RunTicksSync(2);
+
+        await Client.WaitAssertion(() =>
+        {
+            var eye = CEntMan.GetComponent<EyeComponent>(ToClientUid(uid));
+            Assert.That(eye.Rotation.Degrees, Is.EqualTo(45).Within(0.1f));
+        });
+    }
+
+    [Test]
     public async Task ScreenshakeApiAddsActiveCommand()
     {
         var map = await Pair.CreateTestMap();
