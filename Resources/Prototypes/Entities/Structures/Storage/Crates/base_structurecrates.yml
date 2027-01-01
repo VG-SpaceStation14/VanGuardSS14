@@ -5,6 +5,7 @@
   name: crate
   description: A large container for items.
   components:
+  - type: ESSparkOnHit
   - type: Animateable
   - type: Transform
     noRot: true

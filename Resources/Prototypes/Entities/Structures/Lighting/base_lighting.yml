@@ -12,6 +12,7 @@
     snap:
     - Wallmount
   components:
+  - type: ESSparkOnHit
   - type: MeleeSound
     soundGroups:
       Brute:

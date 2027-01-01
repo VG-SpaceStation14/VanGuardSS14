@@ -6,6 +6,7 @@
     snap:
     - Wallmount
   components:
+  - type: ESSparkOnHit
   - type: Anchorable
     flags:
     - Anchorable

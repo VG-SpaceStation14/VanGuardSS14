@@ -3,6 +3,7 @@
   parent: BaseStructure
   id: BaseMachine
   components:
+  - type: ESSparkOnHit
   - type: Animateable
   - type: InteractionOutline
   - type: Anchorable

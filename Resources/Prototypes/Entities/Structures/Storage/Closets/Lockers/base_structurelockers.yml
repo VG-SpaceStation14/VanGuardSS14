@@ -3,6 +3,7 @@
   parent: [ ClosetBase, StructureHealthContainerWeak ]
   id: LockerBase
   components:
+  - type: ESSparkOnHit
   - type: AccessReader
   - type: Lock
   - type: LockVisuals

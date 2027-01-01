@@ -1,0 +1,133 @@
+// Copyright (c) 2024-2026 Starlight
+// Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+using Content.Shared.Administration.Logs;
+using Content.Shared.Database;
+using Content.Shared._VanGuard.Sparks.Components;
+using Content.Shared.Power.Components;
+using Content.Shared.Power.EntitySystems;
+using Content.Shared.Throwing;
+using JetBrains.Annotations;
+using Robust.Shared.Map;
+using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
+using Content.Shared.Physics;
+using Robust.Shared.Timing;
+
+namespace Content.Shared._VanGuard.Sparks;
+
+public sealed partial class ESSparksSystem : EntitySystem
+{
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private INetManager _net = default!;
+    [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private SharedPowerReceiverSystem _powerReceiver = default!;
+    // [Dependency] private readonly ESSharedTileFireSystem _tileFire = default!; // DeltaV - we don't have tilefires
+    [Dependency] private ThrowingSystem _throwing = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    [Dependency] private ISharedAdminLogManager _adminLogger = default!; // Starlight
+
+    public static readonly EntProtoId DefaultSparks = "ESEffectSparks";
+
+    /// <summary>
+    /// Variant of <see cref="DoSparks(EntityUid, int, Nullable{EntProtoId}, Nullable{EntityUid}, float, bool)"/> that takes
+    /// the configuration from a base component rather than being passed in as args
+    /// </summary>
+    /// <param name="ent">Entity that the sparks are originating from. Additionally, holds YAML configuration for spark effect</param>
+    /// <param name="user">A "user" who triggered the sparks</param>
+    /// <param name="cooldown">If true, will check the cooldown on <see cref="ESSparkCooldownComponent"/> before spawning sparks</param>
+    public void DoSparks<T>(
+        Entity<T> ent,
+        EntityUid? user = null,
+        bool cooldown = true)
+        where T : ESBaseSparkConfigurationComponent
+    {
+        if (!_random.Prob(ent.Comp.Prob))
+            return;
+
+        SharedApcPowerReceiverComponent? powerReceiver = null;
+        if (_powerReceiver.ResolveApc(ent, ref powerReceiver) &&
+            (!_powerReceiver.IsPowered((ent, powerReceiver)) || powerReceiver.Load <= 0))
+            return;
+
+        DoSparks(ent,
+            number: ent.Comp.Count,
+            ent.Comp.SparkPrototype,
+            user: user,
+            tileFireChance: ent.Comp.TileFireChance,
+            cooldown: cooldown);
+    }
+
+    /// <summary>
+    /// Spawns sparks originating from a target entity
+    /// </summary>
+    /// <param name="source">Entity that the sparks are originating from</param>
+    /// <param name="number">Number of sparks to spawn</param>
+    /// <param name="sparksPrototype">Spark prototype to use. Defaults to <see cref="DefaultSparks"/></param>
+    /// <param name="user">A "user" who triggered the sparks</param>
+    /// <param name="tileFireChance">Chance that sparks will cause a fire to start</param>
+    /// <param name="cooldown">If true, will check the cooldown on <see cref="ESSparkCooldownComponent"/> before spawning sparks</param>
+    [PublicAPI]
+    public void DoSparks(
+        EntityUid source,
+        int number = 4,
+        EntProtoId? sparksPrototype = null,
+        EntityUid? user = null,
+        float tileFireChance = 0f,
+        bool cooldown = true)
+    {
+        // track last spark time
+        var comp = EnsureComp<ESSparkCooldownComponent>(source);
+        if (cooldown && _timing.CurTime - comp.LastSparkTime < comp.SparkDelay)
+            return;
+        comp.LastSparkTime = _timing.CurTime;
+
+        var coords = Transform(source).Coordinates;
+        var sparkLabel = number == 1 ? "spark" : "sparks"; // Starlight
+        _adminLogger.Add(LogType.Action, LogImpact.Low, $"{ToPrettyString(source)} spawned {number} {sparkLabel} at {coords}"); // Starlight
+        DoSparks(coords, number, sparksPrototype, user, source, tileFireChance);
+    }
+
+    /// <summary>
+    /// Spawns sparks at a given set of coordinates
+    /// </summary>
+    /// <param name="coordinates">Where the sparks should spawn</param>
+    /// <param name="number">Number of sparks to spawn</param>
+    /// <param name="sparksPrototype">Spark prototype to use. Defaults to <see cref="DefaultSparks"/></param>
+    /// <param name="user">A "user" who triggered the sparks</param>
+    /// <param name="ignored">An entity whose collision will be ignored by the sparks</param>
+    /// <param name="tileFireChance">Chance that sparks will cause a fire to start</param>
+    [PublicAPI]
+    public void DoSparks(
+        EntityCoordinates coordinates,
+        int number = 4,
+        EntProtoId? sparksPrototype = null,
+        EntityUid? user = null,
+        EntityUid? ignored = null,
+        float tileFireChance = 0f)
+    {
+        if (_net.IsClient)
+            return;
+
+        sparksPrototype ??= DefaultSparks;
+
+        var angleDelta = (Angle) (MathF.Tau / number);
+        var angle = _random.NextAngle();
+        for (var i = 0; i < number; i++)
+        {
+            var sparks = Spawn(sparksPrototype, _transform.ToMapCoordinates(coordinates), rotation: angle);
+            angle += angleDelta;
+
+            _throwing.TryThrow(sparks, angle.ToVec(), 2f, animated: false);
+
+            if (ignored is { } ignoredEnt && !TerminatingOrDeleted(ignoredEnt))
+                EnsureComp<PreventCollideComponent>(sparks).Uid = ignoredEnt;
+        }
+
+        // Begin DeltaV Removals - we don't have tilefires
+        // if (_random.Prob(tileFireChance))
+        //     _tileFire.TryDoTileFire(coordinates, user, _random.Next(1, 4));
+        // End DeltaV Removals - we don't have tilefires
+    }
+}

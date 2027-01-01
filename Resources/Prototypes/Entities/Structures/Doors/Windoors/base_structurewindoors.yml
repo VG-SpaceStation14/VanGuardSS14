@@ -5,6 +5,7 @@
   placement:
     mode: SnapgridCenter
   components:
+  - type: ESSparkOnHit
   - type: Anchorable
     flags:
     - Anchorable
