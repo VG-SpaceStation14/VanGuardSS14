@@ -47,3 +47,6 @@ uplink-backpack-syndicate-desc = A lightweight expanded backpack with explosion 
 
 uplink-night-vision-name = Night Vision Goggles
 uplink-night-vision-desc = A pair of night vision goggles that amplify low light.
+
+uplink-blue-noir-name = Blue-Noir Goggles
+uplink-blue-noir-desc = A pair of tinted goggles that keep blue hues while draining the rest of the world to grey.

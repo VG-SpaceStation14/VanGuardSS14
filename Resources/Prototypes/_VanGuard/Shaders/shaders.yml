@@ -80,3 +80,8 @@
   path: /Textures/_VanGuard/Shaders/tactical_visor_outline.swsl
   params:
     outline_color: "#FFFFFF"
+
+- type: shader
+  id: CP14BlueNoir
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/blue_noir.swsl"

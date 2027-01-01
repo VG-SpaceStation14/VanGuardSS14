@@ -1,0 +1,30 @@
+#nullable enable
+using Content.IntegrationTests.Fixtures;
+using Content.Shared._VanGuard.Vision;
+using NUnit.Framework;
+using Robust.Client.Graphics;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
+
+namespace Content.IntegrationTests.Tests._VanGuard.Vision;
+
+[TestFixture]
+public sealed class BlueNoirTest : GameTest
+{
+    [Test]
+    public async Task BlueNoirGogglesAndShaderExist()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var prototypes = Client.ResolveDependency<IPrototypeManager>();
+            Assert.That(prototypes.HasIndex(new EntProtoId("ClothingEyesGlassesBlueNoir")), Is.True);
+            Assert.That(prototypes.HasIndex(new ProtoId<ShaderPrototype>("CP14BlueNoir")), Is.True);
+        });
+
+        var map = await Pair.CreateTestMap();
+        EntityUid goggles = default;
+        await Server.WaitPost(() => goggles = SSpawnAtPosition("ClothingEyesGlassesBlueNoir", map.GridCoords));
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.HasComponent<BlueNoirOverlayComponent>(goggles), Is.True));
+    }
+}

@@ -47,3 +47,6 @@ uplink-backpack-syndicate-desc = Лёгкий, расширенный, взры�
 
 uplink-night-vision-name = Очки ночного видения
 uplink-night-vision-desc = Пара очков ночного видения, усиливающих слабое освещение.
+
+uplink-blue-noir-name = Сине-нуарные очки
+uplink-blue-noir-desc = Очки с синим фильтром: синие оттенки остаются, остальное становится серым.

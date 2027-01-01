@@ -1,0 +1,11 @@
+- type: entity
+  parent: [ ClothingEyesBase, BaseMajorContraband ]
+  id: ClothingEyesGlassesBlueNoir
+  name: blue-noir goggles
+  description: A pair of tinted goggles that keep blue hues while draining the rest of the world to grey.
+  components:
+  - type: Sprite
+    sprite: Clothing/Eyes/Glasses/noir.rsi
+  - type: Clothing
+    sprite: Clothing/Eyes/Glasses/sunglasses.rsi
+  - type: BlueNoirOverlay

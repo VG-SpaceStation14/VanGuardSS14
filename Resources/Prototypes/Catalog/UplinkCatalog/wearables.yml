@@ -207,3 +207,13 @@
     Telecrystal: 2
   categories:
   - UplinkWearables
+
+- type: listing
+  id: UplinkBlueNoirGoggles
+  name: uplink-blue-noir-name
+  description: uplink-blue-noir-desc
+  productEntity: ClothingEyesGlassesBlueNoir
+  cost:
+    Telecrystal: 2
+  categories:
+  - UplinkWearables
