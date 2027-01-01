@@ -63,12 +63,13 @@ public sealed partial class TrailSystem : EntitySystem
         if (!_enabled)
             return;
 
-        var query = EntityQueryEnumerator<TrailComponent, TransformComponent, EyeComponent>();
-        while (query.MoveNext(out var uid, out var trail, out var xform, out var eye))
+        var query = EntityQueryEnumerator<TrailComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var trail, out var xform))
         {
             var worldPos = _xform.GetWorldPosition(xform);
             var worldRot = _xform.GetWorldRotation(xform);
-            var sample = new TrailSample() { Position = worldPos, EyeRotation = eye.Rotation, Rotation = worldRot };
+            var eyeRotation = TryComp<EyeComponent>(uid, out var eye) ? eye.Rotation : Angle.Zero;
+            var sample = new TrailSample() { Position = worldPos, EyeRotation = eyeRotation, Rotation = worldRot };
             var points = trail.Points;
             var samples = trail.Samples;
             SyncCapacity(trail);
