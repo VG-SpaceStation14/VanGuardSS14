@@ -33,6 +33,8 @@ using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
+using Content.Shared.Wieldable.Components;
+using Content.Shared._VanGuard.Camera;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
@@ -70,10 +72,12 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
     [Dependency] private DamageExamineSystem _damageExamine = default!;
     [Dependency] private SharedEntityEffectsSystem _effects = default!;
     [Dependency] private ItemToggleSystem _toggle = default!;
+    [Dependency] private ScreenshakeSystem _shake = default!;
 
     [Dependency] private EntityQuery<DamageableComponent> _damageQuery = default!;
 
     private const int AttackMask = (int) (CollisionGroup.MobMask | CollisionGroup.Opaque);
+    private const string BluntDamageName = "Blunt";
 
     /// <summary>
     /// Maximum amount of targets allowed for a wide-attack.
@@ -605,6 +609,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             if (damageResult.GetTotal() > FixedPoint2.Zero)
             {
                 DoDamageEffect(targets, user, targetXform);
+                DoScreenshake(meleeUid, damageResult, user, targets);
                 ResetUndamagedSwingsCount((meleeUid, component));
             }
             else
@@ -612,6 +617,35 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                 UndamagedAttack((meleeUid, component), target.Value, user);
             }
         }
+    }
+
+    private void DoScreenshake(EntityUid weapon, DamageSpecifier damage, EntityUid attacker, HashSet<EntityUid> targets)
+    {
+        if (damage.GetTotal() > 8)
+        {
+            var otherTranslation = new ScreenshakeParameters
+            {
+                Trauma = 0.45f,
+                DecayRate = 1.1f,
+                Frequency = 0.04f,
+            };
+            foreach (var target in targets)
+                _shake.Screenshake(target, otherTranslation, null);
+        }
+
+        var bluntRequirement = damage.DamageDict.TryGetValue(BluntDamageName, out var blunt) && blunt >= 20;
+        var wieldRequirement = TryComp<WieldableComponent>(weapon, out var wieldable) && wieldable.Wielded;
+
+        if (!bluntRequirement && !wieldRequirement)
+            return;
+
+        var userRotation = new ScreenshakeParameters
+        {
+            Trauma = 0.08f,
+            DecayRate = 1f,
+            Frequency = 0.009f,
+        };
+        _shake.Screenshake(attacker, null, userRotation);
     }
 
     protected abstract void DoDamageEffect(HashSet<EntityUid> targets, EntityUid? user,  TransformComponent targetXform);
@@ -769,6 +803,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
             if (appliedDamage.GetTotal() > FixedPoint2.Zero)
             {
                 DoDamageEffect(targets, user, Transform(targets.First()));
+                DoScreenshake(meleeUid, appliedDamage, user, targets);
                 ResetUndamagedSwingsCount((meleeUid, component));
             }
             else

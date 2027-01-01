@@ -3,6 +3,8 @@ using System.Linq;
 using System.Numerics;
 using Content.Server.Shuttles.Events;
 using Content.Shared.Body;
+using Content.Shared.Camera;
+using Content.Shared._VanGuard.Camera;
 using Content.Shared.CCVar;
 using Content.Shared.Database;
 using Content.Shared.Parallax;
@@ -35,6 +37,11 @@ public sealed partial class ShuttleSystem
     [Dependency] private EntityQuery<MapGridComponent> _mapGridQuery = default!;
     [Dependency] private EntityQuery<MapComponent> _mapQuery = default!;
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
+    [Dependency] private ISharedPlayerManager _plr = default!;
+    [Dependency] private SharedCameraRecoilSystem _recoil = default!;
+    [Dependency] private ScreenshakeSystem _shake = default!;
+
+    private const string FtlShakeKey = "ftlShake";
 
     private readonly SoundSpecifier _startupSound = new SoundPathSpecifier("/Audio/Effects/Shuttle/hyperspace_begin.ogg")
     {
@@ -563,6 +570,26 @@ public sealed partial class ShuttleSystem
         _console.RefreshShuttleConsoles(entity);
     }
 
+    private void ShakeFTLPlayers(EntityUid grid, ScreenshakeParameters translation, ScreenshakeParameters? rotation = null,
+        float? recoil = null, bool cooldown = true)
+    {
+        var gridRotation = Transform(grid).LocalRotation;
+
+        foreach (var session in _plr.Sessions)
+        {
+            if (session.AttachedEntity is not { } player || Transform(player).GridUid != grid)
+                continue;
+
+            if (cooldown)
+                _shake.Screenshake(player, translation, rotation, FtlShakeKey, 0.2f);
+            else
+                _shake.Screenshake(player, translation, rotation);
+
+            if (recoil is { } kick)
+                _recoil.KickCamera(player, gridRotation.ToWorldVec() * kick);
+        }
+    }
+
     private void UpdateHyperspace()
     {
         var curTime = _gameTiming.CurTime;
@@ -570,6 +597,24 @@ public sealed partial class ShuttleSystem
 
         while (query.MoveNext(out var uid, out var comp, out var shuttle))
         {
+            switch (comp.State)
+            {
+                case FTLState.Starting:
+                {
+                    var duration = comp.StateTime.End - comp.StateTime.Start;
+                    var progress = Math.Clamp((float) ((curTime - comp.StateTime.Start).TotalSeconds / duration.TotalSeconds), 0f, 1f);
+                    ShakeFTLPlayers(uid,
+                        new ScreenshakeParameters { Trauma = 0.7f * progress, DecayRate = 1.7f, Frequency = 0.02f });
+                    break;
+                }
+                case FTLState.Travelling:
+                case FTLState.Arriving:
+                    ShakeFTLPlayers(uid,
+                        new ScreenshakeParameters { Trauma = 0.1f, DecayRate = 0.23f, Frequency = 0.015f },
+                        new ScreenshakeParameters { Trauma = 0.014f, DecayRate = 0.12f, Frequency = 0.012f });
+                    break;
+            }
+
             if (curTime < comp.StateTime.End)
                 continue;
 
@@ -580,6 +625,10 @@ public sealed partial class ShuttleSystem
                 // Startup time has elapsed and in hyperspace.
                 case FTLState.Starting:
                     UpdateFTLStarting(entity);
+                    ShakeFTLPlayers(uid,
+                        new ScreenshakeParameters { Trauma = 1.2f, DecayRate = 0.9f, Frequency = 0.015f },
+                        recoil: 4f,
+                        cooldown: false);
                     break;
                 // Arriving, play effects
                 case FTLState.Travelling:
@@ -588,6 +637,10 @@ public sealed partial class ShuttleSystem
                 // Arrived
                 case FTLState.Arriving:
                     UpdateFTLArriving(entity);
+                    ShakeFTLPlayers(uid,
+                        new ScreenshakeParameters { Trauma = 1.2f, DecayRate = 0.9f, Frequency = 0.015f },
+                        recoil: -4f,
+                        cooldown: false);
                     break;
                 case FTLState.Cooldown:
                     UpdateFTLCooldown(entity);
