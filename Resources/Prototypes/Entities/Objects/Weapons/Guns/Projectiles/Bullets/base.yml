@@ -13,7 +13,7 @@
       shader: unshaded
   - type: ProjectileTracer
     trace:
-      sprite: Objects/Weapons/Guns/Projectiles/bullet_trace.rsi
+      sprite: _VanGuard/Objects/Weapons/Guns/Projectiles/projectiles.rsi
       state: trace
     color: "#FFFFFFCC"
   - type: Reflective

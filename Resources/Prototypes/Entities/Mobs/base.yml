@@ -293,7 +293,6 @@
   - type: NightVision
     prioritized: false
     relayOverlay: false # In case default value ever changes
-    lightingColor: '#DCE8FF10' # A faint low-light lift; full NVG brightness belongs to goggles.
-    overlayColor: '#A6C8FF0A'
-    shader: FutureNightVisionPassive
-    effectPrototype: EffectNightVision
+    lightingColor: '#00000000' # Eyes do not add light to the scene.
+    overlayColor: '#FFFFFF50' # Subtle neutral low-light sensitivity in the shadows.
+    shader: FutureLowLight

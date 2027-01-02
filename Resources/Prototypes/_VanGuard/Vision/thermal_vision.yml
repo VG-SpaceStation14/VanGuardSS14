@@ -39,18 +39,6 @@
   - type: DarkLight
 
 - type: entity
-  id: EffectNightVision
-  categories: [ HideSpawnMenu ]
-  name: night vision
-  components:
-  - type: PointLight
-    color: "#D6E4FF"
-    energy: 0.35
-    radius: 10
-    softness: 20
-  - type: DarkLight
-
-- type: entity
   id: EffectNightVisionDevice
   categories: [ HideSpawnMenu ]
   name: night vision device

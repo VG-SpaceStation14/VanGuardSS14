@@ -21,7 +21,6 @@ public sealed class VisionPresentationTest : GameTest
             var prototypes = Client.ResolveDependency<IPrototypeManager>();
             Assert.That(prototypes.HasIndex(new ProtoId<ShaderPrototype>("FutureNightVision")), Is.True);
             Assert.That(prototypes.HasIndex(new ProtoId<ShaderPrototype>("FutureThermalVisionScreenShader")), Is.True);
-            Assert.That(prototypes.HasIndex(new EntProtoId("EffectNightVision")), Is.True);
             Assert.That(prototypes.HasIndex(new EntProtoId("EffectNightVisionDevice")), Is.True);
         });
 
@@ -48,7 +47,7 @@ public sealed class VisionPresentationTest : GameTest
             Assert.That(SEntMan.GetComponent<NightVisionComponent>(nvg).SoundOn, Is.Not.Null);
             Assert.That(SEntMan.HasComponent<ThermalVisionGearComponent>(thermal), Is.True);
             Assert.That(SEntMan.HasComponent<ThermalVisionComponent>(human), Is.True);
-            Assert.That(SEntMan.GetComponent<NightVisionComponent>(vulp).EffectPrototype, Is.Not.Null);
+            Assert.That(SEntMan.GetComponent<NightVisionComponent>(vulp).EffectPrototype, Is.Null);
         });
 
         await Server.WaitPost(() =>
