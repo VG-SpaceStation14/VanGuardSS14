@@ -76,6 +76,13 @@ public sealed partial class NightVisionComponent : Component
     public float NoiseMultiplier;
 
     /// <summary>
+    /// Shader used for the fullscreen presentation. Innate vision uses a much
+    /// gentler shader than night-vision goggles so it does not wash out the scene.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public string Shader = "FutureNightVision";
+
+    /// <summary>
     /// Optional locally-spawned point-light halo for this night vision source.
     /// </summary>
     [DataField]

@@ -222,6 +222,15 @@
     BlueTintIntensity: 0.45
 
 - type: shader
+  id: FutureNightVisionPassive
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/future_night_vision.swsl"
+  params:
+    NightVisionBoost: 0.18
+    NightVisionThreshold: 0.22
+    BlueTintIntensity: 0.14
+
+- type: shader
   id: FutureThermalVisionScreenShader
   kind: source
   path: "/Textures/_VanGuard/Shaders/future_thermal.swsl"

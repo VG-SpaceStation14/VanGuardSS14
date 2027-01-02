@@ -1,16 +1,17 @@
 #nullable enable
-using Content.Client._VanGuard.Trail;
 using Content.IntegrationTests.Fixtures;
+using Content.Shared._VanGuard.Combat;
 using NUnit.Framework;
+using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 
 namespace Content.IntegrationTests.Tests._VanGuard.WorldVfx;
 
 [TestFixture]
-public sealed class ProjectileTrailTest : GameTest
+public sealed class ProjectileTracerTest : GameTest
 {
     [Test]
-    public async Task ProjectilesReceiveATrailOnTheClient()
+    public async Task ProjectilesReceiveATracerSpriteOnTheClient()
     {
         var map = await Pair.CreateTestMap();
         NetEntity projectile = default;
@@ -29,10 +30,12 @@ public sealed class ProjectileTrailTest : GameTest
             {
                 found = CEntMan.TryGetEntity(projectile, out var clientProjectile)
                     && clientProjectile is { } uid
-                    && CEntMan.HasComponent<TrailComponent>(uid);
+                    && CEntMan.HasComponent<ProjectileTracerComponent>(uid)
+                    && CEntMan.TryGetComponent<SpriteComponent>(uid, out var sprite)
+                    && sprite.LayerData.Count > 1;
             });
         }
 
-        Assert.That(found, Is.True, "The client did not add a TrailComponent to the projectile.");
+        Assert.That(found, Is.True, "The client did not add the tracer sprite layer to the projectile.");
     }
 }

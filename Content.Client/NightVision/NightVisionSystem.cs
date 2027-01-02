@@ -110,6 +110,7 @@ public sealed partial class NightVisionSystem : SharedNightVisionSystem
             return;
         }
 
+        _overlay.SetShader(nvision.Shader);
         _overlay.SetParameters(nvision.OverlayColor, nvision.LightingColor, nvision.NoiseAmount, nvision.NoiseMultiplier);
         UpdateEffect(entity, nvision);
 

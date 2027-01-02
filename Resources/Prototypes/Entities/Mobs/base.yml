@@ -293,6 +293,7 @@
   - type: NightVision
     prioritized: false
     relayOverlay: false # In case default value ever changes
-    lightingColor: '#B8CCFF2A' # A cool, quiet low-light lift instead of pitch black.
-    overlayColor: '#A6C8FF1F'
+    lightingColor: '#DCE8FF10' # A faint low-light lift; full NVG brightness belongs to goggles.
+    overlayColor: '#A6C8FF0A'
+    shader: FutureNightVisionPassive
     effectPrototype: EffectNightVision

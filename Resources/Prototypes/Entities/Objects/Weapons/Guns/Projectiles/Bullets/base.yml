@@ -11,6 +11,11 @@
     layers:
     - state: bullet
       shader: unshaded
+  - type: ProjectileTracer
+    trace:
+      sprite: Objects/Weapons/Guns/Projectiles/bullet_trace.rsi
+      state: trace
+    color: "#FFFFFFCC"
   - type: Reflective
   - type: FlyBySound
   - type: Clickable
