@@ -53,9 +53,13 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
 
         if (_net.IsServer && result?.HitEntity is { } hitEntity)
         {
+            var hitCoords = _transform.ToCoordinates(
+                (hitEntity, Transform(hitEntity)),
+                new MapCoordinates(result.Value.HitPos, mapCords.MapId));
+
             RaiseNetworkEvent(new WeaponImpactVisualEvent
             {
-                Coordinates = GetNetCoordinates(Transform(hitEntity).Coordinates),
+                Coordinates = GetNetCoordinates(hitCoords),
                 Target = GetNetEntity(hitEntity),
                 Shooter = GetNetEntity(shooter),
                 Angle = args.ShotDirection.ToAngle(),
@@ -77,6 +81,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
             Hitscan = ent.Owner,
             Shooter = args.Shooter,
             HitEntity = result?.HitEntity,
+            HitPosition = result?.HitPos,
         };
 
         var attemptEvent = new AttemptHitscanRaycastFiredEvent { Data = data };

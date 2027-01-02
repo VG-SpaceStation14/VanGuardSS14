@@ -56,8 +56,13 @@ public sealed partial class WeaponImpactVisualSystem : EntitySystem
 
         if (!HasComp<MobStateComponent>(targetUid))
         {
-            var holeCoords = coords.Offset(ev.Angle.ToVec() * _random.NextFloat(0f, 0.5f));
-            Spawn(BulletHoleProto, holeCoords);
+            var direction = ev.Angle.ToVec().Normalized();
+            var tangent = new Vector2(-direction.Y, direction.X);
+            var holeCoords = coords.Offset(
+                tangent * _random.NextFloat(-0.35f, 0.35f) +
+                direction * _random.NextFloat(-0.08f, 0.08f));
+            var hole = Spawn(BulletHoleProto, holeCoords);
+            _transform.SetWorldRotation(hole, ev.Angle + Angle.FromDegrees(90f + _random.NextFloat(-25f, 25f)));
         }
 
         if (HasComp<ESSparkOnHitComponent>(targetUid))
@@ -86,6 +91,8 @@ public sealed partial class WeaponImpactVisualSystem : EntitySystem
 
         _sprite.LayerSetRsi((ent, impactSprite), "unshaded", (layer.ActualRsi ?? layer.Rsi)!);
         _sprite.LayerSetRsiState((ent, impactSprite), "unshaded", layer.RsiState!);
+        impactSprite["unshaded"].Color = layer.Color;
+        impactSprite["unshaded"].Scale = layer.Scale;
         impactSprite["unshaded"].Visible = true;
         _displacement.TryAddDisplacement(_displacementEffect.Displacement, (ent, impactSprite), 0, "unshaded", out _);
     }

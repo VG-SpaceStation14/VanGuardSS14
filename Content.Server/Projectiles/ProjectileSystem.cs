@@ -24,6 +24,7 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
     [Dependency] private DestructibleSystem _destructibleSystem = default!;
     [Dependency] private GunSystem _guns = default!;
     [Dependency] private SharedCameraRecoilSystem _sharedCameraRecoil = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private ScreenshakeSystem _shake = default!;
 
     public override void Initialize()
@@ -54,9 +55,13 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
         var ev = new ProjectileHitEvent(damageEv.Damage * _damageableSystem.UniversalProjectileDamageModifier, target, component.Shooter);
         RaiseLocalEvent(uid, ref ev);
 
+        var hitCoords = _transform.ToCoordinates(
+            (target, Transform(target)),
+            _transform.GetMapCoordinates(uid));
+
         RaiseNetworkEvent(new WeaponImpactVisualEvent
         {
-            Coordinates = GetNetCoordinates(Transform(target).Coordinates),
+            Coordinates = GetNetCoordinates(hitCoords),
             Target = GetNetEntity(target),
             Shooter = GetNetEntity(component.Shooter),
             Angle = component.Angle,

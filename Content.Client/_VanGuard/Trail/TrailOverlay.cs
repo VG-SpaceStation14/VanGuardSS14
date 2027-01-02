@@ -183,7 +183,7 @@ public sealed class TrailOverlay : Robust.Client.Graphics.Overlay
 
         var oldColor = ent.Comp2.Color;
 
-        if (ent.Comp2.Icon == null || count == 0)
+        if (count == 0)
             return;
 
         for (var i = 0; i < count; i++)
