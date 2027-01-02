@@ -1,15 +1,20 @@
 #nullable enable
+using System.Globalization;
 using System.Linq;
 using Content.Client.Overlays;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared.Contraband;
 using Content.Shared.Inventory;
 using Content.Shared._VanGuard.Clothing.ModularHud.Components;
+using Content.Shared.Lathe.Prototypes;
 using Content.Shared.Overlays;
+using Content.Shared.Research.Prototypes;
 using NUnit.Framework;
 using Robust.Client.GameObjects;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Clothing;
 
@@ -71,6 +76,86 @@ public sealed class ModularHudTest : GameTest
         });
     }
 
+
+
+    [Test]
+    public async Task EveryLegacyHudIsModularAndResearchUnlocksIt()
+    {
+        var map = await Pair.CreateTestMap();
+        var huds = SProtoMan.EnumeratePrototypes<EntityPrototype>()
+            .Where(p => !p.Abstract && p.ID != "ClothingEyesHudsStealCollectionObjective" && (p.ID.StartsWith("ClothingEyesHud") || p.ID.StartsWith("ClothingEyesEyepatchHud")))
+            .Select(p => p.ID)
+            .ToArray();
+
+        Assert.That(huds, Is.Not.Empty);
+        await Server.WaitPost(() =>
+        {
+            foreach (var id in huds)
+            {
+                var uid = SSpawnAtPosition(id, map.GridCoords);
+                Assert.That(SEntMan.HasComponent<ModularHudComponent>(uid), Is.True,
+                    $"{id} must use a modular HUD frame");
+                Assert.That(SEntMan.GetComponent<ModularHudComponent>(uid).NumContainedModules, Is.GreaterThan(0),
+                    $"{id} must have prefilled modules");
+            }
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            var tech = SProtoMan.Index(new ProtoId<TechnologyPrototype>("AdvancedOptics"));
+            Assert.That(tech.RecipeUnlocks, Does.Contain(new ProtoId<LatheRecipePrototype>("ClothingEyesModularHudVisor")));
+            Assert.That(tech.RecipeUnlocks, Does.Contain(new ProtoId<LatheRecipePrototype>("HudModuleShowSecurityIcons")));
+            Assert.That(SProtoMan.HasIndex(new ProtoId<LatheRecipePrototype>("HudModuleShowMedicalIcons")), Is.True);
+            Assert.That(SProtoMan.HasIndex(new ProtoId<LatheRecipePackPrototype>("ModularHud")), Is.True);
+        });
+    }
+
+
+    [Test]
+    public async Task ModularHudEntitiesAndOptionsHaveRussianLocalization()
+    {
+        var entityIds = new[]
+        {
+            "ClothingEyesModularHudVisor", "ClothingEyesModularHudGoggles", "ClothingEyesModularHudGlasses",
+            "ClothingEyesModularHudSunglasses", "ClothingEyesModularHudPatch",
+            "HudModuleShowJobIcons", "HudModuleShowMindShieldIcons", "HudModuleShowCriminalRecordIcons",
+            "HudModuleShowContrabandDetails", "HudModuleShowMedicalIcons", "HudModuleShowInorganicHealthBars",
+            "HudModuleSolutionScanner", "HudModuleEyeProtection", "HudModuleFlashImmunity",
+            "HudModuleVisionCorrection", "HudModuleShowHungerIcons", "HudModuleShowThirstIcons",
+            "HudModuleShowSatiationIcons", "HudModuleShowSecurityIcons", "HudModuleShowSyndicateIcons",
+            "HudModuleShowHealthBarsAll", "HudModuleNoirOverlay", "HudModuleBlueNoirOverlay",
+        };
+        var optionKeys = new[]
+        {
+            "ui-options-quality-preset-label", "ui-options-quality-performance", "ui-options-quality-balanced",
+            "ui-options-quality-high", "ui-options-quality-custom", "ui-options-traces",
+            "ui-options-accessibility-header-presets", "ui-options-accessibility-preset-reduced-motion",
+            "ui-options-accessibility-preset-photosensitive",
+        };
+
+        await Server.WaitAssertion(() =>
+        {
+            var loc = Server.ResolveDependency<ILocalizationManager>();
+            var original = loc.DefaultCulture ?? CultureInfo.GetCultureInfo("en-US");
+            try
+            {
+                loc.SetCulture(CultureInfo.GetCultureInfo("ru-RU"));
+                foreach (var id in entityIds)
+                {
+                    var proto = SProtoMan.Index<EntityPrototype>(id);
+                    Assert.That(proto.Name, Is.Not.EqualTo(proto.SetName), $"missing Russian name for {id}");
+                    Assert.That(proto.Description, Is.Not.EqualTo(proto.SetDesc), $"missing Russian description for {id}");
+                }
+
+                foreach (var key in optionKeys)
+                    Assert.That(loc.TryGetString(key, out var value), Is.True, $"missing Russian option localization: {key}");
+            }
+            finally
+            {
+                loc.SetCulture(original);
+            }
+        });
+    }
 
     [Test]
     public async Task EquippedMedicalHudRelaysModuleEffectsToClient()

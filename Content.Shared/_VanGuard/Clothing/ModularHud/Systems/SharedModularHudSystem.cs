@@ -92,6 +92,7 @@ public abstract partial class SharedModularHudSystem : EntitySystem
         SubscribeRelaysForEffectEvents<GetBlurEvent>();
         SubscribeRelaysForEffectEvents<GetContrabandDetailsEvent>();
         SubscribeRelaysForEffectEvents<RefreshEquipmentHudEvent<ShowJobIconsComponent>>();
+        SubscribeRelaysForEffectEvents<RefreshEquipmentHudEvent<ShowSquadIconsComponent>>();
         SubscribeRelaysForEffectEvents<RefreshEquipmentHudEvent<ShowHealthBarsComponent>>();
         SubscribeRelaysForEffectEvents<RefreshEquipmentHudEvent<ShowHealthIconsComponent>>();
         SubscribeRelaysForEffectEvents<RefreshEquipmentHudEvent<ShowSatiationIconsComponent>>();

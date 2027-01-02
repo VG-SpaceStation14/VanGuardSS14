@@ -1,5 +1,7 @@
 #nullable enable
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.Shared._VanGuard.Clothing.ModularHud.Components;
 using Content.Shared._VanGuard.Vision;
 using NUnit.Framework;
 using Robust.Client.Graphics;
@@ -25,6 +27,12 @@ public sealed class BlueNoirTest : GameTest
         EntityUid goggles = default;
         await Server.WaitPost(() => goggles = SSpawnAtPosition("ClothingEyesGlassesBlueNoir", map.GridCoords));
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.HasComponent<BlueNoirOverlayComponent>(goggles), Is.True));
+        {
+            var hud = SEntMan.GetComponent<ModularHudComponent>(goggles);
+            Assert.That(hud.ModuleContainer, Is.Not.Null);
+            Assert.That(hud.ModuleContainer!.ContainedEntities.Any(module =>
+                SEntMan.HasComponent<BlueNoirOverlayComponent>(module)), Is.True,
+                "the blue-noir goggles must carry the blue-noir effect as a modular HUD module");
+        });
     }
 }

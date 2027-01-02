@@ -17,6 +17,30 @@
   - ClothingEyesTacticalVisor
   - ClothingEyesTacticalVisorV2
   - TacticalVisorAdministrationCircuitboard
+  # Modular HUD frames and modules share the advanced optics research node.
+  - ClothingEyesModularHudVisor
+  - ClothingEyesModularHudGoggles
+  - ClothingEyesModularHudGlasses
+  - ClothingEyesModularHudSunglasses
+  - ClothingEyesModularHudPatch
+  - HudModuleShowJobIcons
+  - HudModuleShowMindShieldIcons
+  - HudModuleShowCriminalRecordIcons
+  - HudModuleShowContrabandDetails
+  - HudModuleShowMedicalIcons
+  - HudModuleShowInorganicHealthBars
+  - HudModuleSolutionScanner
+  - HudModuleEyeProtection
+  - HudModuleFlashImmunity
+  - HudModuleVisionCorrection
+  - HudModuleShowHungerIcons
+  - HudModuleShowThirstIcons
+  - HudModuleShowSatiationIcons
+  - HudModuleShowSecurityIcons
+  - HudModuleShowSyndicateIcons
+  - HudModuleShowHealthBarsAll
+  - HudModuleNoirOverlay
+  - HudModuleBlueNoirOverlay
 
 - type: technology
   id: NullSpaceOptics

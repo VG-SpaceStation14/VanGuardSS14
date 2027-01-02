@@ -118,3 +118,49 @@
   - type: Tag
     tags:
     - FullEyeCovering
+
+- type: entity
+  parent: [ClothingEyesModularHudGlasses, ClothingEyesSunglassesBase]
+  id: ClothingEyesModularHudSunglasses
+  name: modular HUD sunglasses
+  description: An enhanced model of the modular HUD glasses, with a highly reflective lens coating.
+  components:
+  - type: ModularHudVisuals
+    innateVisuals:
+      lens:
+        color: Black
+        priority: 1000
+      specular:
+        color: '#FFFFFF10'
+        priority: 1000
+  - type: ModularHud
+    maximumContainedModules: 3
+
+- type: entity
+  parent: ClothingEyesModularHudBase
+  id: ClothingEyesModularHudPatch
+  name: modular HUD eye patch
+  description: The true patriot's choice for a heads-up display! Though, if there's no eye underneath, how do you see what it's showing?
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Clothing/Eyes/Hud/patch.rsi
+  - type: Clothing
+    sprite: _VanGuard/Clothing/Eyes/Hud/patch.rsi
+    clothingVisuals: {}
+  - type: ModularHudVisuals
+    frameIsDynamic: true
+    foldedLayerSuffix: "-flipped"
+    inhandExcludedLayers:
+      default:
+      - Accent
+      - LensAccentMajor
+      - LensAccentMinor
+      - Lens
+      - Specular
+  - type: Foldable
+    canFoldInsideContainer: true
+    unfoldVerbText: fold-flip-verb
+    foldVerbText: fold-flip-verb
+  - type: Tag
+    tags:
+    - ModularHudSingleEye

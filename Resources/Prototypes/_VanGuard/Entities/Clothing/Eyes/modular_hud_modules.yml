@@ -246,3 +246,185 @@
         color: CornflowerBlue
         priority: 1
   - type: VisionCorrection
+
+- type: entity
+  parent: ModularHudModuleBase
+  id: HudModuleShowHungerIcons
+  name: hunger HUD module
+  description: A heads-up display module that shows hunger levels.
+  components:
+  - type: Sprite
+    layers:
+    - state: base
+      color: White
+    - state: stripe
+      color: '#E0A030'
+    - state: contacts
+    - state: service_label
+  - type: ModularHudModule
+  - type: ShowSatiationIcons
+    shownTypes:
+    - Hunger
+
+- type: entity
+  parent: ModularHudModuleBase
+  id: HudModuleShowThirstIcons
+  name: thirst HUD module
+  description: A heads-up display module that shows thirst levels.
+  components:
+  - type: Sprite
+    layers:
+    - state: base
+      color: White
+    - state: stripe
+      color: '#50B8FF'
+    - state: contacts
+    - state: service_label
+  - type: ModularHudModule
+  - type: ShowSatiationIcons
+    shownTypes:
+    - Thirst
+
+- type: entity
+  parent: ModularHudModuleBase
+  id: HudModuleShowSatiationIcons
+  name: satiation HUD module
+  description: A heads-up display module that shows both hunger and thirst levels.
+  components:
+  - type: Sprite
+    layers:
+    - state: base
+      color: White
+    - state: stripe
+      color: '#E0A030'
+    - state: contacts
+    - state: service_label
+  - type: ModularHudModule
+  - type: ShowSatiationIcons
+    shownTypes:
+    - Hunger
+    - Thirst
+
+- type: entity
+  parent: ModularHudModuleBase
+  id: HudModuleShowSecurityIcons
+  name: security HUD module
+  description: A heads-up display module that combines ID, squad, mindshield, criminal-record and contraband scanning.
+  components:
+  - type: Sprite
+    layers:
+    - state: base
+      color: White
+    - state: stripe
+      color: '#FF3333'
+    - state: contacts
+    - state: sec_label
+  - type: ModularHudModule
+    visuals:
+      lens:
+        color: '#FF3333'
+        priority: 50
+  - type: ShowJobIcons
+  - type: ShowSquadIcons
+  - type: ShowMindShieldIcons
+  - type: ShowCriminalRecordIcons
+  - type: ShowContrabandDetails
+
+- type: entity
+  parent: [ ModularHudModuleBase, BaseSyndicateContraband ]
+  id: HudModuleShowSyndicateIcons
+  name: blood-red HUD module
+  description: A heads-up display module that detects IDs, criminal records, mindshield status and Syndicate affiliation.
+  components:
+  - type: Sprite
+    layers:
+    - state: base
+      color: '#363636'
+    - state: stripe
+      color: '#00FF1F'
+    - state: contacts
+    - state: synd_label
+  - type: ModularHudModule
+    visuals:
+      lens:
+        color: '#009A22'
+        priority: 70
+      Specular:
+        color: '#00FF1F'
+        priority: 150
+  - type: ShowSyndicateIcons
+  - type: ShowJobIcons
+  - type: ShowMindShieldIcons
+  - type: ShowCriminalRecordIcons
+  - type: ShowContrabandDetails
+
+- type: entity
+  parent: ModularHudModuleBase
+  id: HudModuleShowHealthBarsAll
+  name: combined health HUD module
+  description: A heads-up display module that scans biological and inorganic integrity.
+  components:
+  - type: Sprite
+    layers:
+    - state: base
+      color: White
+    - state: stripe
+      color: '#50FF45'
+    - state: contacts
+    - state: med_label
+  - type: ModularHudModule
+    visuals:
+      lens:
+        color: '#50B8FF'
+        priority: 100
+  - type: ShowHealthBars
+    damageContainers:
+    - Biological
+    - Inorganic
+  - type: ShowHealthIcons
+    damageContainers:
+    - Biological
+    - Inorganic
+
+- type: entity
+  parent: ModularHudModuleBase
+  id: HudModuleNoirOverlay
+  name: noir HUD module
+  description: A heads-up display module that drains the world of colour.
+  components:
+  - type: Sprite
+    layers:
+    - state: base
+      color: '#DEDEDE'
+    - state: stripe
+      color: Black
+    - state: contacts
+    - state: common_label
+  - type: ModularHudModule
+    visuals:
+      lens:
+        color: Black
+        priority: 1000
+  - type: NoirOverlay
+
+- type: entity
+  parent: ModularHudModuleBase
+  id: HudModuleBlueNoirOverlay
+  name: blue-noir HUD module
+  description: A heads-up display module that keeps blue hues while draining the rest of the world to grey.
+  components:
+  - type: Sprite
+    layers:
+    - state: base
+      color: Gray
+    - state: stripe
+      color: '#4282E8'
+    - state: contacts
+    - state: common_label
+  - type: ModularHudModule
+    visuals:
+      lens:
+        color: '#4282E8'
+        priority: 10001
+        preventsOtherColors: true
+  - type: BlueNoirOverlay

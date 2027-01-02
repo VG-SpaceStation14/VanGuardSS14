@@ -245,6 +245,9 @@
     - ExperimentsEquipment # VG-Tweak: experiment scanner branch
     - BluespaceCrystal # VG-Tweak: tier-3 tech-locked artificial crystal reproduction.
     - SmartOreBag # VG-Tweak: tier-2 tech-locked smart ore bag.
+    # VG-Tweak Start
+    - ModularHud # VG: modular wearable HUDs and modules.
+    # VG-Tweak End
   - type: EmagLatheRecipes
     emagDynamicPacks:
     - SecurityAmmo
@@ -442,6 +445,9 @@
     - SecurityAmmo
     - SecurityWeapons
     - SecurityDisablers
+    # VG-Tweak Start
+    - ModularHud
+    # VG-Tweak End
   - type: EmagLatheRecipes
     emagStaticPacks:
     - SyndicateAmmoStatic
@@ -522,6 +528,9 @@
     - Chemistry
     - VGSurgicalTools # VG-Tweak: VanGuard surgical instruments, unlocked by the VGSurgicalTools tech.
     - VGProsthetics # VG-Tweak: VanGuard prosthetics, unlocked by the VGProsthetics tech.
+    # VG-Tweak Start
+    - ModularHud # VG: modular wearable HUDs and modules.
+    # VG-Tweak End
   - type: Machine
     board: MedicalTechFabCircuitboard
   - type: StealTarget

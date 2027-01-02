@@ -1,0 +1,181 @@
+# Modular HUD frames and modules. Unlocked by the ModularHud research node.
+- type: latheRecipe
+  abstract: true
+  id: BaseModularHudFrameRecipe
+  categories:
+  - Clothing
+  completetime: 2
+  materials:
+    Steel: 300
+    Glass: 200
+
+- type: latheRecipe
+  abstract: true
+  id: BaseModularHudModuleT1Recipe
+  categories:
+  - Clothing
+  completetime: 2
+  materials:
+    Steel: 200
+    Glass: 100
+    Plastic: 50
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT1Recipe
+  id: BaseModularHudModuleT2Recipe
+  abstract: true
+  materials:
+    Steel: 200
+    Glass: 100
+    Plastic: 50
+    Silver: 50
+
+- type: latheRecipe
+  parent: BaseModularHudFrameRecipe
+  id: ClothingEyesModularHudVisor
+  result: ClothingEyesModularHudVisor
+
+- type: latheRecipe
+  parent: BaseModularHudFrameRecipe
+  id: ClothingEyesModularHudGoggles
+  result: ClothingEyesModularHudGoggles
+
+- type: latheRecipe
+  parent: BaseModularHudFrameRecipe
+  id: ClothingEyesModularHudGlasses
+  result: ClothingEyesModularHudGlasses
+
+- type: latheRecipe
+  parent: BaseModularHudFrameRecipe
+  id: ClothingEyesModularHudSunglasses
+  result: ClothingEyesModularHudSunglasses
+
+- type: latheRecipe
+  parent: BaseModularHudFrameRecipe
+  id: ClothingEyesModularHudPatch
+  result: ClothingEyesModularHudPatch
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT1Recipe
+  id: HudModuleShowJobIcons
+  result: HudModuleShowJobIcons
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT2Recipe
+  id: HudModuleShowMindShieldIcons
+  result: HudModuleShowMindShieldIcons
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT1Recipe
+  id: HudModuleShowCriminalRecordIcons
+  result: HudModuleShowCriminalRecordIcons
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT1Recipe
+  id: HudModuleShowContrabandDetails
+  result: HudModuleShowContrabandDetails
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT2Recipe
+  id: HudModuleShowMedicalIcons
+  result: HudModuleShowMedicalIcons
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT1Recipe
+  id: HudModuleShowInorganicHealthBars
+  result: HudModuleShowInorganicHealthBars
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT2Recipe
+  id: HudModuleSolutionScanner
+  result: HudModuleSolutionScanner
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT2Recipe
+  id: HudModuleEyeProtection
+  result: HudModuleEyeProtection
+  materials:
+    Steel: 200
+    Glass: 100
+    Silver: 100
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT2Recipe
+  id: HudModuleFlashImmunity
+  result: HudModuleFlashImmunity
+  materials:
+    Steel: 200
+    Glass: 75
+    Silver: 150
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT1Recipe
+  id: HudModuleVisionCorrection
+  result: HudModuleVisionCorrection
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT1Recipe
+  id: HudModuleShowHungerIcons
+  result: HudModuleShowHungerIcons
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT1Recipe
+  id: HudModuleShowThirstIcons
+  result: HudModuleShowThirstIcons
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT1Recipe
+  id: HudModuleShowSatiationIcons
+  result: HudModuleShowSatiationIcons
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT2Recipe
+  id: HudModuleShowSecurityIcons
+  result: HudModuleShowSecurityIcons
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT2Recipe
+  id: HudModuleShowSyndicateIcons
+  result: HudModuleShowSyndicateIcons
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT2Recipe
+  id: HudModuleShowHealthBarsAll
+  result: HudModuleShowHealthBarsAll
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT2Recipe
+  id: HudModuleNoirOverlay
+  result: HudModuleNoirOverlay
+
+- type: latheRecipe
+  parent: BaseModularHudModuleT2Recipe
+  id: HudModuleBlueNoirOverlay
+  result: HudModuleBlueNoirOverlay
+
+- type: latheRecipePack
+  id: ModularHud
+  recipes:
+  - ClothingEyesModularHudVisor
+  - ClothingEyesModularHudGoggles
+  - ClothingEyesModularHudGlasses
+  - ClothingEyesModularHudSunglasses
+  - ClothingEyesModularHudPatch
+  - HudModuleShowJobIcons
+  - HudModuleShowMindShieldIcons
+  - HudModuleShowCriminalRecordIcons
+  - HudModuleShowContrabandDetails
+  - HudModuleShowMedicalIcons
+  - HudModuleShowInorganicHealthBars
+  - HudModuleSolutionScanner
+  - HudModuleEyeProtection
+  - HudModuleFlashImmunity
+  - HudModuleVisionCorrection
+  - HudModuleShowHungerIcons
+  - HudModuleShowThirstIcons
+  - HudModuleShowSatiationIcons
+  - HudModuleShowSecurityIcons
+  - HudModuleShowSyndicateIcons
+  - HudModuleShowHealthBarsAll
+  - HudModuleNoirOverlay
+  - HudModuleBlueNoirOverlay
