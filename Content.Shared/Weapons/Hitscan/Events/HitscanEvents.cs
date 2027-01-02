@@ -67,10 +67,12 @@ public record struct HitscanRaycastFiredData
     /// </summary>
     public EntityUid? Shooter;
 
+    // VG-Tweak Start
     /// <summary>
     /// World-space point where the raycast hit, if it hit anything.
     /// </summary>
     public Vector2? HitPosition;
+    // VG-Tweak End
 }
 
 /// <summary>

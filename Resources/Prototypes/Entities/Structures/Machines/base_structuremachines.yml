@@ -3,7 +3,9 @@
   parent: BaseStructure
   id: BaseMachine
   components:
+  # VG-Tweak Start
   - type: ESSparkOnHit
+  # VG-Tweak End
   - type: Animateable
   - type: InteractionOutline
   - type: Anchorable

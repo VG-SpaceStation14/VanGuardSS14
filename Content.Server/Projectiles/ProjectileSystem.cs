@@ -3,7 +3,9 @@ using Content.Server.Destructible;
 using Content.Server.Effects;
 using Content.Server.Weapons.Ranged.Systems;
 using Content.Shared.Camera;
+// VG-Tweak Start
 using Content.Shared._VanGuard.Combat;
+// VG-Tweak End
 using Content.Shared._VanGuard.Camera;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
@@ -24,7 +26,9 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
     [Dependency] private DestructibleSystem _destructibleSystem = default!;
     [Dependency] private GunSystem _guns = default!;
     [Dependency] private SharedCameraRecoilSystem _sharedCameraRecoil = default!;
+    // VG-Tweak Start
     [Dependency] private SharedTransformSystem _transform = default!;
+    // VG-Tweak End
     [Dependency] private ScreenshakeSystem _shake = default!;
 
     public override void Initialize()
@@ -55,6 +59,7 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
         var ev = new ProjectileHitEvent(damageEv.Damage * _damageableSystem.UniversalProjectileDamageModifier, target, component.Shooter);
         RaiseLocalEvent(uid, ref ev);
 
+        // VG-Tweak Start
         var hitCoords = _transform.ToCoordinates(
             (target, Transform(target)),
             _transform.GetMapCoordinates(uid));
@@ -66,6 +71,7 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
             Shooter = GetNetEntity(component.Shooter),
             Angle = component.Angle,
         }, Filter.Pvs(target, entityManager: EntityManager));
+        // VG-Tweak End
 
         var otherName = ToPrettyString(target);
         var damageRequired = _destructibleSystem.DestroyedAt(target);

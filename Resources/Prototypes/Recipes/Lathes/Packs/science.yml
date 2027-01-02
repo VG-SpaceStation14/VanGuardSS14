@@ -25,7 +25,9 @@
   - DeviceDesynchronizer
   - ClothingBackpackHarmpack
   - TeleporterChipBlank
+  # VG-Tweak Start
   - ClothingEyesGlassesNullSpace
+  # VG-Tweak End
 
 - type: latheRecipePack
   id: ScienceClothing

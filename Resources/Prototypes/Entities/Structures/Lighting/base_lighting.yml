@@ -12,7 +12,9 @@
     snap:
     - Wallmount
   components:
+  # VG-Tweak Start
   - type: ESSparkOnHit
+  # VG-Tweak End
   - type: MeleeSound
     soundGroups:
       Brute:

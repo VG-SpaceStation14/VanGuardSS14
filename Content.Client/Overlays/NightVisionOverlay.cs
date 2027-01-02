@@ -14,9 +14,11 @@ public sealed partial class NightVisionOverlay : Overlay
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private IConfigurationManager _configManager = default!;
 
+    // VG-Tweak Start
     private static readonly ProtoId<ShaderPrototype> DefaultShader = "FutureNightVision";
     private ProtoId<ShaderPrototype> _shaderId = DefaultShader;
     private ShaderInstance _nightVisionShader;
+    // VG-Tweak End
 
     public Color OverlayColor { get; private set; } = Color.White;
     public Color LightingColor { get; private set; } = Color.White;
@@ -31,7 +33,9 @@ public sealed partial class NightVisionOverlay : Overlay
     public NightVisionOverlay()
     {
         IoCManager.InjectDependencies(this);
+        // VG-Tweak Start
         _nightVisionShader = _prototypeManager.Index(DefaultShader).InstanceUnique();
+        // VG-Tweak End
         _configManager.OnValueChanged(CCVars.DisableNightVisionNoise, OnNightVisionNoiseChanged, invokeImmediately: true);
     }
 
@@ -40,6 +44,7 @@ public sealed partial class NightVisionOverlay : Overlay
         DisableNoise = toggle;
     }
 
+    // VG-Tweak Start
     public void SetShader(string shader)
     {
         var id = new ProtoId<ShaderPrototype>(shader);
@@ -49,6 +54,7 @@ public sealed partial class NightVisionOverlay : Overlay
         _shaderId = id;
         _nightVisionShader = _prototypeManager.Index(id).InstanceUnique();
     }
+    // VG-Tweak End
 
     public void SetParameters(Color overlayColor, Color lightingColor, float noiseAmount, float noiseMultiplier)
     {
@@ -69,6 +75,9 @@ public sealed partial class NightVisionOverlay : Overlay
         if (isSpace)
         {
             _nightVisionShader.SetParameter("SCREEN_TEXTURE", ScreenTexture);
+            // VG-Tweak Start
+            // VanGuard uses clean future optics shaders without tube noise.
+            // VG-Tweak End
             handle.UseShader(_nightVisionShader);
         }
 

@@ -79,7 +79,9 @@ namespace Content.Client.Lobby
             _netManager.ClientSendMessage(msg);
         }
 
+        // VG-Tweak Start
         public int CreateCharacter(HumanoidCharacterProfile profile)
+        // VG-Tweak End
         {
             var characters = new Dictionary<int, HumanoidCharacterProfile>(Preferences.Characters);
             var lowest = Enumerable.Range(0, Settings.MaxCharacterSlots)
@@ -96,7 +98,9 @@ namespace Content.Client.Lobby
             Preferences = new PlayerPreferences(characters, Preferences.SelectedCharacterIndex, Preferences.AdminOOCColor, Preferences.ConstructionFavorites);
 
             UpdateCharacter(profile, l);
+            // VG-Tweak Start
             return l;
+            // VG-Tweak End
         }
 
         public void DeleteCharacter(HumanoidCharacterProfile profile)

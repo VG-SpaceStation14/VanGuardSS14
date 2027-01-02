@@ -16,7 +16,9 @@ namespace Content.Client.Lobby
         void SelectCharacter(HumanoidCharacterProfile profile);
         void SelectCharacter(int slot);
         void UpdateCharacter(HumanoidCharacterProfile profile, int slot);
+        // VG-Tweak Start
         int CreateCharacter(HumanoidCharacterProfile profile);
+        // VG-Tweak End
         void DeleteCharacter(HumanoidCharacterProfile profile);
         void DeleteCharacter(int slot);
         void UpdateConstructionFavorites(List<ProtoId<ConstructionPrototype>> favorites);

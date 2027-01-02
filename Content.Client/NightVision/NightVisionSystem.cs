@@ -3,11 +3,15 @@ using Content.Shared.GameTicking;
 using Content.Shared.NightVision;
 using Content.Shared.Overlays;
 using Content.Shared.StatusEffectNew;
+// VG-Tweak Start
 using Robust.Client.GameObjects;
+// VG-Tweak End
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.Player;
+// VG-Tweak Start
 using Robust.Shared.Prototypes;
+// VG-Tweak End
 
 namespace Content.Client.NightVision;
 
@@ -16,11 +20,15 @@ public sealed partial class NightVisionSystem : SharedNightVisionSystem
 {
     [Dependency] private IOverlayManager _overlayMan = default!;
     [Dependency] private IPlayerManager _player = default!;
+    // VG-Tweak Start
     [Dependency] private TransformSystem _xformSys = default!;
+    // VG-Tweak End
 
     private NightVisionOverlay _overlay = default!;
+    // VG-Tweak Start
     private EntityUid? _effect;
     private EntProtoId? _effectId;
+    // VG-Tweak End
 
     public override void Initialize()
     {
@@ -110,9 +118,11 @@ public sealed partial class NightVisionSystem : SharedNightVisionSystem
             return;
         }
 
+        // VG-Tweak Start
         _overlay.SetShader(nvision.Shader);
         _overlay.SetParameters(nvision.OverlayColor, nvision.LightingColor, nvision.NoiseAmount, nvision.NoiseMultiplier);
         UpdateEffect(entity, nvision);
+        // VG-Tweak End
 
         if (!_overlayMan.HasOverlay<NightVisionOverlay>())
             _overlayMan.AddOverlay(_overlay);
@@ -125,14 +135,17 @@ public sealed partial class NightVisionSystem : SharedNightVisionSystem
 
         _overlayMan.RemoveOverlay(_overlay);
 
+        // VG-Tweak Start
         if (_effect is { } effect)
         {
             Del(effect);
             _effect = null;
             _effectId = null;
         }
+        // VG-Tweak End
     }
 
+    // VG-Tweak Start
     private void UpdateEffect(EntityUid viewer, NightVisionComponent nvision)
     {
         if (_effectId == nvision.EffectPrototype && _effect != null)
@@ -153,6 +166,7 @@ public sealed partial class NightVisionSystem : SharedNightVisionSystem
         _effect = effect;
         _effectId = effectId;
     }
+    // VG-Tweak End
 
     protected override void RefreshOverlay(EntityUid target)
     {
