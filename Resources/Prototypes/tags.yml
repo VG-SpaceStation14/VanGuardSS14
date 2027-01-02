@@ -634,6 +634,10 @@
 - type: Tag
   id: Fruit # SpecialDigestible: OrganReptilianStomach. CargoBounty: BountyFruit. StorageWhitelist: BorgModuleCooking
 
+
+- type: Tag
+  id: FullEyeCovering # Modular HUD requirement for full eye-covering modules.
+
 ## G ##
 
 - type: Tag
@@ -1017,6 +1021,13 @@
 
 - type: Tag
   id: Mushroom  # ConstructionGraph: Soil
+
+
+- type: Tag
+  id: ModularHudGoggles # Modular HUD module requirement for goggle-type frames.
+
+- type: Tag
+  id: ModularHudSingleEye # Modular HUD module requirement blacklist for single-eye frames.
 
 ## N ##
 

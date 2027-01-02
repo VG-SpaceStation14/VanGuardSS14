@@ -1,0 +1,120 @@
+# Modular wearable HUDs. A frame holds HUD modules; the inserted modules relay
+# their HUD effects to the wearer. Adapted from StarLight/Moffstation.
+- type: entity
+  parent: ClothingEyesHudBase
+  id: ClothingEyesModularHudBase
+  abstract: true
+  components:
+  - type: Sprite
+    layers:
+    - state: icon-lens
+      map: [ "enum.ModularHudVisualKeys.Lens" ]
+    - state: icon-specular
+      map: [ "enum.ModularHudVisualKeys.Specular" ]
+    - state: icon-lens-accent-minor
+      map: [ "enum.ModularHudVisualKeys.LensAccentMinor" ]
+    - state: icon-lens-accent-major
+      map: [ "enum.ModularHudVisualKeys.LensAccentMajor" ]
+    - state: icon-frame
+      map: [ "enum.ModularHudVisualKeys.Frame" ]
+    - state: icon-accent
+      map: [ "enum.ModularHudVisualKeys.Accent" ]
+  - type: Item
+    inhandVisuals:
+      Left:
+      - state: inhand-left-frame
+      Right:
+      - state: inhand-right-frame
+  - type: Clothing
+    clothingVisuals:
+      eyes:
+      - state: equipped-EYES-frame
+  - type: Appearance
+  - type: ModularHudVisuals
+    defaultVisuals:
+      Accent: Black
+      Lens: LightSteelBlue
+      Specular: White
+    layerMap:
+      Accent: accent
+      Lens: lens
+      Specular: specular
+      LensAccentMinor: lens-accent-minor
+      LensAccentMajor: lens-accent-major
+      Frame: frame
+  - type: ModularHud
+    moduleContainerId: modular-hud-modules
+    maximumContainedModules: 3
+    moduleExtractionToolQuality: Screwing
+    moduleRemovalDelay: 1s
+  - type: ContainerContainer
+    containers:
+      modular-hud-modules: !type:Container
+
+- type: entity
+  parent: ClothingEyesModularHudBase
+  id: ClothingEyesModularHudVisor
+  name: modular HUD visor
+  description: A sleek, futuristic visor capable of providing information on a holographic heads-up display. They say it took over nine thousand prototypes to get it right.
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Clothing/Eyes/Hud/visor.rsi
+  - type: Item
+    sprite: _VanGuard/Clothing/Eyes/Hud/visor.rsi
+  - type: Clothing
+    sprite: _VanGuard/Clothing/Eyes/Hud/visor.rsi
+  - type: ModularHudVisuals
+    inhandExcludedLayers:
+      default:
+      - Accent
+      - LensAccentMajor
+    equippedExcludedLayers:
+      default:
+      - LensAccentMajor
+  - type: ModularHud
+    maximumContainedModules: 4
+
+- type: entity
+  parent: ClothingEyesModularHudBase
+  id: ClothingEyesModularHudGoggles
+  name: modular HUD goggles
+  description: Protective and functional, these goggles have an integrated heads-up display for viewing information about the environment.
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Clothing/Eyes/Hud/goggles.rsi
+  - type: Item
+    sprite: _VanGuard/Clothing/Eyes/Hud/goggles.rsi
+  - type: Clothing
+    sprite: _VanGuard/Clothing/Eyes/Hud/goggles.rsi
+  - type: ModularHudVisuals
+    inhandExcludedLayers:
+      default:
+      - Accent
+      - LensAccentMajor
+    equippedExcludedLayers:
+      default:
+      - Specular
+  - type: Tag
+    tags:
+    - FullEyeCovering
+    - ModularHudGoggles
+
+- type: entity
+  parent: ClothingEyesModularHudBase
+  id: ClothingEyesModularHudGlasses
+  name: modular HUD glasses
+  description: Truly a marvel of Nanotrasen engineering, these slim glasses have an integrated heads-up display in spite of their small size.
+  components:
+  - type: Sprite
+    sprite: _VanGuard/Clothing/Eyes/Hud/glasses.rsi
+  - type: Item
+    sprite: _VanGuard/Clothing/Eyes/Hud/glasses.rsi
+  - type: Clothing
+    sprite: _VanGuard/Clothing/Eyes/Hud/glasses.rsi
+  - type: ModularHudVisuals
+    inhandExcludedLayers:
+      default:
+      - Accent
+  - type: Tag
+    tags:
+    - FullEyeCovering

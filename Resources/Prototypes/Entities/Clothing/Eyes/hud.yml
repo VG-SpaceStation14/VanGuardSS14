@@ -28,31 +28,29 @@
   - type: ShowHealthIcons
 
 - type: entity
-  parent: [BaseCorvaxContraband431DepartmentsScience, ClothingEyesHudBase] # Corvax-Contraband
+  parent: [BaseCorvaxContraband431DepartmentsScience, ClothingEyesModularHudVisor] # Corvax-Contraband / modular HUD
   id: ClothingEyesHudDiagnostic
   name: diagnostic hud
   description: A heads-up display capable of analyzing the integrity and status of robotics and exosuits. Made out of see-borg-ium.
   components:
-  - type: Sprite
-    sprite: Clothing/Eyes/Hud/diag.rsi
-  - type: Clothing
-    sprite: Clothing/Eyes/Hud/diag.rsi
-  - type: ShowHealthBars
-    damageContainers:
-    - Inorganic
-    - Silicon
+  - type: EntityTableContainerFill
+    containers:
+      modular-hud-modules: !type:AllSelector
+        children:
+        - id: HudModuleShowInorganicHealthBars
   - type: ShowAccessReaderSettings
 
 - type: entity
-  parent: [BaseCorvaxContraband431DepartmentsMedical, ClothingEyesHudBase, ShowMedicalIcons] # Corvax-Contraband
+  parent: [BaseCorvaxContraband431DepartmentsMedical, ClothingEyesModularHudVisor] # Corvax-Contraband / modular HUD
   id: ClothingEyesHudMedical
   name: medical hud
   description: A heads-up display that scans the humanoids in view and provides accurate data about their health status.
   components:
-  - type: Sprite
-    sprite: Clothing/Eyes/Hud/med.rsi
-  - type: Clothing
-    sprite: Clothing/Eyes/Hud/med.rsi
+  - type: EntityTableContainerFill
+    containers:
+      modular-hud-modules: !type:AllSelector
+        children:
+        - id: HudModuleShowMedicalIcons
   - type: Tag
     tags:
     - HudMedical
@@ -60,15 +58,20 @@
     - WhitelistChameleon
 
 - type: entity
-  parent: [BaseCorvaxContraband433DepartmentsCommandSecurity, ClothingEyesHudBase, ShowSecurityIcons, BaseSecurityContraband] # Corvax-Contraband
+  parent: [BaseCorvaxContraband433DepartmentsCommandSecurity, ClothingEyesModularHudVisor, BaseSecurityContraband] # Corvax-Contraband / modular HUD
   id: ClothingEyesHudSecurity
   name: security hud
   description: A heads-up display that scans the humanoids in view and provides accurate data about their ID status and security records.
   components:
-  - type: Sprite
-    sprite: Clothing/Eyes/Hud/sec.rsi
-  - type: Clothing
-    sprite: Clothing/Eyes/Hud/sec.rsi
+  - type: EntityTableContainerFill
+    containers:
+      modular-hud-modules: !type:AllSelector
+        children:
+        - id: HudModuleShowJobIcons
+        - id: HudModuleShowMindShieldIcons
+        - id: HudModuleShowCriminalRecordIcons
+        - id: HudModuleShowContrabandDetails
+  - type: ShowSquadIcons
   - type: Tag
     tags:
     - HudSecurity
@@ -76,16 +79,16 @@
     - WhitelistChameleon
 
 - type: entity
-  parent: [BaseCorvaxContraband433DepartmentsCommandSecurity, ClothingEyesHudBase, BaseCommandContraband] # Corvax-Contraband
+  parent: [BaseCorvaxContraband433DepartmentsCommandSecurity, ClothingEyesModularHudVisor, BaseCommandContraband] # Corvax-Contraband / modular HUD
   id: ClothingEyesHudCommand
   name: administration hud
   description: A heads-up display that scans the humanoids in view and provides accurate data about their ID status.
   components:
-  - type: Sprite
-    sprite: Clothing/Eyes/Hud/command.rsi
-  - type: Clothing
-    sprite: Clothing/Eyes/Hud/command.rsi
-  - type: ShowJobIcons
+  - type: EntityTableContainerFill
+    containers:
+      modular-hud-modules: !type:AllSelector
+        children:
+        - id: HudModuleShowJobIcons
   - type: Tag
     tags:
     - PetWearable
