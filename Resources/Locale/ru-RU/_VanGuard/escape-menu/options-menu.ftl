@@ -49,3 +49,17 @@ ui-options-particles-off = Выкл.
 ui-options-particles-low = Низкое
 ui-options-particles-medium = Среднее
 ui-options-particles-high = Высокое
+
+ui-options-quality-preset-label = Предустановка качества:
+ui-options-quality-performance = Производительность
+ui-options-quality-balanced = Сбалансированная
+ui-options-quality-high = Высокое качество
+ui-options-quality-custom = Пользовательская
+ui-options-traces = Трассеры снарядов
+ui-options-traces-tooltip = Рисует яркие следы за пулями и энергетическими выстрелами.
+
+ui-options-accessibility-header-presets = Пресеты
+ui-options-accessibility-preset-reduced-motion = Меньше движения
+ui-options-accessibility-preset-reduced-motion-tooltip = Включает сниженное движение, уменьшает тряску экрана и отключает подвижное размытие, искажения и радужные эффекты.
+ui-options-accessibility-preset-photosensitive = Безопасно для светочувствительности
+ui-options-accessibility-preset-photosensitive-tooltip = Дополняет режим «Меньше движения»: убирает вспышки, статику, шум HUD и самые сильные экранные эффекты.

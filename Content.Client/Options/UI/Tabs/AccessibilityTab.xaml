@@ -4,6 +4,18 @@
     <BoxContainer Orientation="Vertical">
         <ScrollContainer VerticalExpand="True" HScrollEnabled="False">
             <BoxContainer Orientation="Vertical" Margin="8">
+                <!-- VG-Tweak Start: accessibility presets. -->
+                <Label Text="{Loc 'ui-options-accessibility-header-presets'}"
+                       StyleClasses="LabelKeyText"/>
+                <BoxContainer Orientation="Horizontal" SeparationOverride="8">
+                    <Button Name="ReducedMotionPresetButton"
+                            Text="{Loc 'ui-options-accessibility-preset-reduced-motion'}"
+                            ToolTip="{Loc 'ui-options-accessibility-preset-reduced-motion-tooltip'}" />
+                    <Button Name="PhotosensitivePresetButton"
+                            Text="{Loc 'ui-options-accessibility-preset-photosensitive'}"
+                            ToolTip="{Loc 'ui-options-accessibility-preset-photosensitive-tooltip'}" />
+                </BoxContainer>
+                <!-- VG-Tweak End -->
                 <Label Text="{Loc 'ui-options-accessibility-header-reduced-motion'}"
                        StyleClasses="LabelKeyText"/>
                 <CheckBox Name="ReducedMotionCheckBox"

@@ -22,6 +22,10 @@
                 <Label Text="{Loc 'ui-options-quality-label'}" StyleClasses="LabelKeyText"/>
                 <ui:OptionDropDown Name="DropDownLightingQuality" Title="{Loc 'ui-options-lighting-label'}" />
                 <ui:OptionDropDown Name="DropDownParticleQuality" Title="{Loc 'ui-options-particles-label'}" />
+                <!-- VG-Tweak Start: user-facing quality presets and tracer control. -->
+                <ui:OptionDropDown Name="DropDownQualityPreset" Title="{Loc 'ui-options-quality-preset-label'}" />
+                <CheckBox Name="TracesEnabledCheckBox" Text="{Loc 'ui-options-traces'}" ToolTip="{Loc 'ui-options-traces-tooltip'}" />
+                <!-- VG-Tweak End -->
                 <CheckBox Name="ViewportLowResCheckBox" Text="{Loc 'ui-options-vp-low-res'}" />
                 <CheckBox Name="ParallaxLowQualityCheckBox" Text="{Loc 'ui-options-parallax-low-quality'}" />
                 <CheckBox Name="AmbientOcclusionCheckBox" Text="{Loc 'ui-options-ambient-occlusion'}" />

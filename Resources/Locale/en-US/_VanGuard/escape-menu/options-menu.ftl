@@ -49,3 +49,17 @@ ui-options-particles-off = Off
 ui-options-particles-low = Low
 ui-options-particles-medium = Medium
 ui-options-particles-high = High
+
+ui-options-quality-preset-label = Quality preset:
+ui-options-quality-performance = Performance
+ui-options-quality-balanced = Balanced
+ui-options-quality-high = High quality
+ui-options-quality-custom = Custom
+ui-options-traces = Projectile tracers
+ui-options-traces-tooltip = Draws bright tracer trails behind bullets and energy shots.
+
+ui-options-accessibility-header-presets = Presets
+ui-options-accessibility-preset-reduced-motion = Reduce motion
+ui-options-accessibility-preset-reduced-motion-tooltip = Turns on reduced motion, lowers screen shake and disables moving blur, warp and rainbow effects.
+ui-options-accessibility-preset-photosensitive = Photosensitivity-safe
+ui-options-accessibility-preset-photosensitive-tooltip = Builds on Reduce motion, removes flashes, static, HUD noise and the strongest screen effects.
