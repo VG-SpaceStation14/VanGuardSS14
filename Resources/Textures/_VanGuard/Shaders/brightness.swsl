@@ -1,0 +1,10 @@
+// Copyright (c) 2024-2026 Starlight
+// Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+uniform highp float brightness;
+
+void fragment() {
+    highp vec4 col = zTexture(UV);
+    col.rgb *= brightness;
+    COLOR = col;
+    lightSample = vec3(1.0);
+}

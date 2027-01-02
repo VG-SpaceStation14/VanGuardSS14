@@ -197,3 +197,33 @@
     Telecrystal: 2
   categories:
     - UplinkWearables
+
+- type: listing
+  id: UplinkNightVisionGoggles
+  name: uplink-night-vision-name
+  description: uplink-night-vision-desc
+  productEntity: ClothingEyesNightVision
+  cost:
+    Telecrystal: 2
+  categories:
+  - UplinkWearables
+
+- type: listing
+  id: UplinkBlueNoirGoggles
+  name: uplink-blue-noir-name
+  description: uplink-blue-noir-desc
+  productEntity: ClothingEyesGlassesBlueNoir
+  cost:
+    Telecrystal: 2
+  categories:
+  - UplinkWearables
+
+- type: listing
+  id: UplinkNullSpaceGoggles
+  name: uplink-nullspace-name
+  description: uplink-nullspace-desc
+  productEntity: ClothingEyesGlassesNullSpace
+  cost:
+    Telecrystal: 4
+  categories:
+  - UplinkWearables

@@ -11,6 +11,13 @@
     layers:
     - state: bullet
       shader: unshaded
+  # VG-Tweak Start
+  - type: ProjectileTracer
+    trace:
+      sprite: _VanGuard/Objects/Weapons/Guns/Projectiles/projectiles.rsi
+      state: trace
+    color: "#FFFFFFCC"
+  # VG-Tweak End
   - type: Reflective
   - type: FlyBySound
   - type: Clickable

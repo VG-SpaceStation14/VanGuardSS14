@@ -5,10 +5,16 @@ using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Hitscan.Events;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Combat;
+// VG-Tweak End
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Systems;
+// VG-Tweak Start
+using Robust.Shared.Network;
+// VG-Tweak End
 using Robust.Shared.Player;
 using Robust.Shared.Utility;
 using System.Numerics;
@@ -21,6 +27,9 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private ISharedAdminLogManager _log = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    // VG-Tweak Start
+    [Dependency] private INetManager _net = default!;
+    // VG-Tweak End
 
     [Dependency] private EntityQuery<BatteryAmmoProviderComponent> _batteryAmmoQuery = default!;
 
@@ -48,6 +57,23 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
         // If more stuff gets added here, it should probably be turned into an event.
         FireEffects(args.FromCoordinates, distanceTried, args.ShotDirection.ToAngle(), args.Gun);
 
+        // VG-Tweak Start
+        if (_net.IsServer && result?.HitEntity is { } hitEntity)
+        {
+            var hitCoords = _transform.ToCoordinates(
+                (hitEntity, Transform(hitEntity)),
+                new MapCoordinates(result.Value.HitPos, mapCords.MapId));
+
+            RaiseNetworkEvent(new WeaponImpactVisualEvent
+            {
+                Coordinates = GetNetCoordinates(hitCoords),
+                Target = GetNetEntity(hitEntity),
+                Shooter = GetNetEntity(shooter),
+                Angle = args.ShotDirection.ToAngle(),
+            }, Filter.Pvs(hitEntity, entityManager: EntityManager));
+        }
+        // VG-Tweak End
+
         // Admin logging
         if (result?.HitEntity != null)
         {
@@ -63,6 +89,9 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
             Hitscan = ent.Owner,
             Shooter = args.Shooter,
             HitEntity = result?.HitEntity,
+            // VG-Tweak Start
+            HitPosition = result?.HitPos,
+            // VG-Tweak End
         };
 
         var attemptEvent = new AttemptHitscanRaycastFiredEvent { Data = data };

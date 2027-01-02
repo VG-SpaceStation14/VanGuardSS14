@@ -1,6 +1,9 @@
 using Content.Shared.GameTicking;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Clothing.ModularHud.Components;
+// VG-Tweak End
 using Robust.Client.Player;
 using Robust.Shared.Player;
 
@@ -35,6 +38,9 @@ public abstract partial class EquipmentHudSystem<T> : EntitySystem where T : ICo
         SubscribeLocalEvent<T, InventoryRelayedEvent<RefreshEquipmentHudEvent<T>>>(OnRefreshEquipmentHud);
 
         SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestart);
+        // VG-Tweak Start
+        SubscribeLocalEvent<T, EquipmentHudNeedsRefreshEvent>(OnEquipmentHudNeedsRefresh);
+        // VG-Tweak End
     }
 
     private void Update(RefreshEquipmentHudEvent<T> ev)
@@ -102,6 +108,10 @@ public abstract partial class EquipmentHudSystem<T> : EntitySystem where T : ICo
         args.Active = true;
         args.Components.Add(ent.Comp);
     }
+
+    // VG-Tweak Start
+    private void OnEquipmentHudNeedsRefresh(Entity<T> ent, ref EquipmentHudNeedsRefreshEvent args) => RefreshOverlay();
+    // VG-Tweak End
 
     protected void RefreshOverlay()
     {

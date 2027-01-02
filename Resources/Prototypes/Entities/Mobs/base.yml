@@ -293,4 +293,8 @@
   - type: NightVision
     prioritized: false
     relayOverlay: false # In case default value ever changes
-    lightingColor: '#FFFFFF15' # Basically makes it impossible for things to be "Pitch black" but can still be dark.
+    # VG-Tweak Start
+    lightingColor: '#00000000' # Eyes do not add light to the scene.
+    overlayColor: '#FFFFFF50' # Subtle neutral low-light sensitivity in the shadows.
+    shader: FutureLowLight
+    # VG-Tweak End

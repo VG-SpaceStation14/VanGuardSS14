@@ -133,6 +133,15 @@ public sealed partial class AnatomyPartPrototype : IPrototype
     public int DollLayer;
 
     /// <summary>
+    ///     Whether the targeting doll may select this part even when the body does not have the
+    ///     organ. Such a selection falls back through Parent/Fallback for damage resolution.
+    ///     Tail and wing are selectable this way because their art can exist as markings without
+    ///     a medical organ (for example a sponsor tail on a human).
+    /// </summary>
+    [DataField]
+    public bool SelectableWhenAbsent;
+
+    /// <summary>
     ///     Position of the hover zone on the targeting widget canvas, in canvas units.
     /// </summary>
     [DataField]

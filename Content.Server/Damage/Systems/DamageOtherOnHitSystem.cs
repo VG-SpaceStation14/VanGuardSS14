@@ -1,6 +1,7 @@
 using Content.Server.Administration.Logs;
 using Content.Server.Weapons.Ranged.Systems;
 using Content.Shared.Camera;
+using Content.Shared._VanGuard.Camera;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -19,6 +20,7 @@ public sealed partial class DamageOtherOnHitSystem : SharedDamageOtherOnHitSyste
     [Dependency] private GunSystem _guns = default!;
     [Dependency] private Shared.Damage.Systems.DamageableSystem _damageable = default!;
     [Dependency] private SharedCameraRecoilSystem _sharedCameraRecoil = default!;
+    [Dependency] private ScreenshakeSystem _shake = default!;
     [Dependency] private SharedColorFlashEffectSystem _color = default!;
 
     public override void Initialize()
@@ -49,6 +51,13 @@ public sealed partial class DamageOtherOnHitSystem : SharedDamageOtherOnHitSyste
         {
             var direction = body.LinearVelocity.Normalized();
             _sharedCameraRecoil.KickCamera(args.Target, direction);
+            var shakeParams = new ScreenshakeParameters
+            {
+                Trauma = 0.35f,
+                DecayRate = 1.4f,
+                Frequency = 0.014f,
+            };
+            _shake.Screenshake(args.Target, shakeParams, null);
         }
     }
 }

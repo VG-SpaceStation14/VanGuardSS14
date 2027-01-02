@@ -44,8 +44,11 @@ namespace Content.Client.Lobby.UI
 
             _createNewCharacterButton.OnPressed += args =>
             {
-                _preferencesManager.CreateCharacter(HumanoidCharacterProfile.Random().WithJobFromCvar(_cfg));
+                // VG-Tweak Start
+                var slot = _preferencesManager.CreateCharacter(HumanoidCharacterProfile.Random().WithJobFromCvar(_cfg));
                 ReloadCharacterPickers();
+                SelectCharacter?.Invoke(slot);
+                // VG-Tweak End
                 args.Event.Handle();
             };
 

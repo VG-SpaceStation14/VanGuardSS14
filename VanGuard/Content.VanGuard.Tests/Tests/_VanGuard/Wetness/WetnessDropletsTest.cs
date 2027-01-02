@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client._VanGuard.Particles;
+using Content.Shared._VanGuard.Particles;
 using Content.Server._VanGuard.Wetness;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Wetness;
@@ -14,6 +16,7 @@ using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Wetness;
 
@@ -21,7 +24,8 @@ namespace Content.IntegrationTests.Tests._VanGuard.Wetness;
 [NonParallelizable]
 public sealed class WetnessDropletsTest : GameTest
 {
-    private const string DropletPrototype = "EffectDroplet";
+    private static readonly ProtoId<ParticleEffectPrototype> DropletDrop = "VgDropletDrop";
+    private static readonly ProtoId<ParticleEffectPrototype> DropletDot = "VgDropletDot";
 
     public override PoolSettings PoolSettings => new()
     {
@@ -58,6 +62,7 @@ public sealed class WetnessDropletsTest : GameTest
         });
 
         await RunSeconds(2f);
+        await AdvanceParticles(2f);
 
         Assert.That(await CountClientDroplets(), Is.Zero, "droplets must expire once the mob is dry");
     }
@@ -110,13 +115,13 @@ public sealed class WetnessDropletsTest : GameTest
             var mobPosition = CEntMan.GetComponent<TransformComponent>(clientMob).WorldPosition;
 
             var inside = 0;
-            var query = CEntMan.EntityQueryEnumerator<TransformComponent, MetaDataComponent>();
-            while (query.MoveNext(out _, out var xform, out var meta))
+            var particles = CEntMan.System<ParticleSystem>();
+            foreach (var emitter in particles.GetEmitters())
             {
-                if (meta.EntityPrototype?.ID != DropletPrototype)
+                if (emitter.Proto.ID != DropletDrop && emitter.Proto.ID != DropletDot)
                     continue;
 
-                var local = xform.WorldPosition - mobPosition;
+                var local = emitter.MapCoords.Position - mobPosition;
                 Assert.That(local.X, Is.InRange(bounds.Left - 0.01f, bounds.Right + 0.01f),
                     "droplets must not spawn outside the sprite horizontally");
                 Assert.That(local.Y, Is.InRange(bounds.Bottom - 0.01f, bounds.Top + 0.01f),
@@ -173,15 +178,26 @@ public sealed class WetnessDropletsTest : GameTest
         var count = 0;
         await Client.WaitAssertion(() =>
         {
-            var query = CEntMan.EntityQueryEnumerator<MetaDataComponent>();
-            while (query.MoveNext(out _, out var meta))
-            {
-                if (meta.EntityPrototype?.ID == DropletPrototype)
-                    count++;
-            }
+            var particles = CEntMan.System<ParticleSystem>();
+            count = particles.GetEmitters().Count(emitter => emitter.Proto.ID == DropletDrop || emitter.Proto.ID == DropletDot);
         });
 
         return count;
+    }
+
+    private async Task AdvanceParticles(float seconds)
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var particles = CEntMan.System<ParticleSystem>();
+            var remaining = seconds;
+            while (remaining > 0f)
+            {
+                var dt = MathF.Min(remaining, 1f / 60f);
+                particles.FrameUpdate(dt);
+                remaining -= dt;
+            }
+        });
     }
 
     private async Task<int> CountServerDroplets()
@@ -192,7 +208,7 @@ public sealed class WetnessDropletsTest : GameTest
             var query = SEntMan.EntityQueryEnumerator<MetaDataComponent>();
             while (query.MoveNext(out _, out var meta))
             {
-                if (meta.EntityPrototype?.ID == DropletPrototype)
+                if (meta.EntityPrototype?.ID == "EffectDroplet")
                     count++;
             }
         });
@@ -205,11 +221,13 @@ public sealed class WetnessDropletsTest : GameTest
         var colors = new List<Color>();
         await Client.WaitAssertion(() =>
         {
-            var query = CEntMan.EntityQueryEnumerator<SpriteComponent, MetaDataComponent>();
-            while (query.MoveNext(out _, out var sprite, out var meta))
+            var particles = CEntMan.System<ParticleSystem>();
+            foreach (var emitter in particles.GetEmitters())
             {
-                if (meta.EntityPrototype?.ID == DropletPrototype)
-                    colors.Add(sprite.Color);
+                if (emitter.Proto.ID != DropletDrop && emitter.Proto.ID != DropletDot)
+                    continue;
+                if (emitter.ColorOverride is { } color)
+                    colors.Add(color);
             }
         });
 

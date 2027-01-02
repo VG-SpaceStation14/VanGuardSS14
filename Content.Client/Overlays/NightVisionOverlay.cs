@@ -14,8 +14,11 @@ public sealed partial class NightVisionOverlay : Overlay
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private IConfigurationManager _configManager = default!;
 
-    private static readonly ProtoId<ShaderPrototype> Shader = "NightVision";
-    private readonly ShaderInstance _nightVisionShader;
+    // VG-Tweak Start
+    private static readonly ProtoId<ShaderPrototype> DefaultShader = "FutureNightVision";
+    private ProtoId<ShaderPrototype> _shaderId = DefaultShader;
+    private ShaderInstance _nightVisionShader;
+    // VG-Tweak End
 
     public Color OverlayColor { get; private set; } = Color.White;
     public Color LightingColor { get; private set; } = Color.White;
@@ -30,7 +33,9 @@ public sealed partial class NightVisionOverlay : Overlay
     public NightVisionOverlay()
     {
         IoCManager.InjectDependencies(this);
-        _nightVisionShader = _prototypeManager.Index(Shader).InstanceUnique();
+        // VG-Tweak Start
+        _nightVisionShader = _prototypeManager.Index(DefaultShader).InstanceUnique();
+        // VG-Tweak End
         _configManager.OnValueChanged(CCVars.DisableNightVisionNoise, OnNightVisionNoiseChanged, invokeImmediately: true);
     }
 
@@ -38,6 +43,18 @@ public sealed partial class NightVisionOverlay : Overlay
     {
         DisableNoise = toggle;
     }
+
+    // VG-Tweak Start
+    public void SetShader(string shader)
+    {
+        var id = new ProtoId<ShaderPrototype>(shader);
+        if (id == _shaderId)
+            return;
+
+        _shaderId = id;
+        _nightVisionShader = _prototypeManager.Index(id).InstanceUnique();
+    }
+    // VG-Tweak End
 
     public void SetParameters(Color overlayColor, Color lightingColor, float noiseAmount, float noiseMultiplier)
     {
@@ -58,8 +75,9 @@ public sealed partial class NightVisionOverlay : Overlay
         if (isSpace)
         {
             _nightVisionShader.SetParameter("SCREEN_TEXTURE", ScreenTexture);
-            _nightVisionShader.SetParameter("noise_amount", !DisableNoise ? NoiseAmount : 0);
-            _nightVisionShader.SetParameter("noise_multiplier", !DisableNoise ? NoiseMultiplier : 0);
+            // VG-Tweak Start
+            // VanGuard uses clean future optics shaders without tube noise.
+            // VG-Tweak End
             handle.UseShader(_nightVisionShader);
         }
 

@@ -461,6 +461,11 @@
 - type: Tag # Exists on diagonal walls and windows
   id: Diagonal # Used by TileWallsCommand and FixRotationsCommand
 
+# VG-Tweak Start: directional windows are excluded from wall soot.
+- type: Tag
+  id: DirectionalWindow
+# VG-Tweak End
+
 - type: Tag
   id: Diamond # CargoBounty: BountySalvageDiamond
 
@@ -633,6 +638,12 @@
 
 - type: Tag
   id: Fruit # SpecialDigestible: OrganReptilianStomach. CargoBounty: BountyFruit. StorageWhitelist: BorgModuleCooking
+
+
+# VG-Tweak Start
+- type: Tag
+  id: FullEyeCovering # Modular HUD requirement for full eye-covering modules.
+# VG-Tweak End
 
 ## G ##
 
@@ -1018,6 +1029,15 @@
 - type: Tag
   id: Mushroom  # ConstructionGraph: Soil
 
+
+# VG-Tweak Start
+- type: Tag
+  id: ModularHudGoggles # Modular HUD module requirement for goggle-type frames.
+
+- type: Tag
+  id: ModularHudSingleEye # Modular HUD module requirement blacklist for single-eye frames.
+# VG-Tweak End
+
 ## N ##
 
 - type: Tag
@@ -1386,6 +1406,9 @@
   id: SpreaderIgnore # Used by SpreaderSystem to block spreading in a direction when a tagged airtight entity is on the same tile.
 
 - type: Tag
+  id: Stairs # Marks stairs so buckled/moving riders get a camera shake.
+
+- type: Tag
   id: StationAi # Storage whitelist: AiHolder
 
 - type: Tag
@@ -1541,6 +1564,11 @@
   id: VoiceTrigger # ConstructionGraph: Vim
 
 ## W ##
+
+# VG-Tweak Start: wall soot, wallmount construction and navmap use this tag.
+- type: Tag
+  id: Wall # Tagged entity is a wall.
+# VG-Tweak End
 
 - type: Tag
   id: WallmountGeneratorAPUElectronics # ConstructionGraph: WallmountGenerator

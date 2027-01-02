@@ -1,38 +1,52 @@
 - type: entity
-  id: EffectSpark
+  id: ESEffectSparks
   name: sparks
-  categories: [ HideSpawnMenu ]
   components:
-  - type: TimedDespawn
-    lifetime: 1
   - type: Sprite
+    sprite: _VanGuard/Effects/es_sparks.rsi
+    layers:
+    - state: sparks
+      shader: unshaded
     drawdepth: Effects
     noRot: true
-    layers:
-      - shader: unshaded
-        sprite: _VanGuard/Effects/sparks.rsi
-        state: sparks
+    loop: false
+  - type: Appearance
+  - type: Physics
+    bodyType: Dynamic
+    bodyStatus: InAir
+    sleepingAllowed: false
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.45 # Starlight, don't clip through walls
+        hard: true
+        restitution: 0.0
+        density: 100
+        mask:
+        - Impassable
+  - type: TimedDespawn
+    lifetime: 1.1
+  - type: EmitSoundOnSpawn
+    positional: true
+    sound:
+      collection: sparks
+      params:
+        variation: 0.250
   - type: AnimationPlayer
   - type: PointLight
-    enabled: true
     radius: 2
-    energy: 4
+    energy: 2
+    falloff: 6
     color: "#FAA019"
     netsync: false
   - type: LightFade
-    duration: 0.7
-  - type: Physics
-    bodyStatus: InAir
-    bodyType: Dynamic
-    linearDamping: 0
-    angularDamping: 0
-  - type: Fixtures
-    fixtures:
-      projectile:
-        shape:
-          !type:PhysShapeCircle
-          radius: 0.3
-        hard: false
+    duration: 0.8
+  - type: IgnitionSource
+    ignited: true
+  - type: IgniteOnCollide
+    fixtureId: fix1
   - type: Tag
     tags:
-      - HideContextMenu
+    - HideContextMenu

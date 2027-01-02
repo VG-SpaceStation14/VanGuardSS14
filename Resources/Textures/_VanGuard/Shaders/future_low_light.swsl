@@ -1,0 +1,14 @@
+// VanGuard clean-room low-light sensitivity for species eyes.
+// Only lifts shadow detail; it does not tint, glow, or add a light source.
+uniform sampler2D SCREEN_TEXTURE;
+uniform highp float LowLightBoost;
+uniform highp float LowLightThreshold;
+
+void fragment()
+{
+    highp vec4 color = zTextureSpec(SCREEN_TEXTURE, UV);
+    highp float luminance = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+    highp float shadow = 1.0 - smoothstep(0.0, LowLightThreshold, luminance);
+    color.rgb *= 1.0 + LowLightBoost * shadow;
+    COLOR = color;
+}

@@ -1,0 +1,14 @@
+# Copyright (c) 2024-2026 Starlight
+# Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+
+- type: entity
+  parent: BaseGameRule
+  id: NightShift
+  components:
+  - type: StationEvent
+    occursDuringRoundEnd: false
+    weight: 20
+    duration: 1200
+    maxDuration: 1800
+    maxOccurrences: 1
+  - type: NightShiftRule

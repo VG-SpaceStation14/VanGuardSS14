@@ -85,6 +85,7 @@
   id: MobIpc
   name: Urist McHands
   components:
+  - type: GlitchOnIonStorm
   - type: Damageable
     damageModifierSet: Ipc
   - type: Injurable

@@ -1,4 +1,5 @@
 using Robust.Shared.GameStates;
+using Content.Shared._VanGuard.Particles;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._VanGuard.Tools;
@@ -10,5 +11,5 @@ namespace Content.Shared._VanGuard.Tools;
 public sealed partial class WeldingSparksComponent : Component
 {
     [DataField]
-    public EntProtoId EffectPrototype = "EffectWeldingSparks";
+    public ProtoId<ParticleEffectPrototype> EffectPrototype = "VgWeldingSparks";
 }

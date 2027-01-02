@@ -169,16 +169,18 @@
     - HamsterWearable
     - WhitelistChameleon
 
+# VG-Tweak Start
 - type: entity
-  parent: [BaseCorvaxContraband433DepartmentsCommandSecurity, ClothingEyesSunglassesBase, ShowSecurityIcons, BaseSecurityContraband] # Corvax-Contraband
+  parent: [BaseCorvaxContraband433DepartmentsCommandSecurity, ClothingEyesModularHudSunglasses, BaseSecurityContraband] # Corvax-Contraband / modular HUD
   id: ClothingEyesGlassesSecurity
   name: security glasses
   description: Upgraded sunglasses that provide flash immunity and a security HUD.
   components:
-  - type: Sprite
-    sprite: Clothing/Eyes/Glasses/secglasses.rsi
-  - type: Clothing
-    sprite: Clothing/Eyes/Glasses/secglasses.rsi
+  - type: EntityTableContainerFill
+    containers:
+      modular-hud-modules: !type:AllSelector
+        children:
+        - id: HudModuleShowSecurityIcons
   - type: Construction
     graph: GlassesSecHUD
     node: glassesSec
@@ -192,23 +194,26 @@
     - Security
     - Antagonists
 
+# VG-Tweak End
+# VG-Tweak Start
 - type: entity
-  parent: [BaseCorvaxContraband433DepartmentsCommandSecurity, ClothingEyesSunglassesBase, BaseCommandContraband]  # Corvax-Contraband
+  parent: [BaseCorvaxContraband433DepartmentsCommandSecurity, ClothingEyesModularHudSunglasses, BaseCommandContraband]  # Corvax-Contraband / modular HUD
   id: ClothingEyesGlassesCommand
   name: administration glasses
   description: Upgraded sunglasses that provide flash immunity and show ID card status.
   components:
-  - type: Sprite
-    sprite: Clothing/Eyes/Glasses/commandglasses.rsi
-  - type: Clothing
-    sprite: Clothing/Eyes/Glasses/commandglasses.rsi
+  - type: EntityTableContainerFill
+    containers:
+      modular-hud-modules: !type:AllSelector
+        children:
+        - id: HudModuleShowJobIcons
   - type: Tag
     tags:
     - HamsterWearable
     - PetWearable
     - WhitelistChameleon
-  - type: ShowJobIcons
 
+# VG-Tweak End
 - type: entity
   parent: ClothingEyesSunglassesBase
   id: ClothingEyesGlassesMercenary
@@ -221,6 +226,7 @@
     sprite: Clothing/Eyes/Glasses/mercglasses.rsi
 
 #Make a scanner category when these actually function and we get the trayson
+# VG-Tweak Start
 - type: entity
   parent: ClothingEyesBase
   id: ClothingEyesGlassesThermal
@@ -238,19 +244,25 @@
   - type: GroupExamine
   - type: IdentityBlocker
     coverage: EYES
-  - type: ThermalSight
+  - type: ThermalVisionGear
+    soundOn:
+      path: /Audio/_VanGuard/Items/Vision/optics_on.ogg
+    soundOff:
+      path: /Audio/_VanGuard/Items/Vision/optics_off.ogg
 
+# VG-Tweak End
+# VG-Tweak Start
 - type: entity
-  parent: [BaseCorvaxContraband431DepartmentsMedical, ClothingEyesBase] # Corvax-Contraband
+  parent: [BaseCorvaxContraband431DepartmentsMedical, ClothingEyesModularHudGoggles] # Corvax-Contraband / modular HUD
   id: ClothingEyesGlassesChemical
   name: chemical analysis goggles
   description: Goggles that can scan the chemical composition of a solution.
   components:
-    - type: Sprite
-      sprite: Clothing/Eyes/Glasses/science.rsi
-    - type: Clothing
-      sprite: Clothing/Eyes/Glasses/science.rsi
-    - type: SolutionScanner
+    - type: EntityTableContainerFill
+      containers:
+        modular-hud-modules: !type:AllSelector
+          children:
+          - id: HudModuleSolutionScanner
     - type: IdentityBlocker
       coverage: EYES
     - type: Tag
@@ -258,6 +270,7 @@
       - PetWearable
       - WhitelistChameleon
 
+# VG-Tweak End
 - type: entity
   parent: [ClothingEyesBase, BaseHighlyIllegalContraband]
   id: ClothingEyesVisorNinja
@@ -270,18 +283,21 @@
     sprite: Clothing/Eyes/Glasses/ninjavisor.rsi
   - type: FlashImmunity
 
+# VG-Tweak Start
 - type: entity
-  parent: [ClothingEyesSunglassesBase, ShowSecurityIcons, BaseSecurityContraband]
+  parent: [ClothingEyesModularHudSunglasses, BaseSecurityContraband]
   id: ClothingEyesGlassesNoir
   name: noir-tech glasses
   description: A pair of glasses that simulate what the world looked like before the invention of color.
   components:
-  - type: Sprite
-    sprite: Clothing/Eyes/Glasses/noir.rsi
-  - type: Clothing
-    sprite: Clothing/Eyes/Glasses/sunglasses.rsi
-  - type: NoirOverlay
+  - type: EntityTableContainerFill
+    containers:
+      modular-hud-modules: !type:AllSelector
+        children:
+        - id: HudModuleShowSecurityIcons
+        - id: HudModuleNoirOverlay
   - type: Tag
     tags:
     - HamsterWearable
     - WhitelistChameleon
+# VG-Tweak End

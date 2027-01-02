@@ -9,6 +9,7 @@
   - type: LanguageSpeaker
     languages:
       Dragon: Speak
+  - type: ThermalVision
   - type: Bloodstream
     bloodReferenceSolution:
       reagents:

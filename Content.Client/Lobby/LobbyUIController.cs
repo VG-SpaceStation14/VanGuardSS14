@@ -245,15 +245,10 @@ public sealed partial class LobbyUIController : UIController, IOnStateEntered<Lo
         if (!_preferencesManager.ServerDataLoaded)
             return;
 
-        _preferencesManager.CreateCharacter(HumanoidCharacterProfile.Random());
-
-        var characters = _preferencesManager.Preferences?.Characters;
-        if (characters != null && characters.Count > 0)
-        {
-            int maxSlot = characters.Keys.Max();
-            _preferencesManager.SelectCharacter(maxSlot);
-        }
-
+        // VG-Tweak Start
+        var slot = _preferencesManager.CreateCharacter(HumanoidCharacterProfile.Random());
+        _preferencesManager.SelectCharacter(slot);
+        // VG-Tweak End
         OpenCharacterSetup();
     }
 

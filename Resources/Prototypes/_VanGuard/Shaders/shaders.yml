@@ -1,9 +1,4 @@
 - type: shader
-  id: LightingOverlay
-  kind: source
-  path: "/Textures/_VanGuard/Shaders/glow.swsl"
-
-- type: shader
   id: Stain
   kind: source
   path: "/Textures/_VanGuard/Shaders/stain.swsl"
@@ -48,3 +43,206 @@
     ref: 2
     op: Keep
     func: Equal
+
+- type: shader
+  id: ThermalVisionScreenShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/thermal-screen.swsl"
+  params:
+    ThermalBoost: 1.5
+    ThermalIntensity: 1
+    ThermalAlpha: 1
+
+- type: shader
+  id: ThermalVisionScreenShaderHalfAlpha
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/thermal-screen.swsl"
+  params:
+    ThermalBoost: 1.5
+    ThermalIntensity: 1
+    ThermalAlpha: 0.5
+
+- type: shader
+  id: BrightnessShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/brightness.swsl"
+  params:
+    brightness: 1.5
+
+- type: shader
+  id: TacticalVisorPhosphor
+  kind: source
+  path: /Textures/_VanGuard/Shaders/tactical_visor.swsl
+
+- type: shader
+  id: TacticalVisorSquadOutline
+  kind: source
+  path: /Textures/_VanGuard/Shaders/tactical_visor_outline.swsl
+  params:
+    outline_color: "#FFFFFF"
+
+- type: shader
+  id: CP14BlueNoir
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/blue_noir.swsl"
+
+- type: shader
+  id: XenoShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/xeno.swsl"
+  params:
+    ShiftIntensity: 1.0
+
+- type: shader
+  id: CycloriteShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/cyclorite.swsl"
+  params:
+    ShiftIntensity: 1.0
+
+- type: shader
+  id: GlitchingEffect
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/glitching_effect.swsl"
+  params:
+    sortPower: 0.03
+    threshold: 0.005
+    maxSteps: 30
+    waveFrequency: 5.0
+    waveSpeed: 4.0
+    waveAmplitude: 0.001
+    vignettePower: 1.3
+    vignetteFalloff: 1.5
+
+- type: shader
+  id: ExplosionFire
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/explosion_fire.swsl"
+
+- type: shader
+  id: SmokeCloud
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/smoke_cloud.swsl"
+
+- type: shader
+  id: ExplosionSoot
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/soot.swsl"
+
+- type: shader
+  id: ChemicalFoam
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/chemical_foam.swsl"
+
+- type: shader
+  id: NullSpaceShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/nullspace.swsl"
+
+- type: shader
+  id: CyberspaceFloor
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/cyberspace.swsl"
+  params:
+    spacing: 0.2
+    dotRad: 0.02
+    maxHeight: 0.09
+    baseStretch: 0.0
+    colorLow: 0.25, 0.02, 0.01
+    colorHigh: 0.7, 0.02, 0.01
+
+- type: shader
+  id: CyberspaceWall
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/cyberspace.swsl"
+  params:
+    spacing: 0.2
+    dotRad: 0.025
+    maxHeight: 0.3
+    baseStretch: 1.3
+    colorLow: 0.3, 0.02, 0.04
+    colorHigh: 0.8, 0.08, 0.15
+
+- type: shader
+  id: CyberspaceDoor
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/cyberspace.swsl"
+  params:
+    spacing: 0.2
+    dotRad: 0.025
+    maxHeight: 0.2
+    baseStretch: 1.1
+    colorLow: 0.02, 0.15, 0.3
+    colorHigh: 0.05, 0.3, 0.7
+
+- type: shader
+  id: GunHeat
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gun_heat.swsl"
+  params:
+    heat: 0
+
+- type: shader
+  id: GunHeatInhand
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gun_heat_inhand.swsl"
+  params:
+    heat: 0
+    displaced: 0
+
+- type: shader
+  id: GunHeatInhandDisplaced
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gun_heat_inhand.swsl"
+  params:
+    heat: 0
+    displaced: 1
+    displacementSize: 127
+
+- type: shader
+  id: GunHeatInhandDisplacedStencil
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gun_heat_inhand.swsl"
+  stencil:
+    ref: 1
+    op: Keep
+    func: NotEqual
+  params:
+    heat: 0
+    displaced: 1
+    displacementSize: 127
+
+- type: shader
+  id: FutureNightVision
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/future_night_vision.swsl"
+  params:
+    NightVisionBoost: 0.8
+    NightVisionThreshold: 0.35
+    BlueTintIntensity: 0.45
+
+- type: shader
+  id: FutureLowLight
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/future_low_light.swsl"
+  params:
+    LowLightBoost: 0.45
+    LowLightThreshold: 0.30
+
+- type: shader
+  id: FutureThermalVisionScreenShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/future_thermal.swsl"
+  params:
+    ThermalBoost: 1.5
+    ThermalIntensity: 1
+    ThermalAlpha: 1
+
+- type: shader
+  id: FutureThermalVisionScreenShaderHalfAlpha
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/future_thermal.swsl"
+  params:
+    ThermalBoost: 1.5
+    ThermalIntensity: 1
+    ThermalAlpha: 0.5

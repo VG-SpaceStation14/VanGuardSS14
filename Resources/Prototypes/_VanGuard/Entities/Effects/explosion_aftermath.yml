@@ -1,0 +1,13 @@
+- type: entity
+  id: ExplosionSmoke
+  name: smoke
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Transform
+    anchored: true
+  - type: SmokeCloud
+  - type: TimedDespawn
+    lifetime: 10
+  - type: Tag
+    tags:
+    - HideContextMenu

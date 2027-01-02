@@ -3,6 +3,9 @@
   parent: [ ClosetBase, StructureHealthContainerWeak ]
   id: LockerBase
   components:
+  # VG-Tweak Start
+  - type: ESSparkOnHit
+  # VG-Tweak End
   - type: AccessReader
   - type: Lock
   - type: LockVisuals

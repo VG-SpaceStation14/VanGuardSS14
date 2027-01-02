@@ -1,9 +1,11 @@
 using Content.Server.Silicons.Laws;
+using Content.Server._VanGuard.VFX;
 using Content.Server.StationEvents.Components;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.Silicons.Laws.Components;
 using Content.Shared.Station.Components;
 using Content.Shared.StationEvents.Events;
+using Content.Shared._VanGuard.VFX;
 
 namespace Content.Server.StationEvents.Events;
 
@@ -14,6 +16,7 @@ namespace Content.Server.StationEvents.Events;
 public sealed partial class IonStormRule : StationEventSystem<IonStormRuleComponent>
 {
     [Dependency] private IonStormSystem _ionStorm = default!;
+    [Dependency] private GlitchingSystem _glitching = default!;
 
     protected override void Started(Entity<IonStormRuleComponent, GameRuleComponent> ent, ref GameRuleStartedEvent args)
     {
@@ -30,6 +33,15 @@ public sealed partial class IonStormRule : StationEventSystem<IonStormRuleCompon
                 continue;
 
             _ionStorm.IonStormTarget((borgUid, lawBound, target));
+        }
+
+        var glitchQuery = EntityQueryEnumerator<GlitchOnIonStormComponent, TransformComponent>();
+        while (glitchQuery.MoveNext(out var uid, out var glitch, out var xform))
+        {
+            if (CompOrNull<StationMemberComponent>(xform.GridUid)?.Station != chosenStation.Value.Owner)
+                continue;
+
+            _glitching.TriggerIonStorm((uid, glitch));
         }
     }
 }

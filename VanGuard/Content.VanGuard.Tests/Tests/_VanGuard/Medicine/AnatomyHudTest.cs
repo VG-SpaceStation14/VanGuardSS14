@@ -1,13 +1,19 @@
 #nullable enable
+using System.Linq;
 using Content.Client._VanGuard.Medicine.Anatomy;
 using Content.Client.UserInterface.Screens;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server.Mind;
+using Content.Shared.CombatMode;
 using Content.Shared.CCVar;
+using Content.Shared.Preferences;
+using Content.Shared.Humanoid;
+using Content.Shared.Humanoid.Prototypes;
 using Content.Shared._VanGuard.Medicine.Targeting;
 using Robust.Client.UserInterface;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._VanGuard.Medicine;
 
@@ -113,6 +119,82 @@ public sealed class AnatomyHudTest : GameTest
                 "returning to the body must restore the targeting component");
         });
         await Client.WaitAssertion(AssertHudShown);
+    }
+
+
+
+    [Test]
+    public async Task TargetingIsRestoredWhenCombatModeStartsAfterMind()
+    {
+        var map = await Pair.CreateTestMap();
+        await RunTicksSync(15);
+
+        EntityUid mob = default;
+        await Server.WaitPost(() =>
+        {
+            mob = SSpawnAtPosition("MobHuman", map.GridCoords);
+            SEntMan.RemoveComponent<CombatModeComponent>(mob);
+        });
+        await Server.WaitPost(() => Server.System<MindSystem>().ControlMob(ServerSession!.UserId, mob));
+        await RunTicksSync(20);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.HasComponent<TargetingComponent>(mob), Is.False,
+                "without combat mode there should be no targeting component yet"));
+
+        await Server.WaitPost(() => SEntMan.EnsureComponent<CombatModeComponent>(mob));
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.HasComponent<TargetingComponent>(mob), Is.True,
+                "starting combat mode after the mind was attached must restore targeting"));
+    }
+
+    [Test]
+    public async Task WingAndTailZonesAreSelectableForTheirSpecies()
+    {
+        var map = await Pair.CreateTestMap();
+        await RunTicksSync(15);
+
+        // Humans have no organ, but the old VG selector still allows aiming at a wing/tail
+        // zone; damage then falls back through the part's parent (torso).
+        await Client.WaitAssertion(() =>
+        {
+            var target = GetTargeting();
+            Assert.That(target.Zones.Any(z => z.Part == "Tail" && z.Enabled), Is.True,
+                "the tail zone should remain selectable even without a tail organ");
+            Assert.That(target.Zones.Any(z => z.Part == "Wing" && z.Enabled), Is.True,
+                "the wing zone should remain selectable even without a wing organ");
+        });
+
+        EntityUid moth = default;
+        EntityUid vulp = default;
+        await Server.WaitPost(() =>
+        {
+            moth = SSpawnAtPosition("MobMoth", map.GridCoords);
+            vulp = SSpawnAtPosition("MobVulpkanin", map.GridCoords);
+            var profiles = Server.System<HumanoidProfileSystem>();
+            profiles.ApplyProfileTo(moth,
+                HumanoidCharacterProfile.DefaultWithSpecies(new ProtoId<SpeciesPrototype>("Moth"), Sex.Unsexed));
+            profiles.ApplyProfileTo(vulp,
+                HumanoidCharacterProfile.DefaultWithSpecies(new ProtoId<SpeciesPrototype>("Vulpkanin"), Sex.Unsexed));
+        });
+
+        await Server.WaitPost(() => Server.System<MindSystem>().ControlMob(ServerSession!.UserId, moth));
+        await RunTicksSync(20);
+        await Client.WaitAssertion(() =>
+        {
+            var target = GetTargeting();
+            Assert.That(target.Zones.Any(z => z.Part == "Wing" && z.Enabled), Is.True,
+                "a moth's wings must be present and selectable in the targeting doll");
+        });
+
+        await Server.WaitPost(() => Server.System<MindSystem>().ControlMob(ServerSession!.UserId, vulp));
+        await RunTicksSync(20);
+        await Client.WaitAssertion(() =>
+        {
+            var target = GetTargeting();
+            Assert.That(target.Zones.Any(z => z.Part == "Tail" && z.Enabled), Is.True,
+                "a vulpkanin's tail must be present and selectable in the targeting doll");
+        });
     }
 
     private void AssertHudShown()

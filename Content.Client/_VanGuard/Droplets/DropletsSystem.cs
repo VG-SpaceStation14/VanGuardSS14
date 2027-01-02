@@ -1,17 +1,16 @@
 using System.Numerics;
+using Content.Client._VanGuard.Particles;
+using Content.Shared._VanGuard.Particles;
 using Content.Shared._VanGuard.Medicine.Anatomy;
 using Content.Shared._VanGuard.Wetness;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.Reagent;
-using Robust.Client.Animations;
 using Robust.Client.GameObjects;
-using Robust.Shared.Animations;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
-using Robust.Shared.Spawners;
 using Robust.Shared.Timing;
 
 namespace Content.Client._VanGuard.Droplets;
@@ -33,8 +32,8 @@ namespace Content.Client._VanGuard.Droplets;
 /// </remarks>
 public sealed partial class DropletsSystem : EntitySystem
 {
-    private const string DropletPrototype = "EffectDroplet";
-    private const string AnimationTrack = "vanguard-droplets";
+    private static readonly ProtoId<ParticleEffectPrototype> DropletDrop = "VgDropletDrop";
+    private static readonly ProtoId<ParticleEffectPrototype> DropletDot = "VgDropletDot";
 
     /// <summary>
     /// Colour of the reference water droplets.
@@ -70,7 +69,7 @@ public sealed partial class DropletsSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private SpriteSystem _sprite = default!;
-    [Dependency] private AnimationPlayerSystem _animation = default!;
+    [Dependency] private ParticleSystem _particles = default!;
     [Dependency] private IRobustRandom _random = default!;
 
     private readonly Dictionary<EntityUid, TimeSpan> _nextBloodDroplet = new();
@@ -90,7 +89,8 @@ public sealed partial class DropletsSystem : EntitySystem
         if (!_timing.IsFirstTimePredicted)
             return;
 
-        if (!ProtoMan.HasIndex<EntityPrototype>(DropletPrototype))
+        if (!ProtoMan.HasIndex<ParticleEffectPrototype>(DropletDrop)
+            || !ProtoMan.HasIndex<ParticleEffectPrototype>(DropletDot))
             return;
 
         var now = _timing.CurTime;
@@ -237,8 +237,6 @@ public sealed partial class DropletsSystem : EntitySystem
         if (bounds.Width <= 0f || bounds.Height <= 0f)
             return;
 
-        var lifetime = _random.NextFloat(0.75f, 1.05f);
-
         // Keep droplets away from the very edge of the sprite box: the corners of the bounding box
         // are usually empty for humanoid silhouettes.
         var inset = bounds.Size * 0.22f;
@@ -256,62 +254,8 @@ public sealed partial class DropletsSystem : EntitySystem
                 _random.NextFloat(-0.04f, 0.04f) * bounds.Height);
         }
 
-        var drift = _random.NextFloat(-0.06f, 0.06f);
-        var fall = _random.NextFloat(0.45f, 0.75f);
-
-        // Three offset keyframes approximate gravity with linear interpolation.
-        var start = Vector2.Zero;
-        var mid = new Vector2(drift * 0.5f, -fall * 0.25f);
-        var end = new Vector2(drift, -fall);
-
-        var dropletPosition = new MapCoordinates(coordinates.Position + spawn, coordinates.MapId);
-        var droplet = Spawn(DropletPrototype, dropletPosition);
-        if (!TryComp<SpriteComponent>(droplet, out var sprite))
-            return;
-
-        _sprite.LayerSetRsiState((droplet, sprite), 0, _random.Prob(0.5f) ? "drop" : "dot");
-
-        var scale = _random.NextFloat(0.9f, 1.1f);
-        _sprite.SetScale((droplet, sprite), new Vector2(scale, scale));
-
-        EnsureComp<TimedDespawnComponent>(droplet).Lifetime = lifetime;
-
-        var startColor = color.WithAlpha(0.85f);
-        var endColor = color.WithAlpha(0f);
-
-        var animation = new Robust.Client.Animations.Animation
-        {
-            Length = TimeSpan.FromSeconds(lifetime),
-            AnimationTracks =
-            {
-                new AnimationTrackComponentProperty
-                {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Offset),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new AnimationTrackProperty.KeyFrame(start, 0f),
-                        new AnimationTrackProperty.KeyFrame(mid, lifetime * 0.5f),
-                        new AnimationTrackProperty.KeyFrame(end, lifetime * 0.5f),
-                    },
-                },
-                new AnimationTrackComponentProperty
-                {
-                    ComponentType = typeof(SpriteComponent),
-                    Property = nameof(SpriteComponent.Color),
-                    InterpolationMode = AnimationInterpolationMode.Linear,
-                    KeyFrames =
-                    {
-                        new AnimationTrackProperty.KeyFrame(startColor, 0f),
-                        new AnimationTrackProperty.KeyFrame(startColor, lifetime * 0.45f),
-                        new AnimationTrackProperty.KeyFrame(endColor, lifetime * 0.55f),
-                    },
-                },
-            },
-        };
-
-        _animation.Play(droplet, animation, AnimationTrack);
+        var effect = _random.Prob(0.5f) ? DropletDrop : DropletDot;
+        _particles.CreateParticle(effect, new MapCoordinates(coordinates.Position + spawn, coordinates.MapId), color);
     }
 
     private void OnBloodstreamShutdown(Entity<BloodstreamComponent> ent, ref ComponentShutdown args)

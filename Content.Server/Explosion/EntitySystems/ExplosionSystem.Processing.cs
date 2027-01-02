@@ -131,9 +131,11 @@ public sealed partial class ExplosionSystem
             // has the explosion finished processing?
             if (_activeExplosion.FinishedProcessing)
             {
-                var comp = EnsureComp<TimedDespawnComponent>(_activeExplosion.VisualEnt);
+                var visualEnt = _activeExplosion.VisualEnt;
+                var comp = EnsureComp<TimedDespawnComponent>(visualEnt);
                 comp.Lifetime = _cfg.GetCVar(CCVars.ExplosionPersistence);
-                _appearance.SetData(_activeExplosion.VisualEnt, ExplosionAppearanceData.Progress, int.MaxValue);
+                _appearance.SetData(visualEnt, ExplosionAppearanceData.Progress, int.MaxValue);
+                _aftermath.OnExplosionFinished(visualEnt);
                 _activeExplosion = null;
             }
 #if EXCEPTION_TOLERANCE

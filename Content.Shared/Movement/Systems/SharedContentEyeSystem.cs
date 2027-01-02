@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Shared.Administration;
 using Content.Shared.Administration.Managers;
 using Content.Shared.Camera;
+using Content.Shared._VanGuard.Camera;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Input;
 using Content.Shared.Movement.Components;
@@ -158,6 +159,26 @@ public abstract partial class SharedContentEyeSystem : EntitySystem
         RaiseLocalEvent(eye, ref evRelayed);
 
         _eye.SetOffset(eye, ev.Offset + evRelayed.Offset, eye);
+    }
+
+    public void UpdateEyeRotation(Entity<EyeComponent> eye)
+    {
+        var baseAngle = Angle.Zero;
+        if (TryComp<ContentEyeComponent>(eye, out var contentEye))
+            baseAngle = contentEye.BaseRotation;
+
+        var ev = new GetEyeRotationEvent();
+        RaiseLocalEvent(eye, ref ev);
+
+        _eye.SetRotation(eye, baseAngle + ev.Rotation, eye);
+    }
+
+    public void SetBaseRotation(EntityUid uid, Angle rotation, ContentEyeComponent? contentEye = null)
+    {
+        if (!Resolve(uid, ref contentEye, false))
+            return;
+
+        contentEye.BaseRotation = rotation;
     }
 
     public void UpdatePvsScale(EntityUid uid, ContentEyeComponent? contentEye = null, EyeComponent? eye = null)

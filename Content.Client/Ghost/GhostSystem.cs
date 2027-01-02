@@ -3,8 +3,6 @@ using Content.Shared.Actions;
 using Content.Shared.Chat;
 using Content.Shared.Ghost.Components;
 using Content.Shared.Ghost.Systems;
-using Content.Shared.NightVision;
-using Content.Shared.Overlays;
 using Robust.Client.Console;
 using Robust.Client.GameObjects;
 using Robust.Client.Player;
@@ -19,10 +17,6 @@ namespace Content.Client.Ghost
         [Dependency] private SharedActionsSystem _actions = default!;
         [Dependency] private ContentEyeSystem _contentEye = default!;
         [Dependency] private SpriteSystem _sprite = default!;
-        [Dependency] private SharedNightVisionSystem _nv = default!;
-
-        [Dependency] private EntityQuery<NightVisionComponent> _nightVisionQuery;
-
         public int AvailableGhostRoleCount { get; private set; }
 
         public GhostVisibilityMode GhostVisibility { get; private set; } = GhostVisibilityMode.ShowAllGhosts;
@@ -44,10 +38,16 @@ namespace Content.Client.Ghost
             _sprite.SetVisible(uid, GetGhostVisible(uid, GhostVisibility));
         }
 
+        // VG-Tweak Start: StarLight half-bright ghost lighting cycle.
         [SubscribeLocalEvent]
         private void OnToggleLighting(EntityUid uid, EyeComponent component, ToggleLightingActionEvent args)
         {
             if (args.Handled)
+                return;
+
+            TryComp(uid, out PointLightComponent? light);
+
+            if (TryToggleHalfBright(uid, component, light, args))
                 return;
 
             if (!component.DrawLight)
@@ -56,21 +56,22 @@ namespace Content.Client.Ghost
                 Popup.PopupEntity(Loc.GetString("ghost-gui-toggle-lighting-manager-popup-normal"), args.Performer);
                 _contentEye.RequestEye(component.DrawFov, true);
             }
-            else if (_nightVisionQuery.TryComp(uid, out var nv) && !nv.Enabled)
+            else if (!light?.Enabled ?? false) // skip this option if we have no PointLightComponent
             {
-                Popup.PopupEntity(Loc.GetString("ghost-gui-toggle-lighting-manager-popup-half-bright"), args.Performer);
-                _nv.SetEnabled((uid, nv), true);
+                // enable personal light
+                Popup.PopupEntity(Loc.GetString("ghost-gui-toggle-lighting-manager-popup-personal-light"), args.Performer);
+                _pointLightSystem.SetEnabled(uid, true, light);
             }
             else
             {
                 // fullbright mode
                 Popup.PopupEntity(Loc.GetString("ghost-gui-toggle-lighting-manager-popup-fullbright"), args.Performer);
                 _contentEye.RequestEye(component.DrawFov, false);
-                _nv.SetEnabled((uid, nv), false);
+                _pointLightSystem.SetEnabled(uid, false, light);
             }
-
             args.Handled = true;
         }
+        // VG-Tweak End
 
         [SubscribeLocalEvent]
         private void OnToggleFoV(EntityUid uid, EyeComponent component, ToggleFoVActionEvent args)
@@ -115,6 +116,9 @@ namespace Content.Client.Ghost
             if (uid != _playerManager.LocalEntity)
                 return;
 
+            // VG-Tweak Start: clear the local half-bright light-map overlay.
+            SetHalfBright(false);
+            // VG-Tweak End
             ApplyGhostVisibility(GhostVisibilityMode.HideOtherGhosts);
             PlayerRemoved?.Invoke(component);
         }
@@ -140,6 +144,9 @@ namespace Content.Client.Ghost
         [SubscribeLocalEvent]
         private void OnGhostPlayerDetach(EntityUid uid, GhostComponent component, LocalPlayerDetachedEvent args)
         {
+            // VG-Tweak Start: clear the local half-bright light-map overlay.
+            SetHalfBright(false);
+            // VG-Tweak End
             ApplyGhostVisibility(GhostVisibilityMode.HideOtherGhosts);
             PlayerDetached?.Invoke();
         }

@@ -44,3 +44,12 @@ uplink-clothing-eyes-hud-syndicate-desc = The syndicate's professional head-up d
 
 uplink-backpack-syndicate-name = Syndicate backpack
 uplink-backpack-syndicate-desc = A lightweight expanded backpack with explosion proofing for holding various traitor goods.
+
+uplink-night-vision-name = Night Vision Goggles
+uplink-night-vision-desc = A pair of night vision goggles that amplify low light.
+
+uplink-blue-noir-name = Blue-Noir Goggles
+uplink-blue-noir-desc = A pair of tinted goggles that keep blue hues while draining the rest of the world to grey.
+
+uplink-nullspace-name = Nullspace Goggles
+uplink-nullspace-desc = Goggles that reveal NullSpace and amplify low light.

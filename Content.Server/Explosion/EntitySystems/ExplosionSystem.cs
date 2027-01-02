@@ -2,6 +2,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Server.Administration.Logs;
 using Content.Server.Atmos.Components;
+using Content.Server._VanGuard.Explosion;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Destructible;
 using Content.Server.NodeContainer.EntitySystems;
@@ -9,6 +10,7 @@ using Content.Server.NPC.Pathfinding;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Camera;
+using Content.Shared._VanGuard.Camera;
 using Content.Shared.CCVar;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -47,6 +49,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
     [Dependency] private NodeGroupSystem _nodeGroupSystem = default!;
     [Dependency] private PathfindingSystem _pathfindingSystem = default!;
     [Dependency] private SharedCameraRecoilSystem _recoilSystem = default!;
+    [Dependency] private ScreenshakeSystem _shake = default!;
     [Dependency] private ThrowingSystem _throwingSystem = default!;
     [Dependency] private PvsOverrideSystem _pvsSys = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
@@ -55,6 +58,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
     [Dependency] private FlammableSystem _flammableSystem = default!;
     [Dependency] private DestructibleSystem _destructibleSystem = default!;
     [Dependency] private AtmosphereSystem _atmosphere = default!;
+    [Dependency] private ExplosionAftermathSystem _aftermath = default!;
 
     [Dependency] private EntityQuery<FlammableComponent> _flammableQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
@@ -351,6 +355,17 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
 
         var visualEnt = CreateExplosionVisualEntity(pos, queued.Proto.ID, spaceMatrix, spaceData, gridData.Values, iterationIntensity);
 
+        foreach (var grid in gridData.Values)
+        {
+            _aftermath.OnExplosionSpawned(
+                visualEnt,
+                grid.Grid,
+                grid.TileLists,
+                iterationIntensity,
+                queued.Proto.SmokeAmountMultiplier,
+                queued.Proto.SmokeUntilExplosionFinished);
+        }
+
         // camera shake
         CameraShake(iterationIntensity.Count * 4f, pos, queued.TotalIntensity);
 
@@ -409,6 +424,12 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
     {
         var players = Filter.Empty();
         players.AddInRange(epicenter, range, _playerManager, EntityManager);
+        var shakeParams = new ScreenshakeParameters
+        {
+            Trauma = totalIntensity > 1f ? 0.6f : 0.4f,
+            DecayRate = 0.2f,
+            Frequency = 0.014f,
+        };
 
         foreach (var player in players.Recipients)
         {
@@ -424,7 +445,10 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
             var distance = delta.Length();
             var effect = 5 * MathF.Pow(totalIntensity, 0.5f) * (1 - distance / range);
             if (effect > 0.01f)
+            {
                 _recoilSystem.KickCamera(uid, -delta.Normalized() * effect);
+                _shake.Screenshake(uid, shakeParams, null);
+            }
         }
     }
 }

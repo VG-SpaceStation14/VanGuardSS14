@@ -44,3 +44,12 @@ uplink-clothing-eyes-hud-syndicate-desc = Профессиональный ви�
 
 uplink-backpack-syndicate-name = Рюкзак Синдиката
 uplink-backpack-syndicate-desc = Лёгкий, расширенный, взрывоустойчивый рюкзак для хранения различных предательских штучек.
+
+uplink-night-vision-name = Очки ночного видения
+uplink-night-vision-desc = Пара очков ночного видения, усиливающих слабое освещение.
+
+uplink-blue-noir-name = Сине-нуарные очки
+uplink-blue-noir-desc = Очки с синим фильтром: синие оттенки остаются, остальное становится серым.
+
+uplink-nullspace-name = Очки NullSpace
+uplink-nullspace-desc = Очки, позволяющие заглянуть в NullSpace и усиливающие слабое освещение.

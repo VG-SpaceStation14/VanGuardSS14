@@ -78,6 +78,7 @@
   parent:
   - AppearanceArachnid
   - BaseSpeciesMobOrganic
+  - MobNightVision
   id: MobArachnid
   name: Urist McWebs
   components:

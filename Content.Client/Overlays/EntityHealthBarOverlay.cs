@@ -10,6 +10,9 @@ using Content.Shared.StatusIcon;
 using Content.Shared.StatusIcon.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+// VG-Tweak Start: HUD markers follow the global UI scale.
+using Robust.Client.UserInterface;
+// VG-Tweak End
 using Robust.Shared.Enums;
 using Robust.Shared.Prototypes;
 using static Robust.Shared.Maths.Color;
@@ -55,8 +58,10 @@ public sealed class EntityHealthBarOverlay : Overlay
         var xformQuery = _entManager.GetEntityQuery<TransformComponent>();
         var spriteQuery = _entManager.GetEntityQuery<SpriteComponent>();
 
-        const float scale = 1f;
-        var scaleMatrix = Matrix3Helpers.CreateScale(new Vector2(scale, scale));
+        // VG-Tweak Start: scale HUD health bars with the UI scale.
+        var uiScale = (args.ViewportControl as Control)?.UIScale ?? 1f;
+        var scaleMatrix = Matrix3Helpers.CreateScale(new Vector2(uiScale, uiScale));
+        // VG-Tweak End
         var rotationMatrix = Matrix3Helpers.CreateRotation(-rotation);
         _prototype.Resolve(StatusIcon, out var statusIcon);
 

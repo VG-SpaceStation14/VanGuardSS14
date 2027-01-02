@@ -1,0 +1,11 @@
+- type: entity
+  parent: [ ClothingEyesModularHudGoggles, BaseMajorContraband ]
+  id: ClothingEyesGlassesBlueNoir
+  name: blue-noir goggles
+  description: A pair of tinted goggles that keep blue hues while draining the rest of the world to grey.
+  components:
+  - type: EntityTableContainerFill
+    containers:
+      modular-hud-modules: !type:AllSelector
+        children:
+        - id: HudModuleBlueNoirOverlay

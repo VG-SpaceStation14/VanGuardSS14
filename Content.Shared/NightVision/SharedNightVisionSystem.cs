@@ -3,6 +3,9 @@ using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Overlays;
 using Content.Shared.StatusEffectNew;
+// VG-Tweak Start
+using Robust.Shared.Audio.Systems;
+// VG-Tweak End
 
 namespace Content.Shared.NightVision;
 
@@ -13,6 +16,9 @@ namespace Content.Shared.NightVision;
 public abstract partial class SharedNightVisionSystem : EntitySystem
 {
     [Dependency] private SharedActionsSystem _actions = default!;
+    // VG-Tweak Start
+    [Dependency] private SharedAudioSystem _audio = default!;
+    // VG-Tweak End
 
     [SubscribeLocalEvent]
     private void OnStartup(Entity<NightVisionComponent> ent, ref MapInitEvent args)
@@ -39,7 +45,10 @@ public abstract partial class SharedNightVisionSystem : EntitySystem
     private void OnRemove(Entity<NightVisionComponent> ent, ref ComponentShutdown args)
     {
         if (ent.Comp.RelayOverlay)
+        {
+            _actions.RemoveAction(ent.Comp.ActionEntity);
             return;
+        }
 
         RefreshOverlay(ent);
         _actions.RemoveAction(ent.Owner, ent.Comp.ActionEntity);
@@ -62,6 +71,8 @@ public abstract partial class SharedNightVisionSystem : EntitySystem
             return;
 
         RefreshOverlay(args.EquipTarget);
+        _actions.RemoveAction(ent.Comp.ActionEntity);
+        ent.Comp.ActionEntity = null;
     }
 
     [SubscribeLocalEvent]
@@ -109,6 +120,13 @@ public abstract partial class SharedNightVisionSystem : EntitySystem
 
         ent.Comp.Enabled = enabled;
         Dirty(ent);
+
+        // VG-Tweak Start
+        var sound = enabled ? ent.Comp.SoundOn : ent.Comp.SoundOff;
+        if (sound != null)
+            _audio.PlayPredicted(sound, ent, viewer ?? ent);
+        // VG-Tweak End
+
         RefreshOverlay(viewer ?? ent);
     }
 

@@ -5,6 +5,9 @@
   placement:
     mode: SnapgridCenter
   components:
+  # VG-Tweak Start
+  - type: ESSparkOnHit
+  # VG-Tweak End
   - type: Animateable
   - type: MeleeSound
     soundGroups:

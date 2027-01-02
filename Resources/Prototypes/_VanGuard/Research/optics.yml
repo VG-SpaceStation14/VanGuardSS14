@@ -1,0 +1,57 @@
+# Copyright (c) 2024-2026 Starlight
+# Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+# Modular HUD recipe unlocks adapted from Moffstation (MIT); see Resources/Licenses/Moffstation-MIT.txt.
+
+- type: technology
+  id: AdvancedOptics
+  position: 5, 0
+  name: research-technology-advanced-optics
+  icon:
+    sprite: _VanGuard/Clothing/Eyes/TacticalVisor/v1.rsi
+    state: icon
+  discipline: Arsenal
+  tier: 2
+  cost: 6000
+  recipeUnlocks:
+  - ClothingEyesNightVision
+  - ClothingEyesGlassesBlueNoir
+  - ClothingEyesTacticalVisor
+  - ClothingEyesTacticalVisorV2
+  - TacticalVisorAdministrationCircuitboard
+  # Modular HUD frames and modules share the advanced optics research node.
+  - ClothingEyesModularHudVisor
+  - ClothingEyesModularHudGoggles
+  - ClothingEyesModularHudGlasses
+  - ClothingEyesModularHudSunglasses
+  - ClothingEyesModularHudPatch
+  - HudModuleShowJobIcons
+  - HudModuleShowMindShieldIcons
+  - HudModuleShowCriminalRecordIcons
+  - HudModuleShowContrabandDetails
+  - HudModuleShowMedicalIcons
+  - HudModuleShowInorganicHealthBars
+  - HudModuleSolutionScanner
+  - HudModuleEyeProtection
+  - HudModuleFlashImmunity
+  - HudModuleVisionCorrection
+  - HudModuleShowHungerIcons
+  - HudModuleShowThirstIcons
+  - HudModuleShowSatiationIcons
+  - HudModuleShowSecurityIcons
+  - HudModuleShowSyndicateIcons
+  - HudModuleShowHealthBarsAll
+  - HudModuleNoirOverlay
+  - HudModuleBlueNoirOverlay
+
+- type: technology
+  id: NullSpaceOptics
+  position: 3, 1
+  name: research-technology-nullspace-optics
+  icon:
+    sprite: _VanGuard/Clothing/Eyes/Glasses/nullspacegoogles.rsi
+    state: icon
+  discipline: Experimental
+  tier: 2
+  cost: 8000
+  recipeUnlocks:
+  - ClothingEyesGlassesNullSpace

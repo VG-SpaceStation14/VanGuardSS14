@@ -4,6 +4,7 @@
   name: rat king
   description: He's da rat. He make da roolz.
   components:
+  - type: ThermalVision
   - type: Sprite
     drawdepth: SmallMobs
     sprite: Mobs/Animals/Rodents/regalrat.rsi

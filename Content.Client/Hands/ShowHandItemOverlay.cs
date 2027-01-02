@@ -22,6 +22,9 @@ namespace Content.Client.Hands
 
         private HandsSystem? _hands;
         private readonly IRenderTexture _renderBackbuffer;
+        // VG-Tweak Start: the buffer must fit the held item at the largest supported UI scale (200%).
+        internal const int RenderTargetSize = 128;
+        // VG-Tweak End
 
         public override OverlaySpace Space => OverlaySpace.ScreenSpace;
 
@@ -32,13 +35,15 @@ namespace Content.Client.Hands
         {
             IoCManager.InjectDependencies(this);
 
+            // VG-Tweak Start: use a buffer that can fit the 200% UI scale.
             _renderBackbuffer = _clyde.CreateRenderTarget(
-                (64, 64),
+                (RenderTargetSize, RenderTargetSize),
                 new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb, true),
                 new TextureSampleParameters
                 {
                     Filter = true
                 }, nameof(ShowHandItemOverlay));
+            // VG-Tweak End
         }
 
         protected override void DisposeBehavior()
@@ -65,14 +70,20 @@ namespace Content.Client.Hands
                 return;
 
             var screen = args.ScreenHandle;
+            // VG-Tweak Start: the held-item icon, its offset, and action overrides follow the UI scale.
+            var uiScale = (args.ViewportControl as Control)?.UIScale ?? 1f;
             var offset = _cfg.GetCVar(CCVars.HudHeldItemOffset);
-            var offsetVec = new Vector2(offset, offset);
+            var offsetVec = GetHeldItemOffset(offset, uiScale);
 
             if (IconOverride != null)
             {
-                screen.DrawTexture(IconOverride, mousePos.Position - IconOverride.Size / 2 + offsetVec, Color.White.WithAlpha(0.75f));
+                var iconSize = IconOverride.Size * uiScale;
+                screen.DrawTextureRect(IconOverride,
+                    UIBox2.FromDimensions(mousePos.Position - iconSize / 2 + offsetVec, iconSize),
+                    Color.White.WithAlpha(0.75f));
                 return;
             }
+            // VG-Tweak End
 
             _hands ??= _entMan.System<HandsSystem>();
             var handEntity = _hands.GetActiveHandEntity();
@@ -81,7 +92,6 @@ namespace Content.Client.Hands
                 return;
 
             var halfSize = _renderBackbuffer.Size / 2;
-            var uiScale = (args.ViewportControl as Control)?.UIScale ?? 1f;
 
             screen.RenderInRenderTarget(_renderBackbuffer, () =>
             {
@@ -90,5 +100,10 @@ namespace Content.Client.Hands
 
             screen.DrawTexture(_renderBackbuffer.Texture, mousePos.Position - halfSize + offsetVec, Color.White.WithAlpha(0.75f));
         }
+
+        // VG-Tweak Start: shared scaling formula for the held-item HUD.
+        internal static Vector2 GetHeldItemOffset(float offset, float uiScale)
+            => new Vector2(offset, offset) * uiScale;
+        // VG-Tweak End
     }
 }

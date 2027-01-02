@@ -74,6 +74,12 @@
   - PowerCageSmall
   - TelescopicShield
   - ClothingBackpackHarmpack
+  # VG-Tweak Start
+  - ClothingEyesNightVision
+  - ClothingEyesGlassesBlueNoir
+  - ClothingEyesTacticalVisor
+  - ClothingEyesTacticalVisorV2
+  # VG-Tweak End
 
 - type: latheRecipePack
   id: SecurityBoards
@@ -82,6 +88,9 @@
   - ShuttleGunFriendshipCircuitboard
   - ShuttleGunPerforatorCircuitboard
   - ShuttleGunSvalinnMachineGunCircuitboard
+  # VG-Tweak Start
+  - TacticalVisorAdministrationCircuitboard
+  # VG-Tweak End
 
 - type: latheRecipePack
   parent:

@@ -66,6 +66,13 @@ public record struct HitscanRaycastFiredData
     /// Player who shot the gun, if null the gun was fired by itself.
     /// </summary>
     public EntityUid? Shooter;
+
+    // VG-Tweak Start
+    /// <summary>
+    /// World-space point where the raycast hit, if it hit anything.
+    /// </summary>
+    public Vector2? HitPosition;
+    // VG-Tweak End
 }
 
 /// <summary>

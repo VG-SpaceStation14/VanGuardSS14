@@ -182,6 +182,7 @@
   markingLayer: Tail
   dollState: vulptail
   targetState: tail
+  selectableWhenAbsent: true
   dollLayer: 1
   targetOffset: 20, 22
   targetSize: 7, 8
@@ -204,6 +205,7 @@
   severable: true
   markingLayer: Tail
   dollState: wing
+  selectableWhenAbsent: true
   dollLayer: 0
   targetOffset: 2, 5
   targetSize: 27, 18

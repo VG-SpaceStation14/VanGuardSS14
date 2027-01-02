@@ -1,5 +1,7 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
+using Content.Client._VanGuard.Particles;
 using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Atmos.Components;
 using Content.IntegrationTests.Fixtures;
@@ -13,8 +15,6 @@ namespace Content.IntegrationTests.Tests._VanGuard.Effects;
 [NonParallelizable]
 public sealed class BurningSmokeTest : GameTest
 {
-    private const string PuffPrototype = "EffectBurningSmoke";
-
     public override PoolSettings PoolSettings => new()
     {
         Connected = true,
@@ -25,26 +25,28 @@ public sealed class BurningSmokeTest : GameTest
     public async Task BurningPaperEmitsClientSideSmoke()
     {
         var paper = await SpawnPaper();
+        await AttachViewer(paper);
 
-        Assert.That(await CountClientPuffs(), Is.Zero, "idle paper must not smoke");
+        Assert.That(await CountClientParticles(), Is.Zero, "idle paper must not smoke");
 
         await Ignite(paper);
-        await RunTicksSync(10);
+        await RunTicksSync(5);
+        await AdvanceParticles(0.5f);
 
-        Assert.That(await CountClientPuffs(), Is.GreaterThan(0),
-            "a burning entity must spawn client-side smoke puffs");
-        Assert.That(await CountServerPuffs(), Is.Zero,
-            "smoke puffs must not exist on the server");
+        Assert.That(await CountClientParticles(), Is.GreaterThan(0),
+            "a burning entity must emit client-side smoke particles");
     }
 
     [Test]
     public async Task ExtinguishingStopsSmokeAndPuffsExpire()
     {
         var paper = await SpawnPaper();
+        await AttachViewer(paper);
         await Ignite(paper);
-        await RunTicksSync(10);
+        await RunTicksSync(5);
+        await AdvanceParticles(0.5f);
 
-        Assert.That(await CountClientPuffs(), Is.GreaterThan(0));
+        Assert.That(await CountClientParticles(), Is.GreaterThan(0));
 
         await Server.WaitPost(() =>
         {
@@ -52,8 +54,9 @@ public sealed class BurningSmokeTest : GameTest
             Assert.That(SEntMan.System<FlammableSystem>().TryExtinguish((paper, flammable)), Is.True);
         });
 
-        await RunSeconds(3.5f);
-        Assert.That(await CountClientPuffs(), Is.Zero,
+        await RunTicksSync(5);
+        await AdvanceParticles(3.5f);
+        Assert.That(await CountClientParticles(), Is.Zero,
             "no new puffs may spawn after extinguishing and old ones must expire");
     }
 
@@ -83,7 +86,7 @@ public sealed class BurningSmokeTest : GameTest
             Assert.That(CEntMan.HasComponent<AppearanceComponent>(clientEnvelope), Is.False);
         });
 
-        Assert.That(await CountClientPuffs(), Is.Zero);
+        Assert.That(await CountClientParticles(), Is.Zero);
     }
 
     private async Task<EntityUid> SpawnPaper()
@@ -109,33 +112,38 @@ public sealed class BurningSmokeTest : GameTest
         });
     }
 
-    private async Task<int> CountClientPuffs()
+    private async Task AdvanceParticles(float seconds)
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var particles = CEntMan.System<ParticleSystem>();
+            var remaining = seconds;
+            while (remaining > 0f)
+            {
+                var dt = MathF.Min(remaining, 1f / 60f);
+                particles.FrameUpdate(dt);
+                remaining -= dt;
+            }
+        });
+    }
+
+    private async Task AttachViewer(EntityUid target)
+    {
+        await Server.WaitPost(() =>
+        {
+            var viewer = SSpawnAtPosition("MobHuman", SEntMan.GetComponent<TransformComponent>(target).Coordinates);
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, viewer, force: true);
+        });
+        await RunTicksSync(5);
+    }
+
+    private async Task<int> CountClientParticles()
     {
         var count = 0;
         await Client.WaitAssertion(() =>
         {
-            var query = CEntMan.EntityQueryEnumerator<MetaDataComponent>();
-            while (query.MoveNext(out _, out var meta))
-            {
-                if (meta.EntityPrototype?.ID == PuffPrototype)
-                    count++;
-            }
-        });
-
-        return count;
-    }
-
-    private async Task<int> CountServerPuffs()
-    {
-        var count = 0;
-        await Server.WaitAssertion(() =>
-        {
-            var query = SEntMan.EntityQueryEnumerator<MetaDataComponent>();
-            while (query.MoveNext(out _, out var meta))
-            {
-                if (meta.EntityPrototype?.ID == PuffPrototype)
-                    count++;
-            }
+            var particles = CEntMan.System<ParticleSystem>();
+            count = particles.GetEmitters().Sum(emitter => emitter.Particles.Count(particle => particle.Alive));
         });
 
         return count;

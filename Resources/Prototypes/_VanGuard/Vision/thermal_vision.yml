@@ -1,0 +1,51 @@
+- type: entity
+  id: ActionToggleThermal
+  parent: BaseAction
+  name: Toggle thermal vision
+  description: Enable or disable thermal vision.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    itemIconStyle: BigAction
+    useDelay: 1
+    priority: -20
+  - type: Sprite
+    sprite: _VanGuard/Actions/implants.rsi
+    layers:
+    - state: eyes_thermal
+  - type: InstantAction
+    event: !type:ToggleThermalVisionEvent
+
+- type: entity
+  id: EffectThermalVision
+  categories: [ HideSpawnMenu ]
+  name: thermal vision
+  components:
+  - type: PointLight
+    color: "#FFE4D6"
+    energy: 1.8
+    radius: 20
+    softness: 20
+  - type: DarkLight
+
+- type: entity
+  id: EffectThermalVisionRevenant
+  parent: EffectThermalVision
+  categories: [ HideSpawnMenu ]
+  name: thermal vision
+  components:
+  - type: PointLight
+    castShadows: false
+  - type: DarkLight
+
+- type: entity
+  id: EffectNightVisionDevice
+  categories: [ HideSpawnMenu ]
+  name: night vision device
+  components:
+  - type: PointLight
+    color: "#D6E4FF"
+    energy: 0.5
+    radius: 26
+    softness: 20
+  - type: DarkLight

@@ -5,6 +5,8 @@
   description: A rooty tooty point and shooty.
   abstract: true
   components:
+  - type: GunHeat
+    heatPerShot: 750
   - type: Sprite
   - type: Item
     size: Huge

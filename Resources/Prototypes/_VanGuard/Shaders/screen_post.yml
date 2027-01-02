@@ -1,0 +1,57 @@
+# Copyright (c) 2024-2026 Starlight
+# Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+
+- type: shader
+  id: ScreenPostProcess
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/screen_postprocess.swsl"
+
+- type: shader
+  id: BloomExtract
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/bloom_extract.swsl"
+
+- type: shader
+  id: GiEmissionExtract
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gi_emission_extract.swsl"
+
+- type: shader
+  id: GiAlbedoExtract
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gi_albedo_extract.swsl"
+
+- type: shader
+  id: GiClear
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gi_clear.swsl"
+
+- type: shader
+  id: GiCopy
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/gi_copy.swsl"
+
+- type: shader
+  id: HeatBlob
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/heat_blob.swsl"
+
+- type: shader
+  id: WetMask
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/wet_mask.swsl"
+
+- type: shader
+  id: WetCover
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/wet_cover.swsl"
+
+- type: shader
+  id: LightTonemapCopy
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/light_tonemap_copy.swsl"
+
+- type: shader
+  id: LightTonemap
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/light_tonemap.swsl"

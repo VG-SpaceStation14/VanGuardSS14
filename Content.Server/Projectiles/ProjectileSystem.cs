@@ -3,6 +3,10 @@ using Content.Server.Destructible;
 using Content.Server.Effects;
 using Content.Server.Weapons.Ranged.Systems;
 using Content.Shared.Camera;
+// VG-Tweak Start
+using Content.Shared._VanGuard.Combat;
+// VG-Tweak End
+using Content.Shared._VanGuard.Camera;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -22,6 +26,10 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
     [Dependency] private DestructibleSystem _destructibleSystem = default!;
     [Dependency] private GunSystem _guns = default!;
     [Dependency] private SharedCameraRecoilSystem _sharedCameraRecoil = default!;
+    // VG-Tweak Start
+    [Dependency] private SharedTransformSystem _transform = default!;
+    // VG-Tweak End
+    [Dependency] private ScreenshakeSystem _shake = default!;
 
     public override void Initialize()
     {
@@ -50,6 +58,20 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
         RaiseLocalEvent(uid, ref damageEv);
         var ev = new ProjectileHitEvent(damageEv.Damage * _damageableSystem.UniversalProjectileDamageModifier, target, component.Shooter);
         RaiseLocalEvent(uid, ref ev);
+
+        // VG-Tweak Start
+        var hitCoords = _transform.ToCoordinates(
+            (target, Transform(target)),
+            _transform.GetMapCoordinates(uid));
+
+        RaiseNetworkEvent(new WeaponImpactVisualEvent
+        {
+            Coordinates = GetNetCoordinates(hitCoords),
+            Target = GetNetEntity(target),
+            Shooter = GetNetEntity(component.Shooter),
+            Angle = component.Angle,
+        }, Filter.Pvs(target, entityManager: EntityManager));
+        // VG-Tweak End
 
         var otherName = ToPrettyString(target);
         var damageRequired = _destructibleSystem.DestroyedAt(target);
@@ -95,6 +117,14 @@ public sealed partial class ProjectileSystem : SharedProjectileSystem
 
             if (!args.OurBody.LinearVelocity.IsLengthZero())
                 _sharedCameraRecoil.KickCamera(target, args.OurBody.LinearVelocity.Normalized());
+
+            var shakeParams = new ScreenshakeParameters
+            {
+                Trauma = 0.45f,
+                DecayRate = 1.1f,
+                Frequency = 0.04f,
+            };
+            _shake.Screenshake(target, shakeParams, null);
         }
 
         if (component.DeleteOnCollide && component.ProjectileSpent)

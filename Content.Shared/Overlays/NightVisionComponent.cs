@@ -1,5 +1,8 @@
 using Content.Shared.Actions;
 using Content.Shared.Inventory;
+// VG-Tweak Start
+using Robust.Shared.Audio;
+// VG-Tweak End
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 
@@ -73,6 +76,30 @@ public sealed partial class NightVisionComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public float NoiseMultiplier;
+
+    // VG-Tweak Start
+    /// <summary>
+    /// Shader used for the fullscreen presentation. Innate vision uses a much
+    /// gentler shader than night-vision goggles so it does not wash out the scene.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public string Shader = "FutureNightVision";
+
+    /// <summary>
+    /// Optional locally-spawned point-light halo for this night vision source.
+    /// </summary>
+    [DataField]
+    public EntProtoId? EffectPrototype;
+
+    /// <summary>
+    /// Optional activate/deactivate sounds for wearable night vision.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? SoundOn;
+
+    [DataField]
+    public SoundSpecifier? SoundOff;
+    // VG-Tweak End
 }
 
 public sealed partial class ToggleNightVisionEvent : InstantActionEvent;
