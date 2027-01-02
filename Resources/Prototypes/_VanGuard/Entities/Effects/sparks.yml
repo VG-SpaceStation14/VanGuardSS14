@@ -36,11 +36,13 @@
         variation: 0.250
   - type: AnimationPlayer
   - type: PointLight
-    radius: 1.0 #SL Edit 1.5 -> 1
-    energy: 1 #SL Edit 3 -> 1
+    radius: 2
+    energy: 2
     falloff: 6
     color: "#FAA019"
     netsync: false
+  - type: LightFade
+    duration: 0.8
   - type: IgnitionSource
     ignited: true
   - type: IgniteOnCollide

@@ -47,7 +47,7 @@ public sealed class ParticleNetworkTest : GameTest
     }
 
     [Test]
-    public async Task SparksRequestSpawnsClientParticles()
+    public async Task SparksRequestSpawnsPhysicalEntities()
     {
         var map = await Pair.CreateTestMap();
         await AttachViewer(map.GridCoords);
@@ -59,8 +59,8 @@ public sealed class ParticleNetworkTest : GameTest
 
         await RunTicksSync(5);
 
-        Assert.That(await CountClientEmitters(SparkEffect), Is.GreaterThan(0));
-        Assert.That(await CountServerSparks(), Is.Zero);
+        Assert.That(await CountClientEmitters(SparkEffect), Is.Zero);
+        Assert.That(await CountServerSparks(), Is.GreaterThan(0));
     }
 
     [Test]
@@ -232,7 +232,7 @@ public sealed class ParticleNetworkTest : GameTest
             var query = SEntMan.EntityQueryEnumerator<MetaDataComponent>();
             while (query.MoveNext(out _, out var meta))
             {
-                if (meta.EntityPrototype?.ID == "EffectSpark")
+                if (meta.EntityPrototype?.ID == "ESEffectSparks")
                     count++;
             }
         });
