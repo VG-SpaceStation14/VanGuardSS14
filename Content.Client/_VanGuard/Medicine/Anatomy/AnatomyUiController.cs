@@ -283,6 +283,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
                 continue;
 
             var present = parts.TryGetValue(part.ID, out var partState);
+            var selectable = present || part.SelectableWhenAbsent;
             var health = present && partState.Comp.MaxIntegrity > 0f
                 ? Math.Clamp(partState.Comp.Integrity / partState.Comp.MaxIntegrity, 0f, 1f)
                 : 0f;
@@ -290,7 +291,7 @@ public sealed partial class AnatomyUiController : UIController, IOnStateChanged<
             zones.Add(new TargetZone(
                 part.ID,
                 new UIBox2(part.TargetOffset, part.TargetOffset + part.TargetSize),
-                present,
+                selectable,
                 health,
                 present && partState.Comp.BleedRate > 0f && !partState.Comp.BleedSuppressed,
                 AnatomyTextures.Get(AnatomyTextures.ZoneRsi, $"{state}_hover"),

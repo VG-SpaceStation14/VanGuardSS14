@@ -154,7 +154,13 @@ public sealed partial class AnatomySystem : EntitySystem
             }
 
             if (anatomy.AppliedSpecies == profile.Species.Id)
+            {
+                // A body can be built before its organ container is ready to accept the
+                // species augments (wings/tails). Keep retrying instead of leaving the
+                // selector permanently without those parts.
+                TryGrowMissingAugments(uid, anatomy);
                 continue;
+            }
 
             Build(uid, anatomy);
         }
@@ -255,7 +261,7 @@ public sealed partial class AnatomySystem : EntitySystem
         anatomy.Initializing = true;
         try
         {
-            GrowAugments(body, bodyComp, profile);
+            GrowAugments(body, bodyComp, profile, anatomy);
         }
         finally
         {
@@ -278,7 +284,7 @@ public sealed partial class AnatomySystem : EntitySystem
         anatomy.AppliedSpecies = TryComp<HumanoidProfileComponent>(body, out var humanoidProfile)
             ? humanoidProfile.Species.Id
             : null;
-        GrowAugments(body, bodyComp, profile);
+        GrowAugments(body, bodyComp, profile, anatomy);
 
         anatomy.Parts.Clear();
         foreach (var part in _proto.EnumeratePrototypes<AnatomyPartPrototype>())
@@ -394,7 +400,7 @@ public sealed partial class AnatomySystem : EntitySystem
         return _fallbackProfile;
     }
 
-    private void GrowAugments(EntityUid body, BodyComponent bodyComp, AnatomyProfilePrototype profile)
+    private void GrowAugments(EntityUid body, BodyComponent bodyComp, AnatomyProfilePrototype profile, MedicalAnatomyComponent anatomy)
     {
         if (!TryComp<HumanoidProfileComponent>(body, out var humanoid))
             return;
@@ -406,6 +412,12 @@ public sealed partial class AnatomySystem : EntitySystem
         {
             if (FindOrgan(bodyComp, augment.Category) != null)
                 continue;
+
+            if (_partByCategory.TryGetValue(augment.Category, out var partId)
+                && anatomy.SeveredVisuals.ContainsKey(partId))
+            {
+                continue;
+            }
 
             if (augment.Species.Count > 0 && !augment.Species.Contains(humanoid.Species))
                 continue;
