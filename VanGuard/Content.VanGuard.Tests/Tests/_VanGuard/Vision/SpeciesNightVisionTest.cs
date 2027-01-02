@@ -33,7 +33,8 @@ public sealed class SpeciesNightVisionTest : GameTest
                 Assert.That(SEntMan.TryGetComponent<NightVisionComponent>(uid, out var vision), Is.True);
                 Assert.That(vision!.RelayOverlay, Is.False);
                 Assert.That(vision.Prioritized, Is.False);
-                Assert.That(vision.LightingColor.A, Is.EqualTo(0x15 / 255f).Within(0.001f));
+                Assert.That(vision.LightingColor.A, Is.EqualTo(0x2A / 255f).Within(0.001f));
+                Assert.That(vision.EffectPrototype, Is.Not.Null);
             }
         });
     }

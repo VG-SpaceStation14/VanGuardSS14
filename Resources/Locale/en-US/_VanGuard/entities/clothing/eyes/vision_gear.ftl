@@ -22,3 +22,7 @@ ent-EffectThermalVision = thermal vision
     .desc = Thermal vision light effect.
 ent-EffectThermalVisionRevenant = thermal vision
     .desc = Thermal vision light effect.
+ent-EffectNightVision = night vision
+    .desc = Night vision light effect.
+ent-EffectNightVisionDevice = night vision device
+    .desc = Night vision device light effect.

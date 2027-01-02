@@ -211,3 +211,30 @@
     heat: 0
     displaced: 1
     displacementSize: 127
+
+- type: shader
+  id: FutureNightVision
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/future_night_vision.swsl"
+  params:
+    NightVisionBoost: 0.8
+    NightVisionThreshold: 0.35
+    BlueTintIntensity: 0.45
+
+- type: shader
+  id: FutureThermalVisionScreenShader
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/future_thermal.swsl"
+  params:
+    ThermalBoost: 1.5
+    ThermalIntensity: 1
+    ThermalAlpha: 1
+
+- type: shader
+  id: FutureThermalVisionScreenShaderHalfAlpha
+  kind: source
+  path: "/Textures/_VanGuard/Shaders/future_thermal.swsl"
+  params:
+    ThermalBoost: 1.5
+    ThermalIntensity: 1
+    ThermalAlpha: 0.5

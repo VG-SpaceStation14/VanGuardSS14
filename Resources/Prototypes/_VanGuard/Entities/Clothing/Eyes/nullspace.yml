@@ -16,5 +16,12 @@
   - type: NightVision
     relayOverlay: true
     action: ActionToggleNightVision
+    overlayColor: "#A6C8FF33"
+    lightingColor: "#B8CCFF33"
+    effectPrototype: EffectNightVisionDevice
+    soundOn:
+      path: /Audio/_VanGuard/Items/Vision/optics_on.ogg
+    soundOff:
+      path: /Audio/_VanGuard/Items/Vision/optics_off.ogg
   - type: IdentityBlocker
     coverage: EYES

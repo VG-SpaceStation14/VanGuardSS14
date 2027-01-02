@@ -3,9 +3,11 @@ using Content.Shared.GameTicking;
 using Content.Shared.NightVision;
 using Content.Shared.Overlays;
 using Content.Shared.StatusEffectNew;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 
 namespace Content.Client.NightVision;
 
@@ -14,8 +16,11 @@ public sealed partial class NightVisionSystem : SharedNightVisionSystem
 {
     [Dependency] private IOverlayManager _overlayMan = default!;
     [Dependency] private IPlayerManager _player = default!;
+    [Dependency] private TransformSystem _xformSys = default!;
 
     private NightVisionOverlay _overlay = default!;
+    private EntityUid? _effect;
+    private EntProtoId? _effectId;
 
     public override void Initialize()
     {
@@ -106,6 +111,7 @@ public sealed partial class NightVisionSystem : SharedNightVisionSystem
         }
 
         _overlay.SetParameters(nvision.OverlayColor, nvision.LightingColor, nvision.NoiseAmount, nvision.NoiseMultiplier);
+        UpdateEffect(entity, nvision);
 
         if (!_overlayMan.HasOverlay<NightVisionOverlay>())
             _overlayMan.AddOverlay(_overlay);
@@ -117,6 +123,34 @@ public sealed partial class NightVisionSystem : SharedNightVisionSystem
             return;
 
         _overlayMan.RemoveOverlay(_overlay);
+
+        if (_effect is { } effect)
+        {
+            Del(effect);
+            _effect = null;
+            _effectId = null;
+        }
+    }
+
+    private void UpdateEffect(EntityUid viewer, NightVisionComponent nvision)
+    {
+        if (_effectId == nvision.EffectPrototype && _effect != null)
+            return;
+
+        if (_effect is { } oldEffect)
+        {
+            Del(oldEffect);
+            _effect = null;
+            _effectId = null;
+        }
+
+        if (nvision.EffectPrototype is not { } effectId)
+            return;
+
+        var effect = SpawnAttachedTo(effectId, Transform(viewer).Coordinates);
+        _xformSys.SetParent(effect, viewer);
+        _effect = effect;
+        _effectId = effectId;
     }
 
     protected override void RefreshOverlay(EntityUid target)

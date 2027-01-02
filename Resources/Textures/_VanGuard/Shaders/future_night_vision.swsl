@@ -1,0 +1,22 @@
+// VanGuard clean-room future night vision: cool low-light boost, no green phosphor, no static.
+uniform sampler2D SCREEN_TEXTURE;
+uniform highp float NightVisionBoost;
+uniform highp float NightVisionThreshold;
+uniform highp float BlueTintIntensity;
+
+void fragment()
+{
+    highp vec4 color = zTextureSpec(SCREEN_TEXTURE, UV);
+    highp float luminance = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+    highp float lowLight = 1.0 - smoothstep(0.0, NightVisionThreshold, luminance);
+
+    highp vec3 boosted = color.rgb * (1.0 + NightVisionBoost * lowLight);
+    highp vec3 cool = boosted * vec3(0.72, 0.88, 1.08);
+    color.rgb = mix(boosted, cool, lowLight * BlueTintIntensity);
+
+    highp vec2 centered = UV * 2.0 - 1.0;
+    highp float vignette = smoothstep(1.35, 0.45, length(centered));
+    color.rgb *= mix(0.84, 1.0, vignette);
+
+    COLOR = color;
+}

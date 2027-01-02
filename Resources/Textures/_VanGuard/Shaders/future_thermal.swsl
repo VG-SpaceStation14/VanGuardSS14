@@ -1,0 +1,37 @@
+// VanGuard clean-room future thermal palette: white-hot, no green wash or static.
+uniform sampler2D SCREEN_TEXTURE;
+uniform highp float ThermalBoost;
+uniform highp float ThermalIntensity;
+uniform highp float ThermalAlpha;
+
+const highp vec3 cBlack = vec3(0.01, 0.00, 0.03);
+const highp vec3 cInk = vec3(0.04, 0.03, 0.14);
+const highp vec3 cPurple = vec3(0.20, 0.03, 0.30);
+const highp vec3 cMagenta = vec3(0.48, 0.04, 0.24);
+const highp vec3 cRed = vec3(0.78, 0.12, 0.10);
+const highp vec3 cOrange = vec3(0.96, 0.38, 0.13);
+const highp vec3 cAmber = vec3(1.00, 0.70, 0.32);
+const highp vec3 cWhite = vec3(1.00, 0.96, 0.88);
+
+highp vec3 getThermalColor(highp float t)
+{
+    if (t < 0.15) return mix(cBlack, cInk, t / 0.15);
+    if (t < 0.30) return mix(cInk, cPurple, (t - 0.15) / 0.15);
+    if (t < 0.45) return mix(cPurple, cMagenta, (t - 0.30) / 0.15);
+    if (t < 0.60) return mix(cMagenta, cRed, (t - 0.45) / 0.15);
+    if (t < 0.75) return mix(cRed, cOrange, (t - 0.60) / 0.15);
+    if (t < 0.90) return mix(cOrange, cAmber, (t - 0.75) / 0.15);
+    return mix(cAmber, cWhite, (t - 0.90) / 0.10);
+}
+
+void fragment()
+{
+    highp vec4 color = zTextureSpec(SCREEN_TEXTURE, UV);
+    highp float luminance = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+    luminance = clamp(luminance * ThermalBoost, 0.0, 1.0);
+    highp vec3 thermal = getThermalColor(luminance);
+
+    color.rgb = mix(color.rgb, thermal, ThermalIntensity);
+    color.a *= ThermalAlpha;
+    COLOR = color;
+}

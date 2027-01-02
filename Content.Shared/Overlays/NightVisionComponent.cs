@@ -1,5 +1,6 @@
 using Content.Shared.Actions;
 using Content.Shared.Inventory;
+using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 
@@ -73,6 +74,21 @@ public sealed partial class NightVisionComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public float NoiseMultiplier;
+
+    /// <summary>
+    /// Optional locally-spawned point-light halo for this night vision source.
+    /// </summary>
+    [DataField]
+    public EntProtoId? EffectPrototype;
+
+    /// <summary>
+    /// Optional activate/deactivate sounds for wearable night vision.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? SoundOn;
+
+    [DataField]
+    public SoundSpecifier? SoundOff;
 }
 
 public sealed partial class ToggleNightVisionEvent : InstantActionEvent;

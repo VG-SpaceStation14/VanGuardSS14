@@ -293,4 +293,6 @@
   - type: NightVision
     prioritized: false
     relayOverlay: false # In case default value ever changes
-    lightingColor: '#FFFFFF15' # Basically makes it impossible for things to be "Pitch black" but can still be dark.
+    lightingColor: '#B8CCFF2A' # A cool, quiet low-light lift instead of pitch black.
+    overlayColor: '#A6C8FF1F'
+    effectPrototype: EffectNightVision

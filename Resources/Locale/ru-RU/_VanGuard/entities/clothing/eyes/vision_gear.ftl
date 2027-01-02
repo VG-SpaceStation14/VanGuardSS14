@@ -20,3 +20,7 @@ ent-EffectThermalVision = термальное зрение
     .desc = Световой эффект термального зрения.
 ent-EffectThermalVisionRevenant = термальное зрение
     .desc = Световой эффект термального зрения.
+ent-EffectNightVision = ночное зрение
+    .desc = Световой эффект ночного зрения.
+ent-EffectNightVisionDevice = устройство ночного видения
+    .desc = Световой эффект устройства ночного видения.

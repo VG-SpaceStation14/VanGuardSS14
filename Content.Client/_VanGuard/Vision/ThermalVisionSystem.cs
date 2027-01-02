@@ -24,9 +24,9 @@ public sealed partial class ThermalVisionSystem : SharedThermalVisionSystem
     private ThermalVisionOverlay _overlay = default!;
     private readonly Dictionary<EntityUid, EntityUid> _effects = [];
 
-    private const string ThermalVisionShader = "ThermalVisionScreenShader";
+    private const string ThermalVisionShader = "FutureThermalVisionScreenShader";
     private const string BrightnessShader = "BrightnessShader";
-    private const string AlternativeThermalVisionShader = "ThermalVisionScreenShaderHalfAlpha";
+    private const string AlternativeThermalVisionShader = "FutureThermalVisionScreenShaderHalfAlpha";
 
     protected override bool IsPredict() => !_timing.IsFirstTimePredicted;
 

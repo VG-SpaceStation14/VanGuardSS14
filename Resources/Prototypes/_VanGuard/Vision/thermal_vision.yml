@@ -37,3 +37,27 @@
   - type: PointLight
     castShadows: false
   - type: DarkLight
+
+- type: entity
+  id: EffectNightVision
+  categories: [ HideSpawnMenu ]
+  name: night vision
+  components:
+  - type: PointLight
+    color: "#D6E4FF"
+    energy: 0.6
+    radius: 14
+    softness: 20
+  - type: DarkLight
+
+- type: entity
+  id: EffectNightVisionDevice
+  categories: [ HideSpawnMenu ]
+  name: night vision device
+  components:
+  - type: PointLight
+    color: "#D6E4FF"
+    energy: 0.5
+    radius: 26
+    softness: 20
+  - type: DarkLight

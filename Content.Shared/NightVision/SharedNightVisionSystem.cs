@@ -3,6 +3,7 @@ using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Overlays;
 using Content.Shared.StatusEffectNew;
+using Robust.Shared.Audio.Systems;
 
 namespace Content.Shared.NightVision;
 
@@ -13,6 +14,7 @@ namespace Content.Shared.NightVision;
 public abstract partial class SharedNightVisionSystem : EntitySystem
 {
     [Dependency] private SharedActionsSystem _actions = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
 
     [SubscribeLocalEvent]
     private void OnStartup(Entity<NightVisionComponent> ent, ref MapInitEvent args)
@@ -114,6 +116,11 @@ public abstract partial class SharedNightVisionSystem : EntitySystem
 
         ent.Comp.Enabled = enabled;
         Dirty(ent);
+
+        var sound = enabled ? ent.Comp.SoundOn : ent.Comp.SoundOff;
+        if (sound != null)
+            _audio.PlayPredicted(sound, ent, viewer ?? ent);
+
         RefreshOverlay(viewer ?? ent);
     }
 
