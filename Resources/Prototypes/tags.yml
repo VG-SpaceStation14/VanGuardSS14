@@ -461,6 +461,11 @@
 - type: Tag # Exists on diagonal walls and windows
   id: Diagonal # Used by TileWallsCommand and FixRotationsCommand
 
+# VG-Tweak Start: directional windows are excluded from wall soot.
+- type: Tag
+  id: DirectionalWindow
+# VG-Tweak End
+
 - type: Tag
   id: Diamond # CargoBounty: BountySalvageDiamond
 
@@ -1559,6 +1564,11 @@
   id: VoiceTrigger # ConstructionGraph: Vim
 
 ## W ##
+
+# VG-Tweak Start: wall soot, wallmount construction and navmap use this tag.
+- type: Tag
+  id: Wall # Tagged entity is a wall.
+# VG-Tweak End
 
 - type: Tag
   id: WallmountGeneratorAPUElectronics # ConstructionGraph: WallmountGenerator

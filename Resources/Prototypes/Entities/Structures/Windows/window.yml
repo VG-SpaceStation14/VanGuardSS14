@@ -197,6 +197,9 @@
   - type: Tag
     tags:
     - Window
+    # VG-Tweak Start: directional windows are excluded from wall soot.
+    - DirectionalWindow
+    # VG-Tweak End
   - type: MeleeSound
     soundGroups:
       Brute:

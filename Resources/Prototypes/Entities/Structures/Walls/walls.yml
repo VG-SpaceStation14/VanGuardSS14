@@ -23,6 +23,11 @@
         collection:
           MetalLaserImpact
   - type: Wall
+  # VG-Tweak Start: wall soot and wallmount systems tag walls.
+  - type: Tag
+    tags:
+    - Wall
+  # VG-Tweak End
   - type: IsRoof
   - type: Sprite
     drawdepth: Walls
@@ -1515,6 +1520,11 @@
   - type: TimedDespawn
     lifetime: 15
   - type: Wall
+  # VG-Tweak Start: wall soot and wallmount systems tag walls.
+  - type: Tag
+    tags:
+    - Wall
+  # VG-Tweak End
   - type: Physics
     bodyType: Static
   - type: Fixtures
@@ -1536,6 +1546,11 @@
   - type: TimedDespawn
     lifetime: 10
   - type: Wall
+  # VG-Tweak Start: wall soot and wallmount systems tag walls.
+  - type: Tag
+    tags:
+    - Wall
+  # VG-Tweak End
   - type: Physics
     bodyType: Static
   - type: Fixtures
@@ -1620,6 +1635,11 @@
         path:
           "/Audio/Weapons/pierce.ogg"
   - type: Wall
+  # VG-Tweak Start: wall soot and wallmount systems tag walls.
+  - type: Tag
+    tags:
+    - Wall
+  # VG-Tweak End
   - type: Sprite
     drawdepth: SmallObjects #so bullets pass 'through'
     sprite: Structures/Walls/card.rsi
