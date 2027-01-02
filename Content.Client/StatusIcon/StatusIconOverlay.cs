@@ -2,6 +2,9 @@ using Content.Shared.StatusIcon;
 using Content.Shared.StatusIcon.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+// VG-Tweak Start: HUD markers follow the global UI scale.
+using Robust.Client.UserInterface;
+// VG-Tweak End
 using Robust.Shared.Enums;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -42,7 +45,10 @@ public sealed partial class StatusIconOverlay : Overlay
         var eyeRot = args.Viewport.Eye?.Rotation ?? default;
 
         var xformQuery = _entity.GetEntityQuery<TransformComponent>();
-        var scaleMatrix = Matrix3Helpers.CreateScale(new Vector2(1, 1));
+        // VG-Tweak Start: scale world HUD markers with the UI scale so they stay consistent with HUD controls.
+        var uiScale = (args.ViewportControl as Control)?.UIScale ?? 1f;
+        var scaleMatrix = Matrix3Helpers.CreateScale(new Vector2(uiScale, uiScale));
+        // VG-Tweak End
         var rotationMatrix = Matrix3Helpers.CreateRotation(-eyeRot);
 
         var query = _entity.AllEntityQueryEnumerator<StatusIconComponent, SpriteComponent, TransformComponent, MetaDataComponent>();
