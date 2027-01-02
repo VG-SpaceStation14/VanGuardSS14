@@ -1,3 +1,7 @@
+# Copyright (c) 2024-2026 Starlight
+# Copyright (c) 2025 Moffstation
+# Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+# Modular HUD origin: Moffstation (moff-station/moff-station-14), MIT; see LICENSES/Moffstation-MIT.txt.
 ent-ClothingEyesModularHudVisor = модульный HUD-визор
     .desc = Стильный футуристичный визор с голографическим HUD. Говорят, чтобы довести его до ума, понадобилось более девяти тысяч прототипов.
 ent-ClothingEyesModularHudGoggles = модульные HUD-защитные очки

@@ -1,3 +1,7 @@
+# Copyright (c) 2024-2026 Starlight
+# Copyright (c) 2025 Moffstation
+# Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
+# Modular HUD origin: Moffstation (moff-station/moff-station-14), MIT; see LICENSES/Moffstation-MIT.txt.
 # Verbs
 modularhud-verb-insert-module = Insert module
 modularhud-verb-insert-module-message = Inserts { THE($module) } into { THE($hud) }.
