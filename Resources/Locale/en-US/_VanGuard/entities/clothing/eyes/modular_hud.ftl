@@ -1,7 +1,7 @@
 # Copyright (c) 2024-2026 Starlight
 # Copyright (c) 2025 Moffstation
 # Source: StarLight (ss14Starlight/space-station-14), commit d25d46f5f9, MIT.
-# Modular HUD origin: Moffstation (moff-station/moff-station-14), MIT; see LICENSES/Moffstation-MIT.txt.
+# Modular HUD origin: Moffstation (moff-station/moff-station-14), MIT; see Resources/Licenses/Moffstation-MIT.txt.
 ent-ClothingEyesModularHudVisor = modular HUD visor
     .desc = A sleek, futuristic visor capable of providing information on a holographic heads-up display. They say it took over nine thousand prototypes to get it right.
 ent-ClothingEyesModularHudGoggles = modular HUD goggles
