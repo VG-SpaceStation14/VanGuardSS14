@@ -2,7 +2,6 @@
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._VanGuard.Combat;
 using NUnit.Framework;
-using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 
 namespace Content.IntegrationTests.Tests._VanGuard.WorldVfx;
@@ -28,11 +27,20 @@ public sealed class ProjectileTracerTest : GameTest
             await RunTicksSync(1);
             await Client.WaitAssertion(() =>
             {
-                found = CEntMan.TryGetEntity(projectile, out var clientProjectile)
-                    && clientProjectile is { } uid
-                    && CEntMan.HasComponent<ProjectileTracerComponent>(uid)
-                    && CEntMan.TryGetComponent<SpriteComponent>(uid, out var sprite)
-                    && sprite.LayerData.Count > 1;
+                if (!CEntMan.TryGetEntity(projectile, out var clientProjectile)
+                    || clientProjectile is not { } uid
+                    || !CEntMan.HasComponent<ProjectileTracerComponent>(uid))
+                    return;
+
+                var query = CEntMan.EntityQueryEnumerator<MetaDataComponent>();
+                while (query.MoveNext(out _, out var meta))
+                {
+                    if (meta.EntityPrototype?.ID == "HitscanEffect")
+                    {
+                        found = true;
+                        break;
+                    }
+                }
             });
         }
 
