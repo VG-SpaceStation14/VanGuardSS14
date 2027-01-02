@@ -79,7 +79,7 @@ namespace Content.Client.Lobby
             _netManager.ClientSendMessage(msg);
         }
 
-        public void CreateCharacter(HumanoidCharacterProfile profile)
+        public int CreateCharacter(HumanoidCharacterProfile profile)
         {
             var characters = new Dictionary<int, HumanoidCharacterProfile>(Preferences.Characters);
             var lowest = Enumerable.Range(0, Settings.MaxCharacterSlots)
@@ -96,6 +96,7 @@ namespace Content.Client.Lobby
             Preferences = new PlayerPreferences(characters, Preferences.SelectedCharacterIndex, Preferences.AdminOOCColor, Preferences.ConstructionFavorites);
 
             UpdateCharacter(profile, l);
+            return l;
         }
 
         public void DeleteCharacter(HumanoidCharacterProfile profile)
